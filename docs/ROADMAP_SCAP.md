@@ -7,7 +7,13 @@
 
 ## 1. O que é o SCAP
 
-**SCAP** significa **Sistema Central de Administração Pública**: um sistema de gestão pública para prefeituras e para as entidades ligadas a elas: câmara, fundos, autarquias e regime próprio de previdência. Ele atende vários municípios na mesma instalação e é vendido por licitação.
+**SCAP** significa **Sistema Central de Administração Pública**: o sistema institucional de um órgão público, no nível de um SUAP. Pessoas, documentos, processos, bens, compras, folha e finanças ficam numa plataforma só, com um cadastro de pessoas, uma estrutura organizacional e uma trilha de auditoria.
+
+**Público** ([ADR 089](adr/089-publico-e-modelo-de-cliente.md)):
+- a **prefeitura** com as entidades ligadas a ela (câmara, fundos, autarquias e regime próprio de previdência);
+- o **órgão único**, municipal ou não (uma autarquia, um consórcio, um órgão estadual).
+
+Os dois usam o mesmo modelo: um cliente com uma ou mais entidades. A mesma instalação atende vários clientes, e o produto é vendido por licitação.
 
 **Princípios:**
 
@@ -74,49 +80,79 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
 
 | # | Entrega | Detalhe | Critério de pronto |
 |---|---|---|---|
-| 0.1 | **Vários municípios e entidades** | Hierarquia Município > Entidade (prefeitura, câmara, fundo, autarquia, RPPS) > Unidade > Departamento. `municipio_id` e `entidade_id` em toda tabela de negócio. Row-level security no PostgreSQL com a variável de sessão definida por transação no pool do pgx. Escopo e herança do ADR 013 por cima | Teste automático de vazamento entre clientes em todo repositório; papel do banco da aplicação sem `BYPASSRLS` |
+| 0.1 | **Clientes e entidades** ([ADR 089](adr/089-publico-e-modelo-de-cliente.md)) | Hierarquia Cliente > Entidade (prefeitura, câmara, fundo, autarquia, RPPS ou o órgão único) > Unidade > Departamento. O município do IBGE é atributo do cliente e da entidade, não a raiz. `cliente_id` e `entidade_id` em toda tabela de negócio, inclusive nos módulos complementares. Row-level security no PostgreSQL com a variável de sessão definida por transação no pool do pgx. Escopo e herança do ADR 013 por cima | Teste automático de vazamento entre clientes em todo repositório; papel do banco da aplicação sem `BYPASSRLS` |
 | 0.2 | **Configuração por cliente** | Marca e white-label (já existe o `branding`), fuso, calendário de feriados (nacionais, estaduais e municipais), numeração por série e exercício, modelos de documento, parâmetros por módulo | Nenhum `America/Cuiaba` nem nome de cliente no código |
 | 0.3 | **Cadastro único de pessoas** | Pessoa física e jurídica com validação de CPF e CNPJ, endereço com CEP e município do IBGE, contatos e papéis (servidor, fornecedor, contribuinte, cidadão). LGPD: base legal, máscara e anonimização reaproveitando o `lgpd` | Um registro serve a protocolo, compras e RH |
 | 0.4 | **Tabelas nacionais** | Municípios e UFs do IBGE, CBO, CNAE, PCASP e naturezas de receita e despesa (por exercício), feriados nacionais, bancos (Febraban) | Carga versionada por exercício, com atualização sem migração de código |
-| 0.5 | **Motor de fluxo e aprovação** | Etapas, alçadas, prazos (com os feriados da 0.2), delegação e trilha na auditoria | Usado pelo protocolo e por um segundo módulo |
-| 0.6 | **Documentos oficiais** | PDF/A, assinatura ICP-Brasil (PAdES, com certificado A1 e A3), carimbo do tempo, verificação pública (evolução do `signum` e de `/verificar`) | Documento assinado validado no validador do ITI |
+| 0.5 | **Motor de fluxo e aprovação** ([ADR 091](adr/091-motor-de-fluxo-e-aprovacao.md)) | Etapas, alçadas, prazos em dias úteis (com os feriados da 0.2), delegação e trilha na auditoria. O aprovador pode ser "a chefia imediata", resolvida pela 0.12 | Usado por férias e licenças (Fase 1) e pelo protocolo |
+| 0.6 | **Documento eletrônico como serviço** | Tipos de documento (ofício, memorando, portaria, despacho) com numeração por setor e exercício, modelos, PDF/A, assinatura ICP-Brasil (PAdES, com certificado A1 e A3), carimbo do tempo e verificação pública (evolução do `signum` e de `/verificar`). Qualquer módulo emite documentos por ele | Documento assinado validado no validador do ITI |
 | 0.7 | **Gerador de relatórios** | Relatórios parametrizados por módulo, exportação em PDF, CSV e XLSX, agendamento | Os relatórios exigidos na Fase 1 saem por ele |
 | 0.8 | **Importador de migração** | Área de preparação, mapeamento de colunas, validação, conferência com totais e relatório de divergências, reexecução idempotente | Importação de exemplo de pessoas e processos de um sistema fictício |
 | 0.9 | **Login gov.br** para o cidadão e para o servidor | Credencial de homologação do gov.br; níveis bronze, prata e ouro | Login gov.br em homologação |
 | 0.10 | **Ambientes e operação** (trilha C) | Desenvolvimento, homologação e produção separados; backup externo com restauração testada mensalmente; observabilidade (já existe a `observability`) | Restauração cronometrada e documentada |
+| 0.12 | **Chefia na estrutura** ([ADR 090](adr/090-chefia-na-estrutura-organizacional.md)) | Cada unidade tem titular e substituto com vigência; a chefia imediata de uma pessoa sai da lotação dela; substituição nas férias e afastamentos | "Enviar para a chefia imediata" funciona sem configurar cada fluxo |
 | 0.11 | **Demonstração** (trilha D) | Município fictício com dados gerados (reaproveita `scripts/demo-data`), reconstruído com um comando | `make demo` sobe tudo do zero |
 
-**Saída da fase:** dois municípios fictícios na mesma instalação sem vazamento, com marca, feriados e numeração diferentes; um documento assinado em ICP-Brasil e verificado; backup externo restaurado.
+**Saída da fase:** uma prefeitura com câmara e fundo e um órgão único, fictícios, na mesma instalação sem vazamento, com marca, feriados e numeração diferentes; um documento assinado em ICP-Brasil e verificado; backup externo restaurado.
 
-**Ordem dentro da fase:** 0.1 → 0.2 → 0.3 e 0.4 → 0.5 → 0.6, 0.7 e 0.8. A 0.9 e a 0.10 correm em paralelo, e a 0.11 vem no fim.
+**Ordem dentro da fase:** 0.1 → 0.2 e 0.12 → 0.3 e 0.4 → 0.5 → 0.6, 0.7 e 0.8. A 0.9 e a 0.10 correm em paralelo, e a 0.11 vem no fim.
 
 ## 6. Fases de produto
 
 Cada fase termina com o módulo **completo, demonstrável e com roteiro de prova de conceito**. Assim ele pode ser licitado sozinho.
 
-### Fase 1 — Processo eletrônico, Ouvidoria e Transparência (primeiro nicho)
+### Fase 1 — Pessoas, sem a folha
 
-| Módulo | Escopo mínimo para edital | Base herdada |
-|---|---|---|
-| Protocolo e processo eletrônico | NUP, autuação, juntada, tramitação, sigilo, despachos, assinatura ICP-Brasil, e-ARQ Brasil (classificação, temporalidade, eliminação), PDF/A, prazos e carta de serviços | `protocolos`, `tramite`, `signum`, `catalog` |
-| Ouvidoria e e-SIC | Lei 13.460 (manifestações, prazos, carta de serviços) e LAI (20 dias mais 10 de prorrogação, recursos em instâncias, relatório estatístico anual) | `contact`, `protocolos` |
-| Portal da Transparência | LC 131, LAI e critérios do PNTP (Atricon), dados abertos em JSON, CSV e XML, acessibilidade e-MAG | `transparency` |
-
-**Por que primeiro:** metade já existe, são licitados separadamente, têm pouca exigência contábil e o PNTP pressiona as prefeituras.
-**Saída:** primeiro piloto (trilha D) e primeiro atestado.
-
-### Fase 2 — Gestão de bens
+O módulo que faz todo servidor entrar no sistema todo dia. O cadastro já nasce desenhado para a folha da Fase 3 ([ADR 092](adr/092-folha-de-pagamento-no-produto.md)).
 
 | Módulo | Escopo mínimo |
 |---|---|
-| Patrimônio | MCASP: tombamento, depreciação, reavaliação, termo de responsabilidade, transferência, inventário com coletor ou app, baixa, lançamento contábil (exportado até a Fase 5) |
+| Cadastro funcional | Pessoa (0.3), vínculos, cargos e funções, carreiras, regime (estatutário com RPPS; celetista e comissionado com RGPS), lotação e histórico |
+| Vida funcional | Férias, licenças e afastamentos com aprovação pela chefia (0.5 e 0.12), portarias emitidas pelo documento eletrônico (0.6) |
+| Frequência | Registro de ponto, espelho, abonos e homologação pela chefia; Portaria 671 para celetistas |
+| Requerimentos | Pedidos ao RH com formulário, fluxo e resposta |
+| Desenvolvimento | Estágio probatório, avaliação e capacitação |
+| Portal do servidor | Dados funcionais, férias, frequência, requerimentos e documentos; contracheque e informe de rendimentos chegam com a Fase 3 |
+
+**Por que primeiro:** é o que o servidor usa todo dia, exercita de uma vez a chefia, o fluxo, o documento e o aviso, e é a base obrigatória da folha.
+**Saída:** primeiro piloto (trilha D).
+
+### Fase 2 — Documentos, processo eletrônico, ouvidoria e transparência
+
+| Módulo | Escopo mínimo para edital | Base herdada |
+|---|---|---|
+| Protocolo e processo eletrônico | NUP, autuação, juntada, tramitação, sigilo, despachos, documentos numerados (0.6), e-ARQ Brasil (classificação, temporalidade, eliminação), prazos e carta de serviços | `protocolos`, `tramite`, `signum`, `catalog` |
+| Central de serviços institucional | O catálogo do atendimento aberto a todos os setores (RH, almoxarifado, frota, TI), com prazo e aprovação | `atendimento` |
+| Ouvidoria e e-SIC | Lei 13.460 (manifestações, prazos, carta de serviços) e LAI (20 dias mais 10 de prorrogação, recursos em instâncias, relatório estatístico anual) | `contact`, `protocolos` |
+| Portal da Transparência | LC 131, LAI e critérios do PNTP (Atricon), dados abertos em JSON, CSV e XML, acessibilidade e-MAG | `transparency` |
+
+**Saída:** primeiro atestado de capacidade técnica.
+
+### Fase 3 — Folha de pagamento e eSocial
+
+A folha entra no produto ([ADR 092](adr/092-folha-de-pagamento-no-produto.md)).
+
+- **Cálculo:** rubricas e fórmulas configuráveis por cliente, folha mensal, férias, 13º, rescisão, adiantamentos e folhas complementares.
+- **Previdência:** RPPS (o fundo de previdência como entidade) e RGPS.
+- **Consignados:** margem consignável e arquivos das consignatárias.
+- **Obrigações:** eSocial, EFD-Reinf e DCTFWeb, com os leiautes como dados versionados (0.4).
+- **Pagamento:** arquivos bancários (CNAB) e o contracheque no portal do servidor.
+- **Virada:** folha em paralelo com o sistema anterior, conferida rubrica por rubrica, antes de valer.
+
+**Risco:** é o módulo mais difícil e o que mais muda, porque o leiaute do eSocial é revisto todo ano.
+
+### Fase 4 — Gestão de bens
+
+| Módulo | Escopo mínimo |
+|---|---|
+| Patrimônio | MCASP: tombamento, depreciação, reavaliação, termo de responsabilidade, transferência, inventário com coletor ou app, baixa, lançamento contábil (exportado até a Fase 6) |
 | Almoxarifado | Requisição com aprovação (0.5), custo médio ponderado, entrada pelo XML da NF-e, estoque mínimo, fechamento mensal |
 | Frota | Veículos, motoristas com CNH, viagens com aprovação, diário de bordo, abastecimento, manutenção, multas |
 | Reservas e portaria | Salas, equipamentos, visitantes |
 
 **Base herdada:** `ativos` (inventário) e `calendar`.
 
-### Fase 3 — Compras, licitações e contratos
+### Fase 5 — Compras, licitações e contratos
 
 Escopo da Lei 14.133:
 - planejamento: PCA, DFD, ETP, TR e pesquisa de preços;
@@ -126,40 +162,32 @@ Escopo da Lei 14.133:
 
 **Base herdada:** `contratos`.
 
-### Fase 4 — Pessoas: RH, folha e eSocial
-
-- **Cadastro funcional** e vida funcional.
-- **Folha:** cálculo, férias, 13º, rescisão e consignados.
-- **Previdência:** própria (RPPS) e geral (RGPS).
-- **Obrigações:** eSocial, EFD-Reinf e DCTFWeb.
-- **Ponto:** Portaria 671 para celetistas.
-- **Desenvolvimento:** estágio probatório e capacitação.
-- **Portal do servidor:** contracheque e informe de rendimentos.
-
-**Risco:** é o módulo mais difícil e o que mais muda, porque o leiaute do eSocial é revisto todo ano.
-
-### Fase 5 — Finanças
+### Fase 6 — Finanças
 
 - **Planejamento:** PPA, LDO e LOA.
 - **Contabilidade:** PCASP.
-- **Execução:** empenho, liquidação e pagamento.
+- **Execução:** empenho, liquidação e pagamento, inclusive o empenho da folha (Fase 3).
 - **Tesouraria:** conciliação bancária.
 - **Relatórios fiscais:** MSC, RREO e RGF (LRF) para o **SICONFI**, SIOPE e SIOPS.
 - **Tribunal de Contas:** **layout do TCE-MT (APLIC)**.
-- **Integração:** recebe os lançamentos das Fases 2 a 4.
+- **Integração:** recebe os lançamentos das Fases 3 a 5.
 
 **Saída:** fecha o lote integrado.
 
-### Fase 6 — Tributação
+### Fase 7 — Tributação (só prefeituras)
 
 - **Impostos e taxas:** IPTU, ISS, ITBI e taxas.
 - **Cobrança:** dívida ativa.
 - **Nota fiscal:** **NFS-e no padrão nacional**.
 - **Reforma tributária:** transição para IBS e CBS.
 
-### Fase 7 — Outros estados
+### Fase 8 — Outros estados
 
 Layouts dos outros Tribunais de Contas, um estado por vez, a partir da demanda comercial.
+
+### Transversal — em todas as fases
+
+Aplicativo de celular (o PWA já existe), relatórios pelo gerador da 0.7 e importação do sistema anterior pelo importador da 0.8. Os módulos complementares (serviços de TI, colaboração e comunicação) seguem ativáveis por instalação ([ADR 088](adr/088-modulos-ativaveis-por-instalacao.md)).
 
 ## 7. Marcos e portões
 
@@ -168,9 +196,9 @@ Layouts dos outros Tribunais de Contas, um estado por vez, a partir da demanda c
 | **P0 — Jurídico** | Parecer escrito sobre propriedade e impedimento | Qualquer contato comercial ou proposta |
 | **P1 — Fundação** | Saída da Fase 0 | Início da Fase 1 |
 | **P2 — Empresa** | CNPJ, certidões e contrato-modelo (trilha B) | Participar de licitação |
-| **P3 — Piloto** | Fase 1 em produção num cliente, com SLA | Atestado de capacidade técnica |
-| **P4 — Lote parcial** | Fases 1 a 3 com atestados | Disputar lotes de gestão administrativa |
-| **P5 — Lote integrado** | Fases 4 e 5 | Disputar o "sistema integrado de gestão pública" |
+| **P3 — Piloto** | Fases 1 e 2 em produção num cliente, com SLA | Atestado de capacidade técnica |
+| **P4 — Lote parcial** | Fases 1, 2, 4 e 5 com atestados | Disputar lotes de gestão administrativa |
+| **P5 — Lote integrado** | Fases 3 e 6 | Disputar o "sistema integrado de gestão pública" |
 
 ## 8. Riscos
 
@@ -187,13 +215,16 @@ Layouts dos outros Tribunais de Contas, um estado por vez, a partir da demanda c
 
 1. Confirmar que a integração com os órgãos de controle volta ao escopo (ADR 086, item 5).
 2. Repositório público ou privado até o parecer jurídico.
-3. Isolamento: RLS num banco compartilhado (proposta) ou um banco por cliente. Registrar no ADR 087.
-4. Destino do módulo `fazenda` e dos módulos de serviços de TI.
+3. Aceitar o isolamento por RLS num banco compartilhado, por cliente e entidade (ADR 087, item 5, e ADR 089).
+4. Destino do módulo `fazenda`.
 5. Hospedagem: provedor no Brasil e modelo (nuvem do fornecedor ou instalação no cliente).
+
+**Decididas em 2026-11-30:** público com prefeitura e órgão único (ADR 089); folha no produto (ADR 092); Pessoas antes de compras e finanças (seção 6); módulos herdados ativáveis por instalação (ADR 088).
 
 ## 10. Próximos passos
 
-1. Fase M: identidade visual do SCAP (marca, cores e apresentação) e o restante da renomeação (M3b).
-2. Fase M: aceitar o item 5 do ADR 087 (isolamento por RLS).
-3. Fase 0: modelo de Município e Entidade com RLS e o teste de vazamento, junto com a base de migração nova (0.1 e M6), cobrindo também os módulos complementares.
-4. Trilha B: marcar a consulta com o advogado (P0).
+1. Fase M: restante da renomeação (M3b).
+2. Aceite do isolamento por RLS (decisão 3). Com ele, a Fase 0 começa pela 0.1, junto com a base de migração nova (M6).
+3. Fase 0: chefia na estrutura (0.12) e motor de fluxo (0.5), pelos ADRs 090 e 091.
+4. Fase 1: o primeiro módulo novo é férias e licenças, que exercita a chefia, o fluxo, o documento e o aviso.
+5. Trilha B: marcar a consulta com o advogado (P0).

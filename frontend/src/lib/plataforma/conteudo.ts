@@ -9,7 +9,7 @@ export const PRODUTO = {
   descricaoCurta:
     "Sistema Central de Administração Pública: processo eletrônico, ouvidoria, transparência, bens, compras, pessoas, finanças e tributação numa plataforma só.",
   finalidade:
-    "O SCAP reúne a administração da prefeitura e das entidades ligadas a ela (câmara, fundos, autarquias e previdência própria) numa plataforma só: um login, um cadastro de pessoas, um fluxo de aprovação e uma trilha de auditoria. Cada módulo funciona sozinho e cresce junto com os outros.",
+    "O SCAP é o sistema institucional do órgão público: da prefeitura e das entidades ligadas a ela (câmara, fundos, autarquias e previdência própria), ou de um órgão único. Tudo fica numa plataforma só: um login, um cadastro de pessoas, um fluxo de aprovação e uma trilha de auditoria. Cada módulo funciona sozinho e cresce junto com os outros.",
 } as const;
 
 export interface Pilar {
@@ -118,10 +118,11 @@ export const AREAS: Area[] = [
       "O que todo módulo de gestão precisa e que sai caro corrigir depois: vários órgãos na mesma instalação, cadastros comuns e documentos oficiais.",
     modulos: [
       {
-        nome: "Municípios e entidades",
+        nome: "Clientes e entidades",
         resumo: "Vários órgãos na mesma instalação, sem um ver os dados do outro.",
         funcionalidades: [
-          "Município, entidade (prefeitura, câmara, fundo, autarquia, RPPS), unidade e departamento",
+          "Prefeitura com câmara, fundos, autarquias e RPPS, ou um órgão único",
+          "Entidade, unidade e departamento, com chefia titular e substituta",
           "Isolamento garantido pelo banco de dados",
           "Fuso, feriados, numeração por série e exercício e modelos de documento por órgão",
         ],
@@ -139,7 +140,8 @@ export const AREAS: Area[] = [
         nome: "Fluxos, documentos e relatórios",
         resumo: "Aprovação com prazo, documento com validade jurídica e relatório pronto.",
         funcionalidades: [
-          "Fluxos de aprovação com etapas, alçadas, prazos em dias úteis e delegação",
+          "Fluxos de aprovação que vão direto à chefia imediata, com prazos em dias úteis e delegação",
+          "Ofícios, memorandos e portarias numerados por setor e exercício",
           "Documentos em PDF/A com assinatura ICP-Brasil e carimbo do tempo",
           "Relatórios em PDF, CSV e XLSX, com agendamento",
         ],
@@ -155,9 +157,54 @@ export const AREAS: Area[] = [
     ],
   },
   {
+    id: "pessoas",
+    nome: "Pessoas",
+    fase: "Fase 1",
+    estagio: "planejado",
+    descricao:
+      "O que o servidor usa todo dia: dados funcionais, férias, frequência e pedidos ao RH, com a aprovação indo direto à chefia.",
+    modulos: [
+      {
+        nome: "Cadastro e vida funcional",
+        resumo: "A história do servidor num lugar só, pronta para a folha.",
+        funcionalidades: [
+          "Vínculos, cargos, funções e carreiras",
+          "Regime estatutário (RPPS), celetista e comissionado (RGPS)",
+          "Férias, licenças e afastamentos com aprovação da chefia",
+          "Portarias emitidas como documento eletrônico",
+        ],
+      },
+      {
+        nome: "Frequência",
+        resumo: "Ponto, espelho e abonos homologados pela chefia.",
+        funcionalidades: [
+          "Registro de ponto e espelho mensal",
+          "Abonos e homologação pela chefia",
+          "Portaria 671 para celetistas",
+        ],
+      },
+      {
+        nome: "Requerimentos e desenvolvimento",
+        resumo: "Pedidos ao RH com resposta e prazo.",
+        funcionalidades: [
+          "Requerimentos com formulário, fluxo e resposta",
+          "Estágio probatório, avaliação e capacitação",
+        ],
+      },
+      {
+        nome: "Portal do servidor",
+        resumo: "O servidor resolve a vida funcional sem ir ao RH.",
+        funcionalidades: [
+          "Dados funcionais, férias, frequência e requerimentos",
+          "Contracheque e informe de rendimentos (com a folha)",
+        ],
+      },
+    ],
+  },
+  {
     id: "processo",
     nome: "Processo eletrônico, ouvidoria e transparência",
-    fase: "Fase 1",
+    fase: "Fase 2",
     estagio: "em-construcao",
     descricao:
       "O primeiro conjunto completo: a base já funciona e está sendo levada ao que os editais pedem.",
@@ -189,6 +236,157 @@ export const AREAS: Area[] = [
           "Dados abertos em JSON, CSV e XML",
           "Acessibilidade e-MAG",
         ],
+      },
+    ],
+  },
+  {
+    id: "folha",
+    nome: "Folha de pagamento",
+    fase: "Fase 3",
+    estagio: "planejado",
+    descricao: "O cálculo do mês e as obrigações federais, sem depender de outro sistema.",
+    modulos: [
+      {
+        nome: "Folha",
+        resumo: "Rubricas configuráveis e cálculo conferido.",
+        funcionalidades: [
+          "Folha mensal, férias, 13º, rescisão e folhas complementares",
+          "Rubricas e fórmulas configuráveis por órgão",
+          "RPPS e RGPS",
+          "Consignados com margem",
+          "Arquivos bancários e contracheque",
+        ],
+      },
+      {
+        nome: "Obrigações",
+        resumo: "As declarações do governo federal sem retrabalho.",
+        funcionalidades: ["eSocial", "EFD-Reinf e DCTFWeb"],
+      },
+    ],
+  },
+  {
+    id: "bens",
+    nome: "Gestão de bens",
+    fase: "Fase 4",
+    estagio: "planejado",
+    descricao: "Patrimônio, estoque, veículos e espaços do órgão.",
+    modulos: [
+      {
+        nome: "Patrimônio",
+        resumo: "Do tombamento à baixa, no padrão do MCASP.",
+        funcionalidades: [
+          "Tombamento, transferência e termo de responsabilidade",
+          "Depreciação e reavaliação",
+          "Inventário com coletor ou aplicativo",
+        ],
+      },
+      {
+        nome: "Almoxarifado",
+        resumo: "Estoque com requisição aprovada e custo médio.",
+        funcionalidades: [
+          "Entrada pelo XML da NF-e",
+          "Requisição com aprovação",
+          "Custo médio ponderado, estoque mínimo e fechamento mensal",
+        ],
+      },
+      {
+        nome: "Frota",
+        resumo: "Veículos, motoristas e gastos sob controle.",
+        funcionalidades: [
+          "Viagens com aprovação e diário de bordo",
+          "Abastecimento, manutenção e multas",
+          "Motoristas com CNH acompanhada",
+        ],
+      },
+      {
+        nome: "Reservas e portaria",
+        resumo: "Salas, equipamentos e visitantes.",
+        funcionalidades: ["Reserva de salas e equipamentos", "Registro de visitantes"],
+      },
+    ],
+  },
+  {
+    id: "compras",
+    nome: "Compras, licitações e contratos",
+    fase: "Fase 5",
+    estagio: "planejado",
+    descricao: "O ciclo da Lei 14.133, do planejamento à fiscalização, com envio ao PNCP.",
+    modulos: [
+      {
+        nome: "Planejamento das contratações",
+        resumo: "A compra começa planejada.",
+        funcionalidades: [
+          "Plano de contratações anual (PCA)",
+          "DFD, ETP e termo de referência",
+          "Pesquisa de preços",
+        ],
+      },
+      {
+        nome: "Licitações e contratações diretas",
+        resumo: "Da disputa ao resultado publicado.",
+        funcionalidades: ["Registro de preços", "Dispensa eletrônica", "Envio ao PNCP"],
+      },
+      {
+        nome: "Contratos",
+        resumo: "O contrato acompanhado até o fim.",
+        funcionalidades: ["Gestão e fiscalização", "Aditivos e apostilamentos", "Envio ao PNCP"],
+      },
+    ],
+  },
+  {
+    id: "financas",
+    nome: "Finanças",
+    fase: "Fase 6",
+    estagio: "planejado",
+    descricao: "Planejamento, contabilidade e prestação de contas, integrados aos outros módulos.",
+    modulos: [
+      {
+        nome: "Planejamento orçamentário",
+        resumo: "O orçamento do plano à lei.",
+        funcionalidades: ["PPA, LDO e LOA"],
+      },
+      {
+        nome: "Contabilidade e execução",
+        resumo: "Do empenho ao pagamento, no PCASP.",
+        funcionalidades: [
+          "Empenho, liquidação e pagamento",
+          "Contabilidade no PCASP",
+          "Lançamentos vindos de bens, compras e pessoas",
+          "Tesouraria e conciliação bancária",
+        ],
+      },
+      {
+        nome: "Prestação de contas",
+        resumo: "Os relatórios que os órgãos de controle pedem.",
+        funcionalidades: [
+          "MSC, RREO e RGF para o SICONFI",
+          "SIOPE e SIOPS",
+          "Tribunal de Contas (TCE-MT, APLIC)",
+        ],
+      },
+    ],
+  },
+  {
+    id: "tributacao",
+    nome: "Tributação (prefeituras)",
+    fase: "Fase 7",
+    estagio: "planejado",
+    descricao: "A receita própria do município, já preparada para a reforma tributária.",
+    modulos: [
+      {
+        nome: "Impostos e taxas",
+        resumo: "Lançamento e cobrança dos tributos municipais.",
+        funcionalidades: ["IPTU, ISS, ITBI e taxas", "Transição para IBS e CBS"],
+      },
+      {
+        nome: "Dívida ativa",
+        resumo: "O crédito não pago acompanhado até a cobrança.",
+        funcionalidades: ["Inscrição e cobrança da dívida ativa"],
+      },
+      {
+        nome: "Nota fiscal de serviço",
+        resumo: "NFS-e no padrão nacional.",
+        funcionalidades: ["Emissão de NFS-e no padrão nacional"],
       },
     ],
   },
@@ -284,160 +482,6 @@ export const AREAS: Area[] = [
           "Diretório de pessoas e setores",
           "Pastas de arquivos com permissão",
         ],
-      },
-    ],
-  },
-  {
-    id: "bens",
-    nome: "Gestão de bens",
-    fase: "Fase 2",
-    estagio: "planejado",
-    descricao: "Patrimônio, estoque, veículos e espaços do órgão.",
-    modulos: [
-      {
-        nome: "Patrimônio",
-        resumo: "Do tombamento à baixa, no padrão do MCASP.",
-        funcionalidades: [
-          "Tombamento, transferência e termo de responsabilidade",
-          "Depreciação e reavaliação",
-          "Inventário com coletor ou aplicativo",
-        ],
-      },
-      {
-        nome: "Almoxarifado",
-        resumo: "Estoque com requisição aprovada e custo médio.",
-        funcionalidades: [
-          "Entrada pelo XML da NF-e",
-          "Requisição com aprovação",
-          "Custo médio ponderado, estoque mínimo e fechamento mensal",
-        ],
-      },
-      {
-        nome: "Frota",
-        resumo: "Veículos, motoristas e gastos sob controle.",
-        funcionalidades: [
-          "Viagens com aprovação e diário de bordo",
-          "Abastecimento, manutenção e multas",
-          "Motoristas com CNH acompanhada",
-        ],
-      },
-      {
-        nome: "Reservas e portaria",
-        resumo: "Salas, equipamentos e visitantes.",
-        funcionalidades: ["Reserva de salas e equipamentos", "Registro de visitantes"],
-      },
-    ],
-  },
-  {
-    id: "compras",
-    nome: "Compras, licitações e contratos",
-    fase: "Fase 3",
-    estagio: "planejado",
-    descricao: "O ciclo da Lei 14.133, do planejamento à fiscalização, com envio ao PNCP.",
-    modulos: [
-      {
-        nome: "Planejamento das contratações",
-        resumo: "A compra começa planejada.",
-        funcionalidades: [
-          "Plano de contratações anual (PCA)",
-          "DFD, ETP e termo de referência",
-          "Pesquisa de preços",
-        ],
-      },
-      {
-        nome: "Licitações e contratações diretas",
-        resumo: "Da disputa ao resultado publicado.",
-        funcionalidades: ["Registro de preços", "Dispensa eletrônica", "Envio ao PNCP"],
-      },
-      {
-        nome: "Contratos",
-        resumo: "O contrato acompanhado até o fim.",
-        funcionalidades: ["Gestão e fiscalização", "Aditivos e apostilamentos", "Envio ao PNCP"],
-      },
-    ],
-  },
-  {
-    id: "pessoas",
-    nome: "Pessoas",
-    fase: "Fase 4",
-    estagio: "planejado",
-    descricao: "Do cadastro funcional à folha e ao eSocial.",
-    modulos: [
-      {
-        nome: "Cadastro e vida funcional",
-        resumo: "A história do servidor num lugar só.",
-        funcionalidades: ["Cadastro funcional", "Estágio probatório e capacitação"],
-      },
-      {
-        nome: "Folha de pagamento",
-        resumo: "Cálculo mensal com previdência própria e geral.",
-        funcionalidades: ["Folha, férias, 13º e rescisão", "Consignados", "RPPS e RGPS"],
-      },
-      {
-        nome: "Obrigações e ponto",
-        resumo: "As declarações do governo federal sem retrabalho.",
-        funcionalidades: [
-          "eSocial, EFD-Reinf e DCTFWeb",
-          "Ponto pela Portaria 671 para celetistas",
-          "Portal do servidor com contracheque e informe de rendimentos",
-        ],
-      },
-    ],
-  },
-  {
-    id: "financas",
-    nome: "Finanças",
-    fase: "Fase 5",
-    estagio: "planejado",
-    descricao: "Planejamento, contabilidade e prestação de contas, integrados aos outros módulos.",
-    modulos: [
-      {
-        nome: "Planejamento orçamentário",
-        resumo: "O orçamento do plano à lei.",
-        funcionalidades: ["PPA, LDO e LOA"],
-      },
-      {
-        nome: "Contabilidade e execução",
-        resumo: "Do empenho ao pagamento, no PCASP.",
-        funcionalidades: [
-          "Empenho, liquidação e pagamento",
-          "Contabilidade no PCASP",
-          "Lançamentos vindos de bens, compras e pessoas",
-          "Tesouraria e conciliação bancária",
-        ],
-      },
-      {
-        nome: "Prestação de contas",
-        resumo: "Os relatórios que os órgãos de controle pedem.",
-        funcionalidades: [
-          "MSC, RREO e RGF para o SICONFI",
-          "SIOPE e SIOPS",
-          "Tribunal de Contas (TCE-MT, APLIC)",
-        ],
-      },
-    ],
-  },
-  {
-    id: "tributacao",
-    nome: "Tributação",
-    fase: "Fase 6",
-    estagio: "planejado",
-    descricao: "A receita própria do município, já preparada para a reforma tributária.",
-    modulos: [
-      {
-        nome: "Impostos e taxas",
-        resumo: "Lançamento e cobrança dos tributos municipais.",
-        funcionalidades: ["IPTU, ISS, ITBI e taxas", "Transição para IBS e CBS"],
-      },
-      {
-        nome: "Dívida ativa",
-        resumo: "O crédito não pago acompanhado até a cobrança.",
-        funcionalidades: ["Inscrição e cobrança da dívida ativa"],
-      },
-      {
-        nome: "Nota fiscal de serviço",
-        resumo: "NFS-e no padrão nacional.",
-        funcionalidades: ["Emissão de NFS-e no padrão nacional"],
       },
     ],
   },
@@ -537,7 +581,7 @@ export const FAQ: SecaoFAQ[] = [
       },
       {
         q: "O que já funciona e o que vem depois?",
-        a: "Já funcionam o núcleo (login, permissões, auditoria, avisos, arquivos e marca) e os módulos complementares de serviços de TI, colaboração e comunicação, que o órgão liga em Configurações → Módulos. Estão em construção a fundação de gestão pública (vários órgãos na mesma instalação, cadastros comuns, documentos oficiais) e o processo eletrônico com ouvidoria e transparência. Gestão de bens, compras, pessoas, finanças e tributação vêm nas fases seguintes. A página Sobre mostra o estágio de cada módulo.",
+        a: "Já funcionam o núcleo (login, permissões, auditoria, avisos, arquivos e marca) e os módulos complementares de serviços de TI, colaboração e comunicação, que o órgão liga em Configurações → Módulos. Estão em construção a fundação de gestão pública (vários órgãos na mesma instalação, cadastros comuns, documentos oficiais) e o processo eletrônico com ouvidoria e transparência. Pessoas, folha de pagamento, bens, compras, finanças e tributação vêm nas fases seguintes, nessa ordem. A página Sobre mostra o estágio de cada módulo.",
         fonte: "Roadmap do SCAP",
       },
       {
@@ -561,9 +605,9 @@ export const FAQ: SecaoFAQ[] = [
         fonte: "Princípio: cada módulo completo",
       },
       {
-        q: "A câmara e os fundos podem usar a mesma instalação da prefeitura?",
-        a: "Esse é o desenho do produto: município e entidade em cada registro, e o banco de dados impedindo que um órgão veja os dados do outro. A separação está em construção na fundação (Fase 0).",
-        fonte: "Fundação: municípios e entidades",
+        q: "Serve para a prefeitura e também para um órgão único?",
+        a: "Sim. A prefeitura entra com as entidades ligadas a ela (câmara, fundos, autarquias e previdência própria), e o órgão único, municipal ou não, entra sozinho. Os dois usam o mesmo modelo, e o banco de dados impede que um veja os dados do outro. A separação está em construção na fundação (Fase 0).",
+        fonte: "Fundação: clientes e entidades",
       },
       {
         q: "O SCAP envia dados aos órgãos de controle?",

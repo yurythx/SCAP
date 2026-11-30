@@ -148,7 +148,9 @@ describe("páginas institucionais estáticas", () => {
       "Colaboração e comunicação",
       "Compras, licitações e contratos",
       "Finanças",
-      "Tributação",
+      "Tributação (prefeituras)",
+      "Pessoas",
+      "Folha de pagamento",
     ]) {
       expect(screen.getByRole("heading", { name: area })).toBeInTheDocument();
     }
@@ -164,7 +166,7 @@ describe("páginas institucionais estáticas", () => {
       screen.getByRole("heading", { name: "Protocolo e processo eletrônico" }),
     ).toBeInTheDocument();
     expect(screen.getAllByText("Envio ao PNCP").length).toBe(2);
-    expect(screen.getByText("eSocial, EFD-Reinf e DCTFWeb")).toBeInTheDocument();
+    expect(screen.getByText("EFD-Reinf e DCTFWeb")).toBeInTheDocument();
   });
 
   it("login mostra a marca e o cartão", async () => {
