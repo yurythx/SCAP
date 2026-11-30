@@ -95,52 +95,67 @@ quem precisa continuar com acesso amplo (concessão global) antes do deploy.
   sentido. Servido por HTTP num IP da rede, o navegador também desliga
   recursos de "contexto seguro".
 
-## Produção no Proxmox com o domínio projetonova.cloud
+## Produção no Proxmox com o domínio scap.projetonova.cloud
 
-O domínio público é **projetonova.cloud**, com DNS na Cloudflare. A VM não
-abre porta para a internet: o túnel é o do `cloudflared` que já roda no
-**LXC 101** do pve1 (192.168.1.101) e atende outras aplicações. Ele só abre conexões de
-saída e chega à VM pela rede local.
+O SCAP roda no pve1, o mesmo host da produção do Projeto Nova, com os
+recursos **divididos por igual** ([ADR 087](adr/087-fundacao-do-scap.md)):
+
+| VM | Aplicação | IP | vCPU | RAM | Disco |
+|---|---|---|---|---|---|
+| 240 | Projeto Nova (não é deste repositório) | 192.168.1.70 | 6 | 4 GB | 60 GB |
+| 250 | SCAP (`scap-prod-app`) | 192.168.1.80 | 6 | 4 GB | 60 GB |
+
+As duas mudam juntas. **As outras VMs do pve1 (201, 210, 220, 230 e a
+240) são de outras aplicações**: não reaproveite, não ligue e nunca rode o
+Terraform ou o Ansible do SCAP contra elas.
+
+O DNS fica na Cloudflare. A VM não abre porta para a internet: o túnel é o
+do `cloudflared` que já roda no **LXC 101** do pve1 (192.168.1.101) e
+atende outras aplicações. Ele só abre conexões de saída e chega à VM pela
+rede local. Os hosts têm um nível só abaixo de `projetonova.cloud`
+(`api-scap`, não `api.scap`), porque o certificado universal da Cloudflare
+não cobre dois níveis.
 
 | Endereço | Destino |
 |---|---|
-| `https://projetonova.cloud` | frontend (`/ws` vai para a API) |
-| `https://api.projetonova.cloud` | API direta (health, integrações) |
-| `https://arquivos.projetonova.cloud` | MinIO (URLs pré-assinadas) |
-| `https://www.projetonova.cloud` | 301 para `projetonova.cloud` |
+| `https://scap.projetonova.cloud` | frontend (`/ws` vai para a API) |
+| `https://api-scap.projetonova.cloud` | API direta (health, integrações) |
+| `https://arquivos-scap.projetonova.cloud` | MinIO (URLs pré-assinadas) |
 
 Tudo é declarado em código:
 
-- `deploy/infra/terraform`: VM 240 (`projeto-nova-prod-app`, 192.168.1.70)
-  no pve1, clonada do template 9000. **As outras VMs do pve1 (201, 210,
-  220, 230) são de outras aplicações**: não reaproveite nem ligue nenhuma
-  delas.
+- `deploy/infra/terraform`: VM 250 no pve1, clonada do template 9000. A VM
+  foi criada em 2026-11-30 pela API do Proxmox; importe-a num state próprio
+  do SCAP (`terraform import 'module.vm["producao"]...' pve1/qemu/250`)
+  antes do primeiro `apply`. Nunca reaproveite o state do Projeto Nova.
 - Túnel: o do LXC 101, configurado no painel da Cloudflare (tabela abaixo).
   O LXC 101 não muda: só ganha hostnames no painel. O IP dele vai em
   `cloudflare_conector_ip` (`group_vars/all.yml`), e com ele a VM não roda
   cloudflared nem precisa de token.
-- `deploy/infra/ansible`: `app_domain` em `group_vars/producao.yml` é a fonte
-  das quatro URLs públicas do `.env`. Com o conector de fora, as portas da
-  stack escutam no IP da VM, e a cadeia `DOCKER-USER` (em
-  `/etc/ufw/after.rules`) só deixa entrar conexão nova vinda do LXC 101. O
-  filtro fica ali porque as portas publicadas pelo Docker não passam pelas
-  regras comuns do UFW. Qualquer outra máquina da rede que tentar a porta
-  direto é descartada, e por isso ninguém forja o `X-Forwarded-For`. O UFW
-  libera só o SSH, e `TRUSTED_PROXIES` recebe a sub-rede interna do compose
-  e o IP do LXC 101.
+- `deploy/infra/ansible`: `app_domain`, `app_api_host` e `app_files_host`
+  em `group_vars/producao.yml` são a fonte das URLs públicas do `.env`. Com
+  o conector de fora, as portas da stack escutam no IP da VM, e a cadeia
+  `DOCKER-USER` (em `/etc/ufw/after.rules`) só deixa entrar conexão nova
+  vinda do LXC 101. O filtro fica ali porque as portas publicadas pelo
+  Docker não passam pelas regras comuns do UFW. Qualquer outra máquina da
+  rede que tentar a porta direto é descartada, e por isso ninguém forja o
+  `X-Forwarded-For`. O UFW libera só o SSH, e `TRUSTED_PROXIES` recebe a
+  sub-rede interna do compose e o IP do LXC 101.
+- SSO: client `scap` no Keycloak do cliente. O emissor, o realm e o segredo
+  ficam em `ansible/secrets.yml` (fora do git; modelo em
+  `secrets.yml.example`).
 
 Public Hostnames no túnel do LXC 101, **nesta ordem** (a regra do `/ws`
 antes da raiz). As outras rotas do túnel ficam como estão:
 
 | Subdomain | Domain | Path | Type | URL |
 |---|---|---|---|---|
-| | projetonova.cloud | `^/ws/?$` | HTTP | `192.168.1.70:8010` |
-| | projetonova.cloud | | HTTP | `192.168.1.70:3010` |
-| `api` | projetonova.cloud | | HTTP | `192.168.1.70:8010` |
-| `arquivos` | projetonova.cloud | | HTTP | `192.168.1.70:9010` (sem "HTTP Host Header": é parte da assinatura) |
-| `www` | projetonova.cloud | | HTTP | `192.168.1.70:3010` (só cria o DNS; a Redirect Rule manda para a raiz) |
+| `scap` | projetonova.cloud | `^/ws/?$` | HTTP | `192.168.1.80:8010` |
+| `scap` | projetonova.cloud | | HTTP | `192.168.1.80:3010` |
+| `api-scap` | projetonova.cloud | | HTTP | `192.168.1.80:8010` |
+| `arquivos-scap` | projetonova.cloud | | HTTP | `192.168.1.80:9010` (sem "HTTP Host Header": é parte da assinatura) |
 
-Um túnel só do Projeto Nova continua possível: um token em
+Um túnel só do SCAP continua possível: um token em
 `cloudflare_tunnel_token_producao` (`cloudflare.secrets.yml`), com
 `cloudflare_conector_ip` vazio, liga o `cloudflared` do compose. Aí as URLs
 viram os nomes dos containers (`frontend:3000`, `backend-api:8010`,
@@ -148,16 +163,20 @@ viram os nomes dos containers (`frontend:3000`, `backend-api:8010`,
 101 na VM.** Seriam dois conectores do mesmo túnel, a Cloudflare reparte as
 requisições entre eles, e cada lado recebe as rotas do outro.
 
+A máquina de quem opera chega à rede 192.168.1.0/24 pelo Tailscale: o pve1
+anuncia a rota, e a máquina precisa aceitá-la (`tailscale set
+--accept-routes`).
+
 ```bash
-make infra-apply      # 1. cria a VM 240 e gera ansible/inventory.ini
-                      # 2. painel: hostnames no túnel do LXC 101, redirect do www
-make infra-deploy     # 3. Docker + stack com o domínio (Ansible; no Windows, pelo WSL)
+PLAYBOOK=base.yml bash scripts/infra-deploy.sh --limit producao  # 1. hardening e Docker (pode vir antes das imagens)
+                                                                 # 2. painel: hostnames no túnel do LXC 101
+bash scripts/infra-deploy.sh --limit producao                    # 3. stack com o domínio
 ```
 
 Sem Ansible na máquina, `bash scripts/infra-deploy.sh` (ou
 `make infra-deploy-docker`) roda o mesmo playbook num container e só precisa
 do Docker. Funciona no Git Bash do Windows. A chave das VMs vem de
-`NOVA_SSH_KEY` (padrão `~/.ssh/sismarq_deploy`), e os argumentos vão para o
+`NOVA_SSH_KEY` (padrão `~/.ssh/id_ed25519_scap_deploy`), e os argumentos vão para o
 `ansible-playbook`: `bash scripts/infra-deploy.sh --limit producao`.
 
 Na zona, deixe Rocket Loader e Email Address Obfuscation desligados: os dois

@@ -6,7 +6,7 @@
 #   bash scripts/infra-deploy.sh --limit producao      # argumentos do ansible-playbook
 #
 # Variáveis:
-#   NOVA_SSH_KEY   chave que entra nas VMs (padrão ~/.ssh/sismarq_deploy)
+#   NOVA_SSH_KEY   chave que entra nas VMs (padrão ~/.ssh/id_ed25519_scap_deploy)
 #   PLAYBOOK       playbook a rodar (padrão site.yml; base.yml só prepara o host)
 #   VAULT_PASS     arquivo com a senha do cofre (padrão
 #                  ~/.config/projeto-nova/vault-pass); sem ele, o Ansible pergunta
@@ -14,7 +14,7 @@ set -euo pipefail
 
 raiz="$(cd "$(dirname "$0")/.." && pwd)"
 ansible_dir="$raiz/deploy/infra/ansible"
-chave="${NOVA_SSH_KEY:-$HOME/.ssh/sismarq_deploy}"
+chave="${NOVA_SSH_KEY:-$HOME/.ssh/id_ed25519_scap_deploy}"
 playbook="${PLAYBOOK:-site.yml}"
 [ -f "$ansible_dir/$playbook" ] || { echo "Playbook não encontrado: $ansible_dir/$playbook" >&2; exit 1; }
 vault_pass="${VAULT_PASS:-$HOME/.config/projeto-nova/vault-pass}"
