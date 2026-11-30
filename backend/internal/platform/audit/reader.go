@@ -12,6 +12,7 @@ import (
 	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/database"
+	"github.com/yurythx/scap/internal/platform/tenancy"
 )
 
 // Record é uma linha da trilha, como devolvida pela API de consulta.
@@ -123,7 +124,14 @@ func scanRecord(row interface{ Scan(...any) error }) (Record, error) {
 	return rec, err
 }
 
-// List devolve uma página da trilha, mais recente primeiro.
+// corrente é o cliente cuja trilha a requisição enxerga (ADR 093): o do
+// contexto, ou a corrente da plataforma quando não há cliente.
+func corrente(ctx context.Context) uuid.UUID {
+	c, _ := tenancy.Cliente(ctx)
+	return c
+}
+
+// List devolve uma página da trilha do cliente, mais recente primeiro.
 func (r *Reader) List(ctx context.Context, f Filter, p pagination.Params) ([]Record, int64, error) {
 	var where []string
 	var args []any
@@ -131,6 +139,7 @@ func (r *Reader) List(ctx context.Context, f Filter, p pagination.Params) ([]Rec
 		args = append(args, v)
 		where = append(where, fmt.Sprintf(cond, len(args)))
 	}
+	add("a.cliente_id = $%d", corrente(ctx))
 	if f.Action != "" {
 		add("a.action LIKE $%d", strings.ReplaceAll(likeEscaper.Replace(f.Action), "*", "%"))
 	}
@@ -152,10 +161,7 @@ func (r *Reader) List(ctx context.Context, f Filter, p pagination.Params) ([]Rec
 	if f.Area != nil {
 		where = append(where, f.Area.cond(&args))
 	}
-	cond := ""
-	if len(where) > 0 {
-		cond = "WHERE " + strings.Join(where, " AND ")
-	}
+	cond := "WHERE " + strings.Join(where, " AND ")
 
 	var total int64
 	if err := r.db.QueryRow(ctx, "SELECT count(*) FROM audit_logs a "+cond, args...).Scan(&total); err != nil {
@@ -183,17 +189,17 @@ func (r *Reader) List(ctx context.Context, f Filter, p pagination.Params) ([]Rec
 
 // Get devolve um registro pelo id (fora da área: pgx.ErrNoRows).
 func (r *Reader) Get(ctx context.Context, id uuid.UUID, area *Area) (Record, error) {
-	args := []any{id}
+	args := []any{id, corrente(ctx)}
 	cond := ""
 	if area != nil {
 		cond = " AND " + area.cond(&args)
 	}
-	q := fmt.Sprintf(`SELECT %s FROM audit_logs a LEFT JOIN users u ON u.id = a.actor_id WHERE a.id = $1%s`, recordColumns, cond)
+	q := fmt.Sprintf(`SELECT %s FROM audit_logs a LEFT JOIN users u ON u.id = a.actor_id WHERE a.id = $1 AND a.cliente_id = $2%s`, recordColumns, cond)
 	return scanRecord(r.db.QueryRow(ctx, q, args...))
 }
 
-// Verify recalcula a cadeia SHA-256 a partir de from (1 = desde o início),
-// examinando no máximo limit linhas (0 = todas).
+// Verify recalcula a corrente SHA-256 do cliente a partir de from (1 =
+// desde o início), examinando no máximo limit linhas (0 = todas).
 func (r *Reader) Verify(ctx context.Context, from, limit int64) (VerifyResult, error) {
 	var res VerifyResult
 	var lim any
@@ -201,7 +207,7 @@ func (r *Reader) Verify(ctx context.Context, from, limit int64) (VerifyResult, e
 		lim = limit
 	}
 	var reason *string
-	err := r.db.QueryRow(ctx, `SELECT checked, valid, first_invalid_pos, reason FROM audit_verify_chain($1, $2)`, from, lim).
+	err := r.db.QueryRow(ctx, `SELECT checked, valid, first_invalid_pos, reason FROM audit_verify_chain($1, $2, $3)`, corrente(ctx), from, lim).
 		Scan(&res.Checked, &res.Valid, &res.FirstInvalidPos, &reason)
 	if err != nil {
 		return VerifyResult{}, fmt.Errorf("audit: verify chain: %w", err)

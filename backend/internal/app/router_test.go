@@ -50,7 +50,13 @@ func testDeps(t *testing.T) *Dependencies {
 	if dsn == "" {
 		t.Skip("TEST_DATABASE_URL não definido — pulando teste de roteamento")
 	}
-	pool, err := pgxpool.New(context.Background(), dsn)
+	// O mesmo gancho da produção: toda conexão leva o cliente da requisição.
+	poolCfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tenancy.PrepararPool(poolCfg)
+	pool, err := pgxpool.NewWithConfig(context.Background(), poolCfg)
 	if err != nil {
 		t.Fatal(err)
 	}

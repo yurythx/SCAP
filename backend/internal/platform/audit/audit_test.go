@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/yurythx/scap/internal/platform/database/dbtest"
+	"github.com/yurythx/scap/internal/platform/tenancy"
 )
 
 func testPool(t *testing.T) *pgxpool.Pool {
@@ -19,7 +20,12 @@ func testPool(t *testing.T) *pgxpool.Pool {
 	if dsn == "" {
 		t.Skip("TEST_DATABASE_URL not set; skipping live audit integration test")
 	}
-	pool, err := pgxpool.New(context.Background(), dsn)
+	cfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tenancy.PrepararPool(cfg) // o cliente do contexto escolhe a corrente
+	pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
 	if err != nil {
 		t.Fatalf("pgxpool.New: %v", err)
 	}
@@ -153,7 +159,8 @@ func TestAuditChain_VerifiesAndDetectsTampering(t *testing.T) {
 	if _, err := tx.Exec(ctx, `ALTER TABLE audit_logs DISABLE TRIGGER trg_audit_logs_immutable`); err != nil {
 		t.Skipf("sem privilégio para simular adulteração: %v", err)
 	}
-	if _, err := tx.Exec(ctx, `UPDATE audit_logs SET action = 'adulterado' WHERE chain_pos = (SELECT max(chain_pos) FROM audit_logs)`); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE audit_logs SET action = 'adulterado'
+		WHERE cliente_id = $1 AND chain_pos = (SELECT max(chain_pos) FROM audit_logs WHERE cliente_id = $1)`, uuid.Nil); err != nil {
 		t.Fatal(err)
 	}
 	tampered, err := NewReader(tx).Verify(ctx, 1, 0)
