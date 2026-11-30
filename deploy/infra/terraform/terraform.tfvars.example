@@ -14,11 +14,11 @@ default_gateway       = "192.168.1.1"
 # Template já existente (ubuntu-2404-cloud). Não rode create-cloudinit-template.sh.
 vm_template_id    = 9000
 # VM nova. No pve1 já existem 201 (nexus), 210 (assistência), 220 (sismarq)
-# e 230 (glpi), cada uma com a sua aplicação: não reutilize.
-vm_id             = 240
-vm_name           = "projeto-nova-prod-app"
-app_ipv4          = "192.168.1.70/24"
-vm_cores          = 4
+# e 230 (glpi), mais a 240 (produção do Nova), cada uma com a sua aplicação: não reutilize.
+vm_id             = 250
+vm_name           = "scap-prod-app"
+app_ipv4          = "192.168.1.80/24"
+vm_cores          = 6
 vm_memory         = 4096
 vm_disk_size      = 60
 vm_admin_password = "TroqueEstaSenhaDoConsole"

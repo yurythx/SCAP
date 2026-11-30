@@ -1,11 +1,11 @@
 # ==============================================================================
-# Projeto-nova-v2 no Proxmox VE (192.168.1.13) — VMs KVM + inventário Ansible
+# SCAP no Proxmox VE (192.168.1.13) — VMs KVM + inventário Ansible
 # O host 192.168.1.13 é a API do Proxmox, não a VM da aplicação.
-# Produção: VMID 240 / projeto-nova-prod-app, clonada do template 9000
+# Produção: VMID 250 / scap-prod-app, clonada do template 9000
 # (ubuntu-2404-cloud). Homologação: var.homologacao, desligada por padrão.
-# As outras VMs do pve1 (201, 210, 220, 230) têm cada uma a sua aplicação:
+# As outras VMs do pve1 (201, 210, 220, 230 e a 240 do Nova) têm cada uma a sua aplicação:
 # nunca reaproveite nem ligue uma delas daqui.
-# Domínio: projetonova.cloud, pelo Cloudflare Tunnel configurado no painel.
+# Domínio: scap.projetonova.cloud, pelo Cloudflare Tunnel configurado no painel.
 # SSO oficial do cliente (ex.: sso.exemplo.gov.br) (não sobe o Keycloak de teste).
 # ==============================================================================
 
@@ -49,8 +49,8 @@ module "vm" {
   node_name         = var.proxmox_node_name
   vm_id             = each.value.vm_id
   name              = each.value.nome
-  description       = "VM KVM Docker — Projeto-nova-v2 (projetonova.cloud)"
-  tags              = [each.value.tag, "docker", "projeto-nova", "kvm"]
+  description       = "VM KVM Docker — SCAP (scap.projetonova.cloud)"
+  tags              = [each.value.tag, "docker", "scap", "kvm"]
   cores             = each.value.cores
   memory            = each.value.memoria
   disk_storage      = var.storage_disk_pool

@@ -1,10 +1,24 @@
 ---
-# Produção: VM 240 (192.168.1.70), https://projetonova.cloud
+# Produção do SCAP: VM 250 (192.168.1.80) no pve1, https://scap.projetonova.cloud.
+# O pve1 é dividido por igual com a produção do Nova (VM 240): 6 vCPU,
+# 4 GB de RAM e 60 GB para cada uma.
+#
+# Os hosts têm um nível só abaixo do domínio (api-scap, não api.scap): o
+# certificado universal da Cloudflare cobre *.projetonova.cloud, e não
+# *.scap.projetonova.cloud.
 
-app_domain: projetonova.cloud
+app_domain: scap.projetonova.cloud
+app_api_host: api-scap.projetonova.cloud
+app_files_host: arquivos-scap.projetonova.cloud
 # Imagem do frontend com as URLs deste domínio (workflow Release).
 app_frontend_ambiente: producao
 # Tag sha-<commit> de Actions > Release; vazio compila na VM.
 app_image_tag: ""
+
+# SSO do primeiro cliente (client "scap", criado em 2026-11-30). O emissor e
+# o realm ficam em secrets.yml (keycloak_issuer_url_producao e
+# keycloak_realm_producao), fora do repositório público.
+keycloak_issuer_url: "{{ keycloak_issuer_url_producao | default('') }}"
+keycloak_realm: "{{ keycloak_realm_producao | default('') }}"
 
 cloudflare_tunnel_token: "{{ cloudflare_tunnel_token_producao | default('') }}"

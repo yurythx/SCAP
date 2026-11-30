@@ -52,9 +52,9 @@ iam_mapeamentos:
 
 keycloak_issuer_url: "https://sso.exemplo.gov.br/realms/cliente"
 keycloak_realm: cliente
-keycloak_client_id: projeto-nova
-keycloak_audience: projeto-nova
-keycloak_frontend_client_id: projeto-nova
+keycloak_client_id: scap
+keycloak_audience: scap
+keycloak_frontend_client_id: scap
 
 # Preencha em secrets.yml (não versionado).
 keycloak_client_secret: ""
