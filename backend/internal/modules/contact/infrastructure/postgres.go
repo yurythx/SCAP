@@ -48,7 +48,8 @@ func (r *Repository) ActiveUser(ctx context.Context, db database.DBTX, id uuid.U
 func (r *Repository) Insert(ctx context.Context, db database.DBTX, m domain.Message) (domain.Message, error) {
 	err := db.QueryRow(ctx, `
 		INSERT INTO contact_messages (id, protocol, name, email, phone, subject, category, message, consent_at, ip_address, user_agent)
-		VALUES ($1, 'CT-' || to_char(now(), 'YYYY') || '-' || lpad(nextval('contact_protocol_seq')::text, 6, '0'),
+		VALUES ($1, 'CT-' || to_char(now(), 'YYYY') || '-'
+		            || lpad(proximo_numero('contato.mensagem', extract(year FROM now())::int)::text, 6, '0'),
 		        $2, $3, $4, $5, $6, $7, $8, NULLIF($9,'')::inet, $10)
 		RETURNING protocol, status, created_at, updated_at`,
 		m.ID, m.Name, m.Email, m.Phone, m.Subject, m.Category, m.Message, m.ConsentAt, m.IPAddress, m.UserAgent).

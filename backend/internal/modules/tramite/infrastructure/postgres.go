@@ -66,14 +66,12 @@ func (r *Repository) UnidadeAtiva(ctx context.Context, db database.DBTX, id uuid
 	return ok, wrap(err)
 }
 
-// NextNumero reserva o próximo sequencial do ano sem lacunas (a linha do
-// ano fica travada até o fim da transação de abertura).
+// NextNumero reserva o próximo sequencial do ano, do cliente, sem lacunas:
+// o contador da plataforma fica travado até o fim da transação de abertura
+// (ADR 093, item 5).
 func (r *Repository) NextNumero(ctx context.Context, db database.DBTX, ano int) (int, error) {
 	var n int
-	err := db.QueryRow(ctx, `
-		INSERT INTO tramite_numeracao (ano, ultimo) VALUES ($1, 1)
-		ON CONFLICT (ano) DO UPDATE SET ultimo = tramite_numeracao.ultimo + 1
-		RETURNING ultimo`, ano).Scan(&n)
+	err := db.QueryRow(ctx, `SELECT proximo_numero('tramite.processo', $1)`, ano).Scan(&n)
 	return n, wrap(err)
 }
 

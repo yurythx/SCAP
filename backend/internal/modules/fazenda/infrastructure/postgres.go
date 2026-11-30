@@ -174,8 +174,8 @@ func (r *PostgresRepository) ListarPecas(ctx context.Context, db database.DBTX, 
 
 func (r *PostgresRepository) Proximo(ctx context.Context, db database.DBTX, ano int) (int, error) {
 	var n int
-	err := db.QueryRow(ctx, `INSERT INTO fazenda_sequencia (ano, ultimo) VALUES ($1, 1)
-		ON CONFLICT (ano) DO UPDATE SET ultimo = fazenda_sequencia.ultimo + 1 RETURNING ultimo`, ano).Scan(&n)
+	// Contador do cliente na plataforma (ADR 093, item 5), por ano.
+	err := db.QueryRow(ctx, `SELECT proximo_numero('fazenda.processo', $1)`, ano).Scan(&n)
 	if err != nil {
 		return 0, fmt.Errorf("fazenda.Proximo: %w", err)
 	}

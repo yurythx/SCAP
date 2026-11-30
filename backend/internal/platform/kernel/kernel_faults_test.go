@@ -305,6 +305,38 @@ func TestSuperviseWaitsWhileDisabledUntilShutdown(t *testing.T) {
 	<-done
 }
 
+// A unidade parada num módulo desligado começa a rodar quando ele é ligado:
+// o aviso de mudança chega com ela esperando (o teste de toggle depende do
+// tempo para passar por aqui; este, não).
+func TestSuperviseStartsWhenDisabledModuleIsEnabled(t *testing.T) {
+	k, _ := newKernel(t, &fakePlugin{m: Manifest{Key: "desligado"}})
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	rodou := make(chan struct{}, 1)
+	go func() {
+		k.superviseUnit(ctx, unit{module: "desligado", name: "w", run: func(ctx context.Context) error {
+			select {
+			case rodou <- struct{}{}:
+			default:
+			}
+			<-ctx.Done()
+			return nil
+		}})
+		close(done)
+	}()
+	waitFor(t, func() bool { k.subsMu.Lock(); defer k.subsMu.Unlock(); return len(k.subs) > 0 })
+	if err := k.SetEnabled(context.Background(), "desligado", true, "t"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-rodou:
+	case <-time.After(3 * time.Second):
+		t.Fatal("a unidade deveria rodar ao ligar o módulo")
+	}
+	cancel()
+	<-done
+}
+
 // Sem nenhuma unidade, Supervise ainda bloqueia até ctx acabar — antes
 // voltava na hora e o processo da API o reiniciava em loop com WARN.
 func TestSuperviseWithoutUnitsBlocksUntilShutdown(t *testing.T) {

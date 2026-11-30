@@ -129,6 +129,16 @@ func TestEscutarSemBancoTentaDeNovoAteParar(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 	r.Escutar(ctx) // volta quando o prazo acaba, depois de várias tentativas
+
+	// O prazo acaba no meio da espera entre tentativas: volta na hora.
+	r.minBackoff = time.Hour
+	ctx2, cancel2 := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel2()
+	inicio := time.Now()
+	r.Escutar(ctx2)
+	if time.Since(inicio) > 10*time.Second {
+		t.Fatal("deveria voltar ao fim do prazo, sem esperar a próxima tentativa")
+	}
 }
 
 func TestEscutarComCanalInvalidoERecargaQueFalha(t *testing.T) {
