@@ -76,17 +76,17 @@ export function Seal({
         </textPath>
       </text>
 
-      {/* Miolo: monograma do Projeto-nova-v2 sobre os dizeres de documento oficial. */}
+      {/* Miolo: a sigla da marca sobre os dizeres de documento oficial. */}
       <text
         x="100"
         y="99"
         textAnchor="middle"
         fill="currentColor"
-        fontSize="32"
+        fontSize="26"
         fontWeight="900"
         style={{ fontFamily: "var(--font-sans, sans-serif)" }}
       >
-        S
+        SCAP
       </text>
       <path d="M 74 118 H 126" stroke="currentColor" strokeWidth="1.5" />
       <text
