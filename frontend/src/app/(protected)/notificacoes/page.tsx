@@ -21,18 +21,6 @@ const MODULOS: { chave: string; nome: string; descricao: string; rotulo: string 
     rotulo: "Avisos do Trâmite",
   },
   {
-    chave: "atendimento",
-    nome: "Atendimento",
-    descricao: "Pedido, aprovação, prazo e avaliação de uma solicitação sua.",
-    rotulo: "Avisos do Atendimento",
-  },
-  {
-    chave: "projetos",
-    nome: "Projetos",
-    descricao: "Conclusão ou reabertura de um projeto em que você atua.",
-    rotulo: "Avisos de Projetos",
-  },
-  {
     chave: "contratos",
     nome: "Contratos",
     descricao: "Vencimento de contrato ou licença no seu cadastro.",

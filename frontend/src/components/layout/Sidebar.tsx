@@ -2,18 +2,15 @@
 
 import {
   Activity,
-  BarChart3,
   Bell,
   Bot,
   Building2,
-  Calendar,
   ChevronDown,
   Key,
   KeyRound,
   LayoutDashboard,
   Network,
   Palette,
-  Repeat,
   Share2,
   ShieldCheck,
   Sliders,
@@ -38,7 +35,6 @@ export interface NavItem {
 }
 
 export interface NavGroups {
-  assistencia: NavItem[];
   ativos: NavItem[];
   modules: NavItem[];
   admin: NavItem[];
@@ -46,24 +42,18 @@ export interface NavGroups {
 }
 
 // Módulos que não entram no menu de "Módulos": o núcleo tem entradas
-// próprias em Administração; Egress, Canais e Integrações vivem em Configuração;
+// próprias em Administração; Egress e Canais vivem em Configuração;
 // a Busca vive no cabeçalho (#global-search).
-const HIDDEN_FROM_MENU = new Set(["iam", "audit", "egress", "search", "integracoes", "canais"]);
+const HIDDEN_FROM_MENU = new Set(["iam", "audit", "egress", "search", "canais"]);
 
-// Módulos agrupados sob a seção dedicada de Assistência (estilo ITIL/GLPI).
-const ASSISTENCIA_KEYS = new Set(["atendimento", "problemas", "mudancas", "projetos", "riscos"]);
-const ASSISTENCIA_ORDER = ["atendimento", "problemas", "mudancas", "projetos", "riscos"];
-
-// Módulos agrupados sob a seção dedicada de Ativos (CMDB estilo GLPI).
-const ATIVOS_KEYS = new Set(["ativos", "produtos"]);
-const ATIVOS_ORDER = ["ativos", "produtos"];
+// Módulos agrupados na seção de Ativos.
+const ATIVOS_KEYS = new Set(["ativos"]);
 
 // Módulos cuja tela principal é de gestão (a face pública fica no site
 // institucional): só aparecem no menu para quem tem a permissão.
 const MENU_PERMISSION: Record<string, string> = {
   catalog: "catalog:manage",
   contact: "contact:read",
-  cofre: "cofre:read",
   fazenda: "fazenda:analisar",
 };
 
@@ -81,8 +71,8 @@ function childrenOf(
 }
 
 /** Monta o menu a partir do estado dos módulos no Kernel e das permissões
- * efetivas — organizado no padrão GLPI e ITIL v5 com 5 seções bem definidas:
- * Assistência, Ativos, Módulos, Administração e Configuração. */
+ * efetivas, em quatro seções: Ativos, Módulos, Administração e
+ * Configuração. */
 export function buildNav(
   modules: ModuleStatus[],
   can: (p: string) => boolean,
@@ -95,111 +85,28 @@ export function buildNav(
       (m) =>
         !MENU_PERMISSION[m.key] ||
         can(MENU_PERMISSION[m.key]!) ||
-        (m.key === "cofre" && can("cofre:manage")) ||
         (m.key === "fazenda" &&
           (can("fazenda:protocolar") || can("fazenda:analisar") || can("fazenda:decidir"))),
     );
 
-  const assistenciaMods: { key: string; item: NavItem }[] = [];
-  const ativosMods: { key: string; item: NavItem }[] = [];
+  const ativos: NavItem[] = [];
   const mods: NavItem[] = [];
 
   for (const m of activeMods) {
-    const href =
-      m.key === "blog"
-        ? can("blog:manage")
-          ? "/gestao/blog"
-          : m.route === "/gestao/blog"
-            ? "/blog"
-            : m.route
-        : m.route;
     const item: NavItem = {
-      href,
+      href: m.route,
       label: m.name,
       icon: m.icon,
-      children: childrenOf(m.key, href, can, canGlobal, enabled),
+      children: childrenOf(m.key, m.route, can, canGlobal, enabled),
     };
-
-    if (ASSISTENCIA_KEYS.has(m.key)) {
-      // Regras de permissão para módulos de assistência
-      let visivel = false;
-      if (m.key === "atendimento") {
-        visivel =
-          can("atendimento:abrir") || can("atendimento:atender") || can("atendimento:manage");
-      } else if (m.key === "problemas") {
-        visivel = can("problemas:read") || can("problemas:manage");
-      } else if (m.key === "mudancas") {
-        visivel = can("mudancas:manage") || can("mudancas:aprovar");
-      } else if (m.key === "projetos") {
-        visivel = can("projetos:read") || can("projetos:manage");
-      } else if (m.key === "riscos") {
-        visivel = can("riscos:read") || can("riscos:manage");
-      }
-      if (visivel) {
-        assistenciaMods.push({ key: m.key, item });
-      }
-    } else if (ATIVOS_KEYS.has(m.key)) {
-      // Regras de permissão para CMDB / Ativos
-      let visivel = false;
-      if (m.key === "ativos") {
-        visivel = can("ativos:read") || can("ativos:manage");
-      } else if (m.key === "produtos") {
-        visivel = can("produtos:read") || can("produtos:manage");
-      }
-      if (visivel) {
-        ativosMods.push({ key: m.key, item });
-      }
+    if (ATIVOS_KEYS.has(m.key)) {
+      if (can("ativos:read") || can("ativos:manage")) ativos.push(item);
     } else {
       mods.push(item);
     }
   }
 
-  // 1. ASSISTÊNCIA (ITIL v5 / GLPI Helpdesk)
-  // O Dashboard e o Calendário de TI são reservados a quem atende ou gerencia serviços.
-  // Usuários normais (apenas atendimento:abrir) veem diretamente o portal de Atendimento.
-  const assistencia: NavItem[] = [];
-  const podeVerDashboard =
-    can("atendimento:atender") ||
-    can("problemas:read") ||
-    can("mudancas:manage") ||
-    can("projetos:read") ||
-    can("projetos:manage");
-  const podeVerCalendario =
-    can("atendimento:atender") ||
-    can("mudancas:manage") ||
-    can("mudancas:aprovar") ||
-    can("projetos:read") ||
-    can("projetos:manage");
-
-  if (assistenciaMods.length > 0) {
-    if (podeVerDashboard) {
-      assistencia.push({
-        href: "/assistencia",
-        label: "Dashboard",
-        icon: BarChart3,
-      });
-    }
-    if (podeVerCalendario) {
-      assistencia.push({
-        href: "/assistencia/calendario",
-        label: "Calendário",
-        icon: Calendar,
-      });
-    }
-    assistenciaMods.sort(
-      (a, b) => ASSISTENCIA_ORDER.indexOf(a.key) - ASSISTENCIA_ORDER.indexOf(b.key),
-    );
-    assistencia.push(...assistenciaMods.map((m) => m.item));
-  }
-
-  // 2. ATIVOS (CMDB / GLPI Assets)
-  const ativos: NavItem[] = [];
-  if (ativosMods.length > 0) {
-    ativosMods.sort((a, b) => ATIVOS_ORDER.indexOf(a.key) - ATIVOS_ORDER.indexOf(b.key));
-    ativos.push(...ativosMods.map((m) => m.item));
-  }
-
-  // 3. ADMINISTRAÇÃO (Pessoas, Estrutura e Governança do Core)
+  // ADMINISTRAÇÃO (Pessoas, Estrutura e Governança do Core)
   const admin: NavItem[] = [];
   if (can("users:read") || can("users:manage")) {
     admin.push({ href: "/configuracao/usuarios", label: "Usuários", icon: Users });
@@ -219,7 +126,7 @@ export function buildNav(
     admin.push({ href: "/auditoria", label: "Auditoria", icon: ShieldCheck });
   }
 
-  // 4. CONFIGURAÇÃO (Infraestrutura, Conectores Técnicos e Plugins)
+  // CONFIGURAÇÃO (Infraestrutura, Conectores Técnicos e Plugins)
   const configuracao: NavItem[] = [];
   if (can("branding:manage")) {
     configuracao.push({ href: "/configuracao", label: "Identidade visual", icon: Palette });
@@ -229,9 +136,6 @@ export function buildNav(
   }
   if (can("canais:manage") && enabled("canais")) {
     configuracao.push({ href: "/configuracao/canais", label: "Canais de aviso", icon: Bell });
-  }
-  if (can("integracoes:manage") && enabled("integracoes")) {
-    configuracao.push({ href: "/integracoes", label: "Integrações (GLPI)", icon: Repeat });
   }
   if (can("keycloak:manage")) {
     configuracao.push({ href: "/configuracao/keycloak", label: "Keycloak (IAM)", icon: Key });
@@ -246,7 +150,7 @@ export function buildNav(
     configuracao.push({ href: "/monitoramento", label: "Monitoramento", icon: Activity });
   }
 
-  return { assistencia, ativos, modules: mods, admin, configuracao };
+  return { ativos, modules: mods, admin, configuracao };
 }
 
 export function Sidebar({
@@ -364,17 +268,6 @@ export function Sidebar({
         <ul className="flex flex-col gap-0.5 px-2 pt-3">
           {renderGroup({ href: "/dashboard", label: "Visão geral", icon: LayoutDashboard })}
         </ul>
-
-        {nav.assistencia.length > 0 && (
-          <div className="mt-3">
-            <p
-              className={`px-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted ${collapsed ? "md:sr-only" : ""}`}
-            >
-              Assistência
-            </p>
-            <ul className="flex flex-col gap-0.5 px-2">{nav.assistencia.map(renderGroup)}</ul>
-          </div>
-        )}
 
         {nav.ativos.length > 0 && (
           <div className="mt-3">

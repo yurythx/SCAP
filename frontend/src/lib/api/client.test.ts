@@ -37,9 +37,9 @@ describe("apiClient", () => {
 
   it("sends a fresh X-Idempotency-Key on mutations, never on reads", async () => {
     mockFetchOnce(200, { data: {}, error: null });
-    await apiClient.post("v1/blog/posts", { title: "x" });
-    await apiClient.post("v1/blog/posts", { title: "x" });
-    await apiClient.get("v1/blog/posts");
+    await apiClient.post("v1/catalog/services", { title: "x" });
+    await apiClient.post("v1/catalog/services", { title: "x" });
+    await apiClient.get("v1/catalog/services");
     const calls = (fetch as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls;
     const key = (i: number) =>
       (calls[i]![1].headers as Record<string, string>)["X-Idempotency-Key"];
@@ -71,7 +71,7 @@ describe("apiClient", () => {
   it("204 é sucesso sem corpo (não lê JSON)", async () => {
     const json = vi.fn();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 204, json }));
-    const { data } = await apiClient.delete("v1/wiki/paginas/n1");
+    const { data } = await apiClient.delete("v1/files/n1");
     expect(data).toBeUndefined();
     expect(json).not.toHaveBeenCalled();
   });

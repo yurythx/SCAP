@@ -25,7 +25,7 @@ export function ModulesGrid() {
     );
   }
 
-  const visiveis = modules.filter((m) => m.key !== "quadros");
+  const visiveis = modules;
   const active = visiveis.filter((m) => m.enabled);
   const inactive = visiveis.filter((m) => !m.enabled);
 

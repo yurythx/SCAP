@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -17,6 +18,9 @@ func TestCredencialDeMaquinaNaoPassaPeloJWT(t *testing.T) {
 		t.Fatal("a credencial não passa pelo IAM")
 		return Identity{}, nil
 	}, logger, func(_ context.Context, token string) (Identity, bool, error) {
+		if token == "nova_agt_falha" {
+			return Identity{}, false, errors.New("banco fora")
+		}
 		if token != "nova_agt_ok" {
 			return Identity{}, false, nil
 		}
@@ -38,6 +42,15 @@ func TestCredencialDeMaquinaNaoPassaPeloJWT(t *testing.T) {
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNoContent {
 		t.Fatal(rec.Code)
+	}
+
+	// Falha ao conferir a credencial: responde o erro, sem cair no JWT.
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/ativos/inventario", nil)
+	req.Header.Set("Authorization", "Bearer nova_agt_falha")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("falha da credencial: %d", rec.Code)
 	}
 }
 

@@ -53,10 +53,10 @@ describe("NotificationCenter", () => {
   it("evento de publicação vira toast + histórico", () => {
     renderCenter();
     act(() =>
-      captured!(envelope("blog.post.published", { title: "Manutenção", kind: "comunicado" })),
+      captured!(envelope("catalog.service.published", { title: "Alvará de funcionamento" })),
     );
-    expect(screen.getByText("Novo comunicado")).toBeInTheDocument();
-    expect(screen.getByText("Manutenção")).toBeInTheDocument();
+    expect(screen.getByText("Serviço publicado no catálogo")).toBeInTheDocument();
+    expect(screen.getByText("Alvará de funcionamento")).toBeInTheDocument();
     expect(screen.getByTestId("history-count")).toHaveTextContent("1");
   });
 
@@ -69,7 +69,7 @@ describe("NotificationCenter", () => {
 
   it("module.disabled atualiza os módulos e avisa", () => {
     renderCenter();
-    act(() => captured!({ type: "module.disabled", data: "blog" }));
+    act(() => captured!({ type: "module.disabled", data: "catalog" }));
     expect(refreshModules).toHaveBeenCalled();
     expect(screen.getByTestId("history-count")).toHaveTextContent("1");
   });

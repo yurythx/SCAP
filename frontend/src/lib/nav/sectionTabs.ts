@@ -13,18 +13,7 @@ export interface GuardedTab extends SectionTab {
 
 /** Subpáginas da barra lateral, por chave do plug-in. A rota índice do
  * módulo fica no item pai; aqui só entram as demais. */
-export const MODULE_CHILDREN: Record<string, GuardedTab[]> = {
-  atendimento: [
-    // Sem permissão: a chefia aprova sem atender (ADR 068).
-    { href: "/atendimento/aprovacoes", label: "Aprovações" },
-    { href: "/atendimento/fila", label: "Fila da equipe", permission: "atendimento:atender" },
-    { href: "/atendimento/campo", label: "Em campo", permission: "atendimento:atender" },
-    { href: "/atendimento/relatorio", label: "Relatório", permission: "atendimento:atender" },
-    { href: "/atendimento/cadastro", label: "Ofertas e equipes", permission: "atendimento:manage" },
-    { href: "/atendimento/prazos", label: "Prazos", permission: "atendimento:manage" },
-    { href: "/atendimento/regras", label: "Triagem", permission: "atendimento:manage" },
-  ],
-};
+export const MODULE_CHILDREN: Record<string, GuardedTab[]> = {};
 
 export const CONFIG_TABS: GuardedTab[] = [
   { href: "/configuracao", label: "Identidade visual", permission: "branding:manage" },

@@ -1,5 +1,5 @@
 // Package integration exercita, contra um PostgreSQL real com todas as
-// migrations aplicadas, o fluxo principal de cada plugin do Projeto-nova-v2 na
+// migrations aplicadas, o fluxo principal de cada plugin do SCAP na
 // camada de aplicação (SQL de verdade; storage/reautenticação simulados).
 //
 // Pulado sem TEST_DATABASE_URL, como os demais testes de integração.
@@ -23,9 +23,6 @@ import (
 
 	"github.com/yurythx/scap/internal/domain/events"
 	"github.com/yurythx/scap/internal/domain/pagination"
-	blogApp "github.com/yurythx/scap/internal/modules/blog/application"
-	blogDomain "github.com/yurythx/scap/internal/modules/blog/domain"
-	blogInfra "github.com/yurythx/scap/internal/modules/blog/infrastructure"
 	calApp "github.com/yurythx/scap/internal/modules/calendar/application"
 	calDomain "github.com/yurythx/scap/internal/modules/calendar/domain"
 	calInfra "github.com/yurythx/scap/internal/modules/calendar/infrastructure"
@@ -46,16 +43,12 @@ import (
 	iamApp "github.com/yurythx/scap/internal/modules/iam/application"
 	iamDomain "github.com/yurythx/scap/internal/modules/iam/domain"
 	iamInfra "github.com/yurythx/scap/internal/modules/iam/infrastructure"
-	mercApp "github.com/yurythx/scap/internal/modules/mercurio/application"
-	mercInfra "github.com/yurythx/scap/internal/modules/mercurio/infrastructure"
 	signumApp "github.com/yurythx/scap/internal/modules/signum/application"
 	signumDomain "github.com/yurythx/scap/internal/modules/signum/domain"
 	signumInfra "github.com/yurythx/scap/internal/modules/signum/infrastructure"
 	tramiteApp "github.com/yurythx/scap/internal/modules/tramite/application"
 	tramiteDomain "github.com/yurythx/scap/internal/modules/tramite/domain"
 	tramiteInfra "github.com/yurythx/scap/internal/modules/tramite/infrastructure"
-	wikiApp "github.com/yurythx/scap/internal/modules/wiki/application"
-	wikiInfra "github.com/yurythx/scap/internal/modules/wiki/infrastructure"
 	"github.com/yurythx/scap/internal/platform/audit"
 	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/iam"
@@ -63,7 +56,6 @@ import (
 	"github.com/yurythx/scap/internal/platform/netguard"
 	"github.com/yurythx/scap/internal/platform/outbox"
 	"github.com/yurythx/scap/internal/platform/secretcrypto"
-	"github.com/yurythx/scap/internal/platform/ws"
 )
 
 var errReauth = signumDomain.ErrReauth
@@ -181,34 +173,6 @@ func TestPluginsEndToEnd(t *testing.T) {
 	e := setup(t)
 	ctx := e.ctx
 	p := pagination.New(1, 20, 100)
-
-	t.Run("blog", func(t *testing.T) {
-		svc := blogApp.NewService(e.pool, blogInfra.NewRepository(), e.ob, e.store, bucket, time.Minute, e.logger)
-		post, err := svc.Create(ctx, gestaoGlobal, blogApp.Input{Title: "Comunicado de Manutenção Programada", Body: "O sistema de protocolo ficará indisponível", Kind: "comunicado"})
-		must(t, err)
-		post, err = svc.Update(ctx, gestaoGlobal, post.ID, blogApp.Input{Title: post.Title, Body: post.Body + " no sábado.", Kind: "comunicado", Pinned: true})
-		must(t, err)
-		if _, err := svc.Get(ctx, auth.Identity{}, post.Slug); err == nil {
-			t.Fatal("rascunho não pode ser visto sem blog:manage")
-		}
-		post, err = svc.Transition(ctx, gestaoGlobal, post.ID, "published")
-		must(t, err)
-		if post.PublishedAt == nil {
-			t.Fatal("publicar deve carimbar published_at")
-		}
-		list, total, err := svc.List(ctx, e.identity, blogDomain.Filter{}, p)
-		must(t, err)
-		if total < 1 || len(list) < 1 {
-			t.Fatal("listagem de publicados vazia")
-		}
-		res, _, err := svc.Search(ctx, e.identity, "manutenção", 10)
-		must(t, err)
-		if len(res) == 0 {
-			t.Fatal("busca full-text (unaccent + português) deveria achar a publicação")
-		}
-		assertOutbox(t, e.pool, "blog.post.published", post.ID.String())
-		must(t, svc.Delete(ctx, gestaoGlobal, post.ID))
-	})
 
 	t.Run("catalog", func(t *testing.T) {
 		svc := catApp.NewService(e.pool, catInfra.NewRepository(), e.ob)
@@ -348,50 +312,6 @@ func TestPluginsEndToEnd(t *testing.T) {
 		}
 	})
 
-	t.Run("wiki", func(t *testing.T) {
-		svc := wikiApp.NewService(e.pool, wikiInfra.NewRepository())
-		parent, err := svc.Create(ctx, e.identity, wikiApp.Input{Title: "Manual " + uuid.NewString()[:6], Body: "# Início"})
-		must(t, err)
-		child, err := svc.Create(ctx, e.identity, wikiApp.Input{ParentID: &parent.ID, Title: "Procedimento de Férias", Body: "Solicitar com 30 dias"})
-		must(t, err)
-		updated, err := svc.Update(ctx, e.identity, child.ID, 1, wikiApp.Input{ParentID: &parent.ID, Title: child.Title, Body: "Solicitar com 45 dias"})
-		must(t, err)
-		if updated.Version != 2 {
-			t.Fatalf("versão esperada 2, veio %d", updated.Version)
-		}
-		if _, err := svc.Update(ctx, e.identity, child.ID, 1, wikiApp.Input{ParentID: &parent.ID, Title: child.Title, Body: "edição concorrente"}); err == nil {
-			t.Fatal("edição sobre versão antiga deveria ser recusada (concorrência otimista)")
-		}
-		if _, err := svc.Update(ctx, e.identity, parent.ID, parent.Version, wikiApp.Input{ParentID: &child.ID, Title: parent.Title}); err == nil {
-			t.Fatal("mover a página para dentro da própria filha deveria ser recusado")
-		}
-		restored, err := svc.Restore(ctx, e.identity, child.ID, 1)
-		must(t, err)
-		if restored.Body != "Solicitar com 30 dias" || restored.Version != 3 {
-			t.Fatalf("restauração inesperada: v%d %q", restored.Version, restored.Body)
-		}
-		revs, err := svc.Revisions(ctx, e.identity, child.ID)
-		must(t, err)
-		if len(revs) != 3 {
-			t.Fatalf("3 revisões esperadas, veio %d", len(revs))
-		}
-		view, err := svc.Get(ctx, e.identity, child.Slug)
-		must(t, err)
-		if len(view.Breadcrumbs) != 1 {
-			t.Fatal("trilha até a raiz esperada")
-		}
-		res, _, err := svc.Search(ctx, e.identity, "ferias", 5)
-		must(t, err)
-		if len(res) == 0 {
-			t.Fatal("busca deveria achar a página")
-		}
-		if err := svc.Delete(ctx, gestaoGlobal, parent.ID); err == nil {
-			t.Fatal("página com filhas não pode ser excluída")
-		}
-		must(t, svc.Delete(ctx, gestaoGlobal, child.ID))
-		must(t, svc.Delete(ctx, gestaoGlobal, parent.ID))
-	})
-
 	var signumSvc *signumApp.Service
 	t.Run("signum", func(t *testing.T) {
 		signumSvc = signumApp.NewService(e.pool, signumInfra.NewRepository(), okReauth{}, nil, e.ob, "segredo-teste", time.Minute, e.logger)
@@ -472,44 +392,6 @@ func TestPluginsEndToEnd(t *testing.T) {
 		if len(list) == 0 {
 			t.Fatal("busca de processos deveria achar")
 		}
-	})
-
-	t.Run("mercurio", func(t *testing.T) {
-		svc := mercApp.NewService(e.pool, mercInfra.NewRepository(), ws.NewHub(e.logger, nil), e.ob, e.logger)
-		rooms, err := svc.Rooms(ctx, e.identity)
-		must(t, err)
-		var global uuid.UUID
-		for _, r := range rooms {
-			if r.Kind == "global" {
-				global = r.ID
-			}
-		}
-		if global == uuid.Nil {
-			t.Fatal("sala global semeada não encontrada")
-		}
-		m, err := svc.Send(ctx, e.identity, global, "Olá, equipe!")
-		must(t, err)
-		_, err = svc.Edit(ctx, e.identity, m.ID, "Olá, equipe! (editado)")
-		must(t, err)
-		dm, err := svc.Direct(ctx, e.identity, e.other)
-		must(t, err)
-		dm2, err := svc.Direct(ctx, e.identity, e.other)
-		must(t, err)
-		if dm.ID != dm2.ID {
-			t.Fatal("conversa direta deve ser única por par")
-		}
-		_, err = svc.Send(ctx, e.identity, dm.ID, "mensagem privada")
-		must(t, err)
-		if _, err := svc.Messages(ctx, auth.Identity{UserID: uuid.New()}, dm.ID, nil, 10); err == nil {
-			t.Fatal("terceiro não lê conversa direta")
-		}
-		msgs, err := svc.Messages(ctx, e.identity, global, nil, 10)
-		must(t, err)
-		if len(msgs) == 0 || msgs[len(msgs)-1].EditedAt == nil {
-			t.Fatal("mensagem editada não retornada")
-		}
-		must(t, svc.MarkRead(ctx, e.identity, global))
-		must(t, svc.Delete(ctx, e.identity, m.ID))
 	})
 
 	t.Run("egress", func(t *testing.T) {

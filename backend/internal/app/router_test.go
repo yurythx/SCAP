@@ -120,9 +120,9 @@ func TestRouterMountsEveryPluginAndEnforcesAuthAndGuard(t *testing.T) {
 	})
 	for _, want := range []string{
 		"GET /api/v1/me", "GET /api/v1/iam/org-tree", "GET /api/v1/audit/verify", "PATCH /api/v1/admin/modules/{key}",
-		"GET /api/v1/mercurio/rooms", "GET /api/v1/egress/targets", "GET /api/v1/blog/posts", "GET /api/v1/catalog/services",
+		"GET /api/v1/ativos", "GET /api/v1/egress/targets", "GET /api/v1/catalog/admin/services", "GET /api/v1/catalog/services",
 		"POST /api/v1/contact/messages", "GET /api/v1/directory/people", "GET /api/v1/calendar/events", "GET /api/v1/files/browse",
-		"GET /api/v1/wiki/tree", "GET /api/v1/search", "POST /api/v1/signum/envelopes/{id}/sign", "GET /api/v1/signum/verify/{id}",
+		"GET /api/v1/quadros/{quadro}", "GET /api/v1/search", "POST /api/v1/signum/envelopes/{id}/sign", "GET /api/v1/signum/verify/{id}",
 		"POST /api/v1/tramite/processos", "POST /api/v1/auth/login", "GET /api/v1/system/public-modules", "GET /api/v1/branding",
 	} {
 		if !routes[want] {
@@ -171,18 +171,21 @@ func TestRouterMountsEveryPluginAndEnforcesAuthAndGuard(t *testing.T) {
 	if rec := do(http.MethodGet, "/api/v1/me", token, ""); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"*"`) {
 		t.Fatalf("/me deveria trazer a permissão curinga do nova-admin: %d %s", rec.Code, rec.Body.String())
 	}
-	if rec := do(http.MethodGet, "/api/v1/blog/posts", token, ""); rec.Code != http.StatusOK {
-		t.Fatalf("blog ativo deveria responder 200, veio %d %s", rec.Code, rec.Body.String())
+	if rec := do(http.MethodGet, "/api/v1/catalog/admin/services", token, ""); rec.Code != http.StatusOK {
+		t.Fatalf("catálogo ativo deveria responder 200, veio %d %s", rec.Code, rec.Body.String())
 	}
 
 	// 5) Desativação em runtime: 404 MODULE_DISABLED na hora, sem restart.
-	if rec := do(http.MethodPatch, "/api/v1/admin/modules/blog", token, `{"enabled":false}`); rec.Code != http.StatusOK {
-		t.Fatalf("desativar blog: %d %s", rec.Code, rec.Body.String())
+	if rec := do(http.MethodPatch, "/api/v1/admin/modules/catalog", token, `{"enabled":false}`); rec.Code != http.StatusOK {
+		t.Fatalf("desativar catálogo: %d %s", rec.Code, rec.Body.String())
 	}
-	t.Cleanup(func() { _ = d.Kernel.SetEnabled(context.Background(), "blog", true, "test") })
-	rec = do(http.MethodGet, "/api/v1/blog/posts", token, "")
+	t.Cleanup(func() { _ = d.Kernel.SetEnabled(context.Background(), "catalog", true, "test") })
+	rec = do(http.MethodGet, "/api/v1/catalog/admin/services", token, "")
 	if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "MODULE_DISABLED") {
-		t.Fatalf("blog desativado deveria responder 404 MODULE_DISABLED, veio %d %s", rec.Code, rec.Body.String())
+		t.Fatalf("catálogo desativado deveria responder 404 MODULE_DISABLED, veio %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(http.MethodPatch, "/api/v1/admin/modules/catalog", token, `{"enabled":true}`); rec.Code != http.StatusOK {
+		t.Fatalf("reativar catálogo: %d", rec.Code)
 	}
 	// Núcleo não desativa.
 	if rec := do(http.MethodPatch, "/api/v1/admin/modules/audit", token, `{"enabled":false}`); rec.Code != http.StatusConflict {
@@ -214,12 +217,9 @@ func TestRouterMountsEveryPluginAndEnforcesAuthAndGuard(t *testing.T) {
 	}
 
 	// 8) Idempotência (X-Idempotency-Key): a mesma mutação não executa duas vezes.
-	if rec := do(http.MethodPatch, "/api/v1/admin/modules/blog", token, `{"enabled":true}`); rec.Code != http.StatusOK {
-		t.Fatalf("reativar blog: %d", rec.Code)
-	}
-	body := `{"title":"Idempotente ` + uuid.NewString()[:6] + `","kind":"noticia"}`
+	body := `{"title":"Idempotente ` + uuid.NewString()[:6] + `","summary":"s"}`
 	req := func() *httptest.ResponseRecorder {
-		r := httptest.NewRequest(http.MethodPost, "/api/v1/blog/posts", strings.NewReader(body))
+		r := httptest.NewRequest(http.MethodPost, "/api/v1/catalog/admin/services", strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("Authorization", "Bearer "+token)
 		r.Header.Set("X-Idempotency-Key", uuid.NewString()[:0]+"chave-"+username)

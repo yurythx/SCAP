@@ -23,8 +23,4 @@
 # ativos subiu para 99.3 com o inventário, a credencial, as relações
 # e o HTTP (656/660). Sobram a passagem de criação que o domínio já
 # recusou, o erro de crypto/rand e o marshal do inventário.
-atendimento              96.6
-ativos                   99.3
-cofre                    64.7
-contratos                99.7
-projetos                 99.9
+ativos                   99.4

@@ -2,16 +2,8 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  fail,
-  identityRoutes,
-  ME,
-  moduleStatus,
-  mockBackend,
-  page,
-  renderApp,
-} from "@/test/backend";
-import { resetNavigation, router } from "@/test/navigation";
+import { fail, identityRoutes, ME, mockBackend, page, renderApp } from "@/test/backend";
+import { resetNavigation } from "@/test/navigation";
 
 vi.mock("next/navigation", async () => (await import("@/test/navigation")).navigationModule);
 
@@ -44,9 +36,9 @@ const ORG = [
 describe("Diretório", () => {
   beforeEach(() => resetNavigation());
 
-  it("busca pessoas, filtra por lotação e abre conversa no Mercúrio", async () => {
+  it("busca pessoas e filtra por lotação", async () => {
     const api = mockBackend({
-      ...identityRoutes({}, [moduleStatus("mercurio")]),
+      ...identityRoutes(),
       "GET v1/directory/people": (req) =>
         req.query.get("q") === "ninguém"
           ? page([])
@@ -64,7 +56,6 @@ describe("Diretório", () => {
               person(ME.id),
             ]),
       "GET v1/iam/org-tree": { data: ORG },
-      "POST v1/mercurio/direct": { data: { id: "sala-dm" } },
     });
     renderApp(<DiretorioPage />);
     expect(await screen.findByText("Ana Maria Souza")).toBeInTheDocument();
@@ -72,14 +63,8 @@ describe("Diretório", () => {
     expect(screen.getByText("AD")).toBeInTheDocument();
     expect(screen.getByText("p2")).toBeInTheDocument();
     expect(screen.getAllByText(/ramal 201/).length).toBeGreaterThan(0);
-    // não conversa consigo mesmo
-    expect(
-      screen.queryByRole("button", { name: `Conversar com Pessoa ${ME.id}` }),
-    ).not.toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole("button", { name: "Conversar com Ana Maria Souza" }));
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/mercurio?sala=sala-dm"));
-    expect(api.to("POST v1/mercurio/direct")[0]!.body).toEqual({ user_id: "1" });
+    // O Mercúrio saiu do produto (M4): o cartão não oferece conversa.
+    expect(screen.queryByRole("button", { name: /Conversar/ })).not.toBeInTheDocument();
 
     await userEvent.selectOptions(await screen.findByLabelText("Entidade"), "e1");
     await userEvent.selectOptions(screen.getByLabelText("Unidade"), "u1");
@@ -94,7 +79,7 @@ describe("Diretório", () => {
     expect(await screen.findByText("Ninguém encontrado")).toBeInTheDocument();
   });
 
-  it("sem Mercúrio não oferece conversa; aba de setores", async () => {
+  it("aba de setores", async () => {
     mockBackend({
       ...identityRoutes(),
       "GET v1/directory/people": page([person("1")]),
@@ -133,18 +118,15 @@ describe("Diretório", () => {
     expect(screen.getByText("Rua A")).toBeInTheDocument();
   });
 
-  it("falha ao abrir conversa e erros de carga", async () => {
+  it("erro ao carregar os setores", async () => {
     mockBackend({
-      ...identityRoutes({}, [moduleStatus("mercurio")]),
+      ...identityRoutes(),
       "GET v1/directory/people": page([person("1")]),
       "GET v1/iam/org-tree": { data: [] },
-      "POST v1/mercurio/direct": fail(403, "conversa não permitida"),
       "GET v1/directory/sectors": fail(500, "setores fora"),
     });
     renderApp(<DiretorioPage />);
-    await userEvent.click(await screen.findByRole("button", { name: "Conversar com Pessoa 1" }));
-    expect(await screen.findByText("conversa não permitida")).toBeInTheDocument();
-    expect(router.push).not.toHaveBeenCalled();
+    await screen.findByText("Pessoa 1");
     await userEvent.click(screen.getByRole("tab", { name: "Setores" }));
     expect(await screen.findByText("setores fora")).toBeInTheDocument();
   });

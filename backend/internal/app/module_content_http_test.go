@@ -26,65 +26,6 @@ func outboxCount(t *testing.T, h *apiHarness, eventType, aggregateID string) int
 	return n
 }
 
-func TestBlogHTTP(t *testing.T) {
-	h := newHarness(t)
-	admin := h.admin()
-	_, reader := h.user("nova-user")
-	title := "Comunicado " + uuid.NewString()[:8]
-
-	h.expect(http.StatusForbidden, http.MethodPost, "/api/v1/blog/posts", reader, `{"title":"x"}`)
-	h.expect(http.StatusUnprocessableEntity, http.MethodPost, "/api/v1/blog/posts", admin, `{"title":""}`)
-	h.expect(http.StatusUnprocessableEntity, http.MethodPost, "/api/v1/blog/posts", admin, `{"title":"x","kind":"fofoca"}`)
-
-	p := data[postResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/blog/posts", admin,
-		`{"title":"`+title+`","summary":"resumo","body":"# Olá","kind":"comunicado"}`))
-	if p.Status != "draft" || p.Slug == "" {
-		t.Fatalf("nasce rascunho com slug: %+v", p)
-	}
-	h.expect(http.StatusConflict, http.MethodPost, "/api/v1/blog/posts", admin, `{"title":"outro","slug":"`+p.Slug+`"}`)
-
-	// Rascunho é invisível para leitores — por id, por slug e na listagem.
-	h.expect(http.StatusNotFound, http.MethodGet, "/api/v1/blog/posts/"+p.Slug, reader, "")
-	h.expect(http.StatusForbidden, http.MethodGet, "/api/v1/blog/posts?status=draft", reader, "")
-	if body := h.expect(http.StatusOK, http.MethodGet, "/api/v1/blog/posts?page_size=100", reader, "").Body.String(); strings.Contains(body, p.ID) {
-		t.Fatal("listagem de leitor não pode trazer rascunhos")
-	}
-	h.expect(http.StatusOK, http.MethodGet, "/api/v1/blog/posts/"+p.ID, admin, "")
-
-	// Publicar: estado, data e evento blog.post.published no outbox (mesma tx).
-	pub := data[postResp](t, h.expect(http.StatusOK, http.MethodPost, "/api/v1/blog/posts/"+p.ID+"/publish", admin, ""))
-	if pub.Status != "published" || pub.PublishedAt == nil {
-		t.Fatalf("publicado: %+v", pub)
-	}
-	if outboxCount(t, h, "blog.post.published", p.ID) != 1 {
-		t.Fatal("publicar deveria gravar exatamente um evento blog.post.published")
-	}
-	h.expect(http.StatusConflict, http.MethodPost, "/api/v1/blog/posts/"+p.ID+"/publish", admin, "")
-	h.expect(http.StatusOK, http.MethodGet, "/api/v1/blog/posts/"+p.Slug, reader, "")
-	if body := h.expect(http.StatusOK, http.MethodGet, "/api/v1/blog/posts?q="+strings.ReplaceAll(title, " ", "+"), reader, "").Body.String(); !strings.Contains(body, p.ID) {
-		t.Fatalf("busca textual deveria achar a publicação: %s", body)
-	}
-
-	// PUT substitui a publicação inteira: editar a publicada sem o texto
-	// apagaria o conteúdo no ar — é recusado.
-	h.expect(http.StatusUnprocessableEntity, http.MethodPut, "/api/v1/blog/posts/"+p.ID, admin, `{"title":"`+title+` (editado)","kind":"comunicado"}`)
-	h.expect(http.StatusOK, http.MethodPut, "/api/v1/blog/posts/"+p.ID, admin, `{"title":"`+title+` (editado)","body":"# Olá, editado","kind":"comunicado"}`)
-	h.expect(http.StatusOK, http.MethodPost, "/api/v1/blog/posts/"+p.ID+"/archive", admin, "")
-	h.expect(http.StatusNotFound, http.MethodGet, "/api/v1/blog/posts/"+p.Slug, reader, "")
-
-	// Upload de capa: ticket só para imagens; capa não enviada é recusada.
-	h.expect(http.StatusCreated, http.MethodPost, "/api/v1/blog/uploads", admin, `{"filename":"capa.png","content_type":"image/png"}`)
-	if rec := h.do(http.MethodPost, "/api/v1/blog/uploads", admin, `{"filename":"x.exe","content_type":"application/x-msdownload"}`); rec.Code < 400 {
-		t.Fatalf("tipo não-imagem deveria ser recusado: %d", rec.Code)
-	}
-	if rec := h.do(http.MethodPut, "/api/v1/blog/posts/"+p.ID, admin, `{"title":"x","cover_object_key":"blog/covers/nao-existe.png"}`); rec.Code < 400 {
-		t.Fatalf("capa inexistente no storage deveria ser recusada: %d", rec.Code)
-	}
-
-	h.expect(http.StatusNoContent, http.MethodDelete, "/api/v1/blog/posts/"+p.ID, admin, "")
-	h.expect(http.StatusNotFound, http.MethodGet, "/api/v1/blog/posts/"+p.ID, admin, "")
-}
-
 func TestCatalogHTTP(t *testing.T) {
 	h := newHarness(t)
 	admin := h.admin()

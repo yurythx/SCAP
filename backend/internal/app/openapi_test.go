@@ -237,7 +237,7 @@ func tagsOf(op any) []string {
 }
 
 func generateOperation(h *apiHarness, r routeInfo, plainTok string, manifests map[string]kernel.Manifest) map[string]any {
-	probe := concrete(strings.NewReplacer("{key}", "blog", "{ref}", "x").Replace(r.path))
+	probe := concrete(strings.NewReplacer("{key}", "example", "{ref}", "x").Replace(r.path))
 	anon := h.do(r.method, probe, "", "{}").Code
 	public := anon != http.StatusUnauthorized
 	needsPerm := false

@@ -1,7 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { Building, Building2, Mail, MapPin, MessagesSquare, Phone, Search } from "lucide-react";
+import { Building, Building2, Mail, MapPin, Phone, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { ScopePicker } from "@/components/iam/ScopePicker";
@@ -9,16 +8,13 @@ import { SectionTabsInline } from "@/components/plataforma/SectionTabsInline";
 import { DataState } from "@/components/plataforma/DataState";
 import { PageHeader } from "@/components/plataforma/PageHeader";
 import { Pagination } from "@/components/plataforma/Pagination";
-import { useAction } from "@/components/plataforma/useAction";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
-import { apiClient } from "@/lib/api/client";
 import { useApiPage, useApiQuery, withQuery } from "@/lib/api/swr";
-import { usePlataforma } from "@/lib/plataforma/PlataformaProvider";
-import type { ChatRoom, Person, ScopeRef, Sector } from "@/lib/plataforma/types";
+import type { Person, ScopeRef, Sector } from "@/lib/plataforma/types";
 
 function initials(name: string) {
   return name
@@ -30,9 +26,6 @@ function initials(name: string) {
 }
 
 function People() {
-  const { enabled, me } = usePlataforma();
-  const router = useRouter();
-  const { run } = useAction();
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<ScopeRef>({});
@@ -46,13 +39,6 @@ function People() {
       page_size: 24,
     }),
   );
-
-  async function chat(p: Person) {
-    const res = await run(() =>
-      apiClient.post<ChatRoom>("v1/mercurio/direct", { user_id: p.user_id }),
-    );
-    if (res) router.push(`/mercurio?sala=${res.data.id}`);
-  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -129,16 +115,6 @@ function People() {
                   )}
                   <div className="mt-auto flex items-center justify-between pt-1">
                     {p.from_ad ? <Badge tone="info">AD</Badge> : <span />}
-                    {enabled("mercurio") && p.user_id !== me?.id && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => void chat(p)}
-                        aria-label={`Conversar com ${p.name || p.username}`}
-                      >
-                        <MessagesSquare size={14} aria-hidden="true" />
-                      </Button>
-                    )}
                   </div>
                 </div>
               </Card>

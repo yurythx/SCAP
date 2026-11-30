@@ -213,32 +213,12 @@ export interface VerifyResult {
   verified_at: string;
 }
 
-// ------------------------------------------------------------------- blog
+// ------------------------------------------------------------ conteúdo
 
 /** Público-alvo (ADR 014): secretarias e/ou unidades; vazio = todos. */
 export interface Publico {
   entidades: UUID[];
   unidades: UUID[];
-}
-
-export interface Post {
-  id: UUID;
-  slug: string;
-  title: string;
-  summary: string;
-  body?: string;
-  cover_object_key?: string;
-  cover_url?: string;
-  kind: "noticia" | "comunicado";
-  status: "draft" | "published" | "archived";
-  pinned: boolean;
-  author_name?: string;
-  /** Unidade dona (ADR 013); ausente = institucional. */
-  unidade_id?: UUID;
-  publico?: Publico;
-  published_at?: string;
-  created_at: string;
-  updated_at: string;
 }
 
 export interface UploadTicket {
@@ -417,35 +397,6 @@ export interface ACLEntry {
   can_write: boolean;
 }
 
-// -------------------------------------------------------------------- wiki
-
-export interface WikiPage {
-  id: UUID;
-  parent_id?: UUID;
-  /** Público-alvo próprio (ADR 014); vale com o das páginas acima. */
-  publico?: Publico;
-  /** Unidade dona (ADR 013); ausente = institucional. */
-  unidade_id?: UUID;
-  slug: string;
-  title: string;
-  body?: string;
-  position: number;
-  version: number;
-  updated_by_name: string;
-  updated_at: string;
-  breadcrumbs?: WikiPage[];
-}
-
-export interface WikiRevision {
-  id: UUID;
-  version: number;
-  title: string;
-  body?: string;
-  summary: string;
-  edited_by_name: string;
-  edited_at: string;
-}
-
 // ------------------------------------------------------------------- busca
 
 export interface SearchResult {
@@ -581,32 +532,6 @@ export interface ProcessoView extends Processo {
   acessos: { user_id: UUID; name: string; granted_at: string }[];
   can_act: boolean;
   can_route: boolean;
-}
-
-// ---------------------------------------------------------------- mercúrio
-
-export interface ChatRoom {
-  id: UUID;
-  kind: "global" | "department" | "direct";
-  name: string;
-  description: string;
-  ad_group?: string;
-  departamento_id?: UUID;
-  archived: boolean;
-  members?: UUID[];
-  unread: number;
-  last_message_at?: string;
-}
-
-export interface ChatMessage {
-  id: UUID;
-  room_id: UUID;
-  author_id: UUID;
-  author_name: string;
-  body: string;
-  created_at: string;
-  edited_at?: string;
-  deleted: boolean;
 }
 
 // ------------------------------------------------------------------ egress

@@ -39,7 +39,7 @@ func (h *apiHarness) relogin(id uuid.UUID) string {
 // mudança é imediata (salvar a estrutura invalida o cache do IAM).
 func TestIAMEscopoDesativadoNaoConcede(t *testing.T) {
 	h := newHarness(t)
-	// blog:manage vale com escopo (ADR 013): aparece em /me enquanto o
+	// catalog:manage vale com escopo (ADR 013): aparece em /me enquanto o
 	// escopo da concessão estiver ativo.
 	quer := func(tok string, want bool) {
 		t.Helper()
@@ -49,8 +49,8 @@ func TestIAMEscopoDesativadoNaoConcede(t *testing.T) {
 			} `json:"data"`
 		}
 		_ = json.Unmarshal(h.expect(http.StatusOK, http.MethodGet, "/api/v1/me", tok, "").Body.Bytes(), &me)
-		if got := slices.Contains(me.Data.Permissions, "blog:manage"); got != want {
-			t.Fatalf("blog:manage em /me = %v, esperado %v (%v)", got, want, me.Data.Permissions)
+		if got := slices.Contains(me.Data.Permissions, "catalog:manage"); got != want {
+			t.Fatalf("catalog:manage em /me = %v, esperado %v (%v)", got, want, me.Data.Permissions)
 		}
 	}
 	admin := h.admin()
@@ -61,7 +61,7 @@ func TestIAMEscopoDesativadoNaoConcede(t *testing.T) {
 	dep := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/iam/departamentos", admin,
 		`{"unidade_id":"`+un.ID+`","nome":"Depto `+sfx+`"}`))
 	perfil := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/iam/perfis", admin,
-		`{"nome":"Editor `+sfx+`","permissoes":["blog:manage"]}`))
+		`{"nome":"Editor `+sfx+`","permissoes":["catalog:manage"]}`))
 	setAtivo := func(kind, id, body string) {
 		t.Helper()
 		h.expect(http.StatusOK, http.MethodPut, "/api/v1/iam/"+kind+"/"+id, admin, body)
@@ -130,18 +130,18 @@ func TestAuditoriaComEscopo(t *testing.T) {
 	admin := h.admin()
 	o := h.orgEscopo(t)
 	auditorA := h.gestorEm(t, o.a, "audit:read", "audit:verify")
-	naSub := h.gestorEm(t, o.sub, "blog:manage")
-	emB := h.gestorEm(t, o.b, "blog:manage")
+	naSub := h.gestorEm(t, o.sub, "ativos:manage")
+	emB := h.gestorEm(t, o.b, "ativos:manage")
 	post := func(tok, unidade string) string {
-		return data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/blog/posts", tok,
-			`{"title":"Post `+uuid.NewString()[:8]+`","summary":"s","body":"b","unidade_id":"`+unidade+`"}`)).ID
+		return data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/ativos", tok,
+			`{"nome":"Ativo `+uuid.NewString()[:8]+`","tipo":"rede","estado":"em_uso","unidade_id":"`+unidade+`"}`)).ID
 	}
 	daSub, deB := post(naSub, o.sub), post(emB, o.b)
 	type logResp struct {
 		ID string `json:"id"`
 	}
 	logs := func(tok, resource string) []logResp {
-		return data[[]logResp](t, h.expect(http.StatusOK, http.MethodGet, "/api/v1/audit/logs?action=blog.post.created&resource_id="+resource, tok, ""))
+		return data[[]logResp](t, h.expect(http.StatusOK, http.MethodGet, "/api/v1/audit/logs?action=ativos.ativo.criado&resource_id="+resource, tok, ""))
 	}
 	if len(logs(auditorA, daSub)) != 1 || len(logs(auditorA, deB)) != 0 {
 		t.Fatal("auditor de A vê as ações de quem é da subunidade, não as de B")
@@ -154,7 +154,7 @@ func TestAuditoriaComEscopo(t *testing.T) {
 	h.expect(http.StatusOK, http.MethodGet, "/api/v1/audit/logs/"+logs(auditorA, daSub)[0].ID, auditorA, "")
 	hoje := time.Now().UTC().Format("2006-01-02")
 	amanha := time.Now().UTC().Add(24 * time.Hour).Format("2006-01-02")
-	export := h.expect(http.StatusOK, http.MethodGet, "/api/v1/audit/export?format=json&action=blog.post.created&from="+hoje+"&to="+amanha, auditorA, "").Body.String()
+	export := h.expect(http.StatusOK, http.MethodGet, "/api/v1/audit/export?format=json&action=ativos.ativo.criado&from="+hoje+"&to="+amanha, auditorA, "").Body.String()
 	if !strings.Contains(export, daSub) || strings.Contains(export, deB) {
 		t.Fatalf("exportação (LAI) restrita à área: %s", export)
 	}
@@ -224,12 +224,12 @@ func TestIAMDelegado(t *testing.T) {
 	admin := h.admin()
 	o := h.orgEscopo(t)
 	sfx := uuid.NewString()[:6]
-	delegado := h.gestorEm(t, o.a, "iam:manage", "users:read", "users:manage", "blog:manage")
+	delegado := h.gestorEm(t, o.a, "iam:manage", "users:read", "users:manage", "catalog:manage")
 	perfil := func(perms string) string {
 		return data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/iam/perfis", admin,
 			`{"nome":"P `+uuid.NewString()[:8]+`","permissoes":`+perms+`}`)).ID
 	}
-	perfilBlog, perfilPlataforma := perfil(`["blog:manage"]`), perfil(`["modules:manage"]`)
+	perfilBlog, perfilPlataforma := perfil(`["catalog:manage"]`), perfil(`["modules:manage"]`)
 	unidade := func(want int, parent, nome string) string {
 		body := `{"entidade_id":"` + o.ent + `","nome":"` + nome + ` ` + sfx + `"`
 		if parent != "" {
@@ -244,7 +244,7 @@ func TestIAMDelegado(t *testing.T) {
 
 	// Estrutura: abaixo de A, sim; no nível da entidade e em B, não.
 	h.expect(http.StatusForbidden, http.MethodPost, "/api/v1/iam/entidades", delegado, `{"nome":"Outra `+sfx+`"}`)
-	h.expect(http.StatusForbidden, http.MethodPost, "/api/v1/iam/perfis", delegado, `{"nome":"X `+sfx+`","permissoes":["blog:manage"]}`)
+	h.expect(http.StatusForbidden, http.MethodPost, "/api/v1/iam/perfis", delegado, `{"nome":"X `+sfx+`","permissoes":["catalog:manage"]}`)
 	h.expect(http.StatusForbidden, http.MethodGet, "/api/v1/iam/ad-mappings", delegado, "")
 	h.expect(http.StatusForbidden, http.MethodPost, "/api/v1/iam/ad-mappings", delegado, `{"ad_group":"G-`+sfx+`","perfil_id":"`+perfilBlog+`","unidade_id":"`+o.a+`"}`)
 	h.expect(http.StatusForbidden, http.MethodDelete, "/api/v1/iam/ad-mappings/"+uuid.NewString(), delegado, "")

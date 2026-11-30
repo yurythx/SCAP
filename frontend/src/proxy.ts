@@ -33,7 +33,7 @@ export async function proxy(request: NextRequest) {
   // MinIO via URL pré-assinada, e a própria API). Deduplicadas — API e WS
   // costumam ser o mesmo host:porta em esquemas diferentes.
   const apiOrigin = toOrigin(API_PUBLIC_URL);
-  // Capas do Blog e miniaturas vêm do MinIO por URL pré-assinada.
+  // Arquivos e miniaturas vêm do MinIO por URL pré-assinada.
   const minioOrigin = MINIO_PUBLIC_URL ? toOrigin(MINIO_PUBLIC_URL) : undefined;
   const connectOrigins = [
     ...new Set(

@@ -7,14 +7,11 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/yurythx/scap/internal/modules/atendimento"
 	"github.com/yurythx/scap/internal/modules/ativos"
 	"github.com/yurythx/scap/internal/modules/auditoria"
-	"github.com/yurythx/scap/internal/modules/blog"
 	"github.com/yurythx/scap/internal/modules/busca"
 	"github.com/yurythx/scap/internal/modules/calendar"
 	"github.com/yurythx/scap/internal/modules/catalog"
-	"github.com/yurythx/scap/internal/modules/cofre"
 	"github.com/yurythx/scap/internal/modules/contact"
 	"github.com/yurythx/scap/internal/modules/contratos"
 	contratosapp "github.com/yurythx/scap/internal/modules/contratos/application"
@@ -25,23 +22,13 @@ import (
 	"github.com/yurythx/scap/internal/modules/files"
 	"github.com/yurythx/scap/internal/modules/iam"
 	iamTransport "github.com/yurythx/scap/internal/modules/iam/transport"
-	"github.com/yurythx/scap/internal/modules/integracoes"
-	"github.com/yurythx/scap/internal/modules/mercurio"
-	"github.com/yurythx/scap/internal/modules/mudancas"
-	"github.com/yurythx/scap/internal/modules/ocorrencias"
-	"github.com/yurythx/scap/internal/modules/problemas"
-	"github.com/yurythx/scap/internal/modules/produtos"
-	"github.com/yurythx/scap/internal/modules/projetos"
 	"github.com/yurythx/scap/internal/modules/protocolos"
 	"github.com/yurythx/scap/internal/modules/quadros"
-	"github.com/yurythx/scap/internal/modules/riscos"
 	"github.com/yurythx/scap/internal/modules/signum"
 	signumApp "github.com/yurythx/scap/internal/modules/signum/application"
 	"github.com/yurythx/scap/internal/modules/tramite"
 	tramiteDomain "github.com/yurythx/scap/internal/modules/tramite/domain"
-	"github.com/yurythx/scap/internal/modules/wiki"
 	"github.com/yurythx/scap/internal/platform/database"
-	"github.com/yurythx/scap/internal/platform/iaconfig"
 	"github.com/yurythx/scap/internal/platform/kernel"
 	"github.com/yurythx/scap/internal/platform/keycloakadmin"
 	"github.com/yurythx/scap/internal/platform/lgpd"
@@ -73,77 +60,32 @@ func registerPlugins(d *Dependencies) {
 	if d.SearchIndex != nil {
 		buscaModule.WithIndex(d.SearchIndex)
 	}
-	produtosModule := produtos.New(deps)
-	ligado := d.Kernel.Enabled
-	atendimentoModule := atendimento.New(deps, produtoPort{repo: produtosModule.Repositorio(), ativo: func() bool { return d.Kernel.Enabled(produtos.Key) }})
-	ativosModule := ativos.New(deps, portaProdutoAtivos(produtosModule.Repositorio(), ligado))
+	ativosModule := ativos.New(deps, nil)
+	// As colunas personalizadas dos quadros ficam no núcleo (ADR 088).
+	quadrosModule := quadros.New(deps)
+	ativosModule.ComPassagens(quadrosModule)
 	iamModule := iam.New(deps, d.permissionCatalog)
 	iamModule.Servico().WithDiretorio(portaSSO{cli: keycloakadmin.Novo(), credenciais: d.keycloakCredentials}, d.Logger)
-	integracoesModule := integracoes.New(deps)
-	integracoesModule.Servico().WithExtrator(extratorGLPI{abrir: abrirGLPI}).
-		WithCarregador(carregadorGLPI{pool: d.DB, ativo: func() bool { return d.Kernel.Enabled(atendimento.Key) }})
-	d.Credencial = credenciais(ativosModule.Reconhecer, integracoesModule.Reconhecer)
-	// Sincronizando com o GLPI, o importado muda lá até a virada (ADR 081).
-	atendimentoModule.ComEspelho(espelhoGLPI{svc: integracoesModule.Servico(), ativo: func() bool { return d.Kernel.Enabled(integracoes.Key) }}.Ativo)
-	problemasModule := problemas.New(deps, portasProblemas(produtosModule.Repositorio(), atendimentoModule.Repositorio(),
-		ativosModule.Repositorio(), ligado))
-	alvos, produtoDaMudanca := portasMudancas(produtosModule.Repositorio(), atendimentoModule.Repositorio(),
-		ativosModule.Repositorio(), problemasModule.Repositorio(), ligado)
-	mudancasModule := mudancas.New(deps, alvos, produtoDaMudanca)
-	mudancasModule.ComEfeitos(efeitosCascata{atend: atendimentoModule, prob: problemasModule, ligado: ligado})
-	projetosModule := projetos.New(deps)
-	alvosProj, produtoDoProjeto := portasProjetos(produtosModule.Repositorio(), atendimentoModule.Repositorio(),
-		ativosModule.Repositorio(), problemasModule.Repositorio(), mudancasModule.Repositorio(), ligado)
-	projetosModule.ComPortas(alvosProj, produtoDoProjeto)
-	projetosModule.ComHoras(horasDeChamado{})
-	projetosModule.ComAvisos(deps.Notificacoes)
-	quadrosModule := quadros.New(deps)
-	problemasModule.ComPassagens(quadrosModule)
-	mudancasModule.ComPassagens(quadrosModule)
-	projetosModule.ComPassagens(quadrosModule)
-	ativosModule.ComPassagens(quadrosModule)
-	atendimentoModule.ComPassagens(quadrosModule)
-	cofreModule := cofre.New(deps)
-	cofreModule.ComConfirmacao(confirmaSenha{reauth: signumModule.Reautenticador()}, d.RateLimiters.Lockout)
-	atendimentoModule.ComSegredo(portaSegredo{svc: cofreModule.Servico(), ativo: func() bool { return d.Kernel.Enabled(cofre.Key) }})
-	atendimentoModule.ComAtivos(ativoAtendimento{repo: ativosModule.Repositorio(), ativo: func() bool { return d.Kernel.Enabled(ativos.Key) }})
+	d.Credencial = ativosModule.Reconhecer
 	contratosModule := contratos.New(deps, programasDoAtivo{mod: ativosModule, ativo: func() bool { return d.Kernel.Enabled(ativos.Key) }})
-	atendimentoModule.ComContratos(portaContratos{svc: contratosModule.Servico(), ativo: func() bool { return d.Kernel.Enabled(contratos.Key) }})
-	ia := d.Config.IA
-	// A resposta pelo WhatsApp vira comentário no atendimento (ADR 078).
-	d.Canais.WithRecebedor(portaWhatsApp{mod: atendimentoModule, ativo: func() bool { return d.Kernel.Enabled(atendimento.Key) }})
-	atendimentoModule.ComAssistente(portaIA{roteador: iaconfig.NovoRoteador(iaconfig.NewPostgresStore(d.DB, d.Cipher),
-		iaconfig.NovoCliente(), iaconfig.ConexaoDoAmbiente(ia.Endpoint, ia.APIKey, ia.Modelo, int(ia.Timeout.Seconds())), d.Logger)})
 
 	d.Kernel.MustRegister(
 		// Core imutável (nunca desativável).
 		iamModule,
 		auditoria.New(deps),
 		// Plugins (ativação em runtime).
-		mercurio.New(deps),
 		egress.New(deps),
-		blog.New(deps),
 		catalog.New(deps),
 		contact.New(deps),
 		directory.New(deps),
 		calendar.New(deps),
 		files.New(deps),
-		wiki.New(deps),
 		buscaModule,
 		signumModule,
 		tramite.New(deps, &signaturePort{svc: signumModule.Service(), enabled: func() bool { return d.Kernel.Enabled(signum.Key) }}),
-		produtosModule,
-		atendimentoModule,
-		ocorrencias.New(deps),
 		ativosModule,
-		problemasModule,
-		mudancasModule,
-		projetosModule,
 		quadrosModule,
 		contratosModule,
-		cofreModule,
-		integracoesModule,
-		riscos.New(deps),
 		fazenda.New(deps),
 		protocolos.New(deps),
 		example.New(deps),
