@@ -62,3 +62,4 @@ Toda mudança de contrato de API, RBAC, auditoria ou middleware exige um ADR
 | [084](084-protocolo-da-fazenda.md) | Protocolo da Fazenda: módulo próprio, gov.br, Gove como provedor e integrações com dono | Aceito e em implementação |
 | [085](085-protocolo-de-servicos.md) | Protocolo de serviços: carta, formulário e pedido num plug-in desligado | Aceito e em implementação |
 | [086](086-ponto-de-virada-produto-de-gestao-publica.md) | Ponto de virada: a aplicação vira produto de gestão pública para licitações e continua num novo repositório | Aceito |
+| [087](087-fundacao-do-scap.md) | Fundação do SCAP: repositório público, identidade, primeira instalação no pve1 dividida com o Nova, SSO do cliente e isolamento por RLS (proposto) | Aceito (1–4); proposto (5) |
