@@ -215,16 +215,14 @@ Aplicativo de celular (o PWA já existe), relatórios pelo gerador da 0.7 e impo
 
 1. Confirmar que a integração com os órgãos de controle volta ao escopo (ADR 086, item 5).
 2. Repositório público ou privado até o parecer jurídico.
-3. Aceitar os ADRs 090 (chefia) e 091 (motor de fluxo).
-4. Destino do módulo `fazenda`.
-5. Hospedagem: provedor no Brasil e modelo (nuvem do fornecedor ou instalação no cliente).
+3. Destino do módulo `fazenda`.
+4. Hospedagem: provedor no Brasil e modelo (nuvem do fornecedor ou instalação no cliente).
 
-**Decididas em 2026-11-30:** banco em pool e silo com RLS e roteamento por cliente (ADR 093); público com prefeitura e órgão único (ADR 089); folha no produto (ADR 092); Pessoas antes de compras e finanças (seção 6); módulos herdados ativáveis por instalação (ADR 088).
+**Decididas em 2026-11-30:** chefia na estrutura e motor de fluxo (ADRs 090 e 091); banco em pool e silo com RLS e roteamento por cliente (ADR 093); público com prefeitura e órgão único (ADR 089); folha no produto (ADR 092); Pessoas antes de compras e finanças (seção 6); módulos herdados ativáveis por instalação (ADR 088).
 
 ## 10. Próximos passos
 
 1. Fase M: restante da renomeação (M3b).
-2. Aceite dos ADRs 090 e 091 (decisão 3).
-3. Fase 0: começa pela 0.1 junto com a base de migração nova (M6), no desenho do ADR 093; depois a chefia na estrutura (0.12) e o motor de fluxo (0.5).
-4. Fase 1: o primeiro módulo novo é férias e licenças, que exercita a chefia, o fluxo, o documento e o aviso.
-5. Trilha B: marcar a consulta com o advogado (P0).
+2. Fase 0: começa pela 0.1 junto com a base de migração nova (M6), no desenho do ADR 093; depois a chefia na estrutura (0.12) e o motor de fluxo (0.5).
+3. Fase 1: o primeiro módulo novo é férias e licenças, que exercita a chefia, o fluxo, o documento e o aviso.
+4. Trilha B: marcar a consulta com o advogado (P0).

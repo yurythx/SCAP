@@ -65,7 +65,7 @@ Toda mudança de contrato de API, RBAC, auditoria ou middleware exige um ADR
 | [087](087-fundacao-do-scap.md) | Fundação do SCAP: repositório público, identidade, primeira instalação no pve1 dividida com o Nova, SSO do cliente e isolamento por RLS (proposto) | Aceito (1–4); item 5 substituído pelo 093 |
 | [088](088-modulos-ativaveis-por-instalacao.md) | Os módulos herdados (serviços de TI, colaboração e comunicação) ficam no produto, ativáveis por instalação; a poda da M4 foi desfeita | Aceito |
 | [089](089-publico-e-modelo-de-cliente.md) | Público do SCAP: prefeitura com suas entidades e órgão único; a raiz do isolamento é o cliente, e o município vira atributo | Aceito |
-| [090](090-chefia-na-estrutura-organizacional.md) | Chefia na estrutura organizacional: titular e substitutos com vigência, chefia imediata pela lotação e substituição automática | Proposto |
-| [091](091-motor-de-fluxo-e-aprovacao.md) | Motor de fluxo e aprovação na plataforma: etapas por papel, prazos em dias úteis, alçada, delegação e decisão na transação do fato | Proposto |
+| [090](090-chefia-na-estrutura-organizacional.md) | Chefia na estrutura organizacional: titular e substitutos com vigência, chefia imediata pela lotação e substituição automática | Aceito |
+| [091](091-motor-de-fluxo-e-aprovacao.md) | Motor de fluxo e aprovação na plataforma: etapas por papel, prazos em dias úteis, alçada, delegação e decisão na transação do fato | Aceito |
 | [092](092-folha-de-pagamento-no-produto.md) | Folha de pagamento no produto, com o cadastro funcional da Fase 1 pronto para ela e regras e leiautes como dados versionados | Aceito |
 | [093](093-pool-e-silo-com-roteamento-por-cliente.md) | Banco de dados em pool e silo com RLS em todos, roteamento por cliente, UUIDv7, contadores e corrente de auditoria por cliente, estado fora do Postgres marcado pelo cliente; PgBouncer, réplica, partição e silo quando houver o sinal | Aceito |

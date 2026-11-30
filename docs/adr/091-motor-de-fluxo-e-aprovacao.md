@@ -1,6 +1,6 @@
 # 091 — Motor de fluxo e aprovação
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-11-30
 - **Relacionado:** [ADR 090](090-chefia-na-estrutura-organizacional.md), [ADR 016](016-camada-de-aplicacao-e-transacoes.md), [Roadmap do SCAP](../ROADMAP_SCAP.md) (entrega 0.5)
 

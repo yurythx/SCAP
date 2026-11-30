@@ -1,6 +1,6 @@
 # 090 — Chefia na estrutura organizacional
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-11-30
 - **Relacionado:** [ADR 089](089-publico-e-modelo-de-cliente.md), [ADR 091](091-motor-de-fluxo-e-aprovacao.md), [ADR 013](013-permissao-com-escopo-e-heranca.md), [Roadmap do SCAP](../ROADMAP_SCAP.md) (entrega 0.12)
 
