@@ -217,21 +217,21 @@ make infra-segredos          # para editar depois
 
 ### Homologação
 
-A VM 241 (`projeto-nova-homolog-app`, 192.168.1.71, 3 GB) existe no código,
-mas está desligada: o pve1 tem 11 GB de RAM, e cada VM de outra aplicação
-reserva 4 GB. Para ligar, quando houver memória:
+A VM 251 (`scap-homolog-app`, 192.168.1.81) existe no código, mas está
+desligada: o pve1 está dividido por igual entre as produções do Nova e do
+SCAP (ADR 087). Para ligar, quando houver memória:
 
 1. `homologacao = { criar = true }` em `terraform.tfvars` e `make infra-apply`.
    O inventário ganha o grupo `homologacao`.
-2. No túnel do LXC 101, os mesmos hostnames da tabela acima, com o IP
-   192.168.1.71, trocando `projetonova.cloud` por `homolog.projetonova.cloud`
-   e `api`/`arquivos` por `api-homolog`/`arquivos-homolog`. Os nomes ficam um
-   nível abaixo do domínio porque o certificado universal da Cloudflare
-   cobre `*.projetonova.cloud`, não `*.homolog.projetonova.cloud`.
+2. No túnel do LXC 101, os mesmos hostnames da tabela da produção, com o IP
+   192.168.1.81: `scap-homolog`, `api-scap-homolog` e
+   `arquivos-scap-homolog`. Os nomes ficam um nível abaixo do domínio porque
+   o certificado universal da Cloudflare cobre só `*.projetonova.cloud`.
 3. `make infra-deploy ANSIBLE_ARGS="--limit homologacao"` (sem ele, os dois).
 
 O workflow `Release` já gera a imagem do frontend de homologação
-(`frontend:homologacao-sha-<commit>`). A homologação não manda backup para
+(`frontend:homologacao-sha-<commit>`), com as URLs lidas de
+`group_vars/homologacao.yml`, as mesmas que o Ansible grava no `.env`. A homologação não manda backup para
 fora e não sobe o monitoramento (`group_vars/homologacao.yml`).
 
 ### State do Terraform

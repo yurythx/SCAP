@@ -6,8 +6,9 @@
 #   ghcr.io/yurythx/scap/frontend:<ambiente>-sha-<commit>
 #
 # O frontend embute as URLs públicas no build (NEXT_PUBLIC_*): sai uma
-# imagem por ambiente, com as URLs fixadas na matriz abaixo. Elas precisam
-# bater com app_domain de deploy/infra/ansible/group_vars/<ambiente>.yml.
+# imagem por ambiente. As URLs vêm de deploy/infra/ansible/group_vars/
+# <ambiente>.yml, os mesmos hosts que o Ansible grava no .env: uma cópia
+# aqui já fez o SCAP subir falando com o WebSocket e o CSP de outro domínio.
 # Rollback: instalar a tag de um commit anterior.
 name: Release
 
@@ -92,15 +93,7 @@ jobs:
       id-token: write
     strategy:
       matrix:
-        include:
-          - ambiente: producao
-            api: https://api.projetonova.cloud
-            ws: wss://projetonova.cloud/ws
-            arquivos: https://arquivos.projetonova.cloud
-          - ambiente: homologacao
-            api: https://api-homolog.projetonova.cloud
-            ws: wss://homolog.projetonova.cloud/ws
-            arquivos: https://arquivos-homolog.projetonova.cloud
+        ambiente: [producao, homologacao]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -114,6 +107,22 @@ jobs:
       # github.sha aponta para a main de agora; a imagem é do commit testado.
       - id: sha
         run: echo "curto=${COMMIT::7}" >> "$GITHUB_OUTPUT"
+      - id: urls
+        name: URLs públicas do ambiente (group_vars)
+        env:
+          AMBIENTE: ${{ matrix.ambiente }}
+        run: |
+          vars="deploy/infra/ansible/group_vars/$AMBIENTE.yml"
+          valor() { awk -v k="$1" -F': *' '$1 == k { gsub(/["[:space:]]/, "", $2); print $2 }' "$vars"; }
+          dominio=$(valor app_domain); api=$(valor app_api_host); arquivos=$(valor app_files_host)
+          for v in dominio api arquivos; do
+            [ -n "${!v}" ] || { echo "::error::$v vazio em $vars"; exit 1; }
+          done
+          {
+            echo "api=https://$api"
+            echo "ws=wss://$dominio/ws"
+            echo "arquivos=https://$arquivos"
+          } | tee -a "$GITHUB_OUTPUT"
       - id: meta
         uses: docker/metadata-action@v5
         with:
@@ -131,9 +140,9 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            NEXT_PUBLIC_API_URL=${{ matrix.api }}
-            NEXT_PUBLIC_WS_URL=${{ matrix.ws }}
-            NEXT_PUBLIC_MINIO_URL=${{ matrix.arquivos }}
+            NEXT_PUBLIC_API_URL=${{ steps.urls.outputs.api }}
+            NEXT_PUBLIC_WS_URL=${{ steps.urls.outputs.ws }}
+            NEXT_PUBLIC_MINIO_URL=${{ steps.urls.outputs.arquivos }}
           provenance: mode=max
           sbom: true
           cache-from: type=gha,scope=frontend-${{ matrix.ambiente }}
