@@ -189,7 +189,7 @@
   ansible.builtin.shell:
     cmd: >-
       docker network inspect
-      "$(docker compose config | sed -n 's/^name: //p' | head -1)_nova_internal"
+      "$(docker compose config | sed -n 's/^name: //p' | head -1)_scap_internal"
       --format '{% raw %}{{range .IPAM.Config}}{{.Subnet}}{{end}}{% endraw %}'
     chdir: "{{ app_dir }}"
   register: compose_subnet

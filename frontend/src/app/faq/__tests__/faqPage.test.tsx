@@ -17,7 +17,7 @@ describe("FaqPage", () => {
       screen.getByRole("heading", { name: "Perguntas Frequentes (FAQ)", level: 1 }),
     ).toBeInTheDocument();
     expect(screen.getByText("O projeto")).toBeInTheDocument();
-    expect(screen.getByText("O que é o Projeto Nova?")).toBeInTheDocument();
+    expect(screen.getByText("O que é o SCAP?")).toBeInTheDocument();
     expect(
       screen.getByText("Como funciona o login corporativo com o Active Directory (AD)?"),
     ).toBeInTheDocument();
@@ -27,7 +27,7 @@ describe("FaqPage", () => {
       screen.getByText("Quem tem acesso ao Cofre de Senhas e como ele é protegido?"),
     ).toBeInTheDocument();
     expect(screen.getAllByText(/^Base: /).length).toBeGreaterThan(0);
-    expect(screen.getByRole("link", { name: /sobre o projeto nova/i })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /sobre o scap/i })).toHaveAttribute(
       "href",
       "/sobre",
     );

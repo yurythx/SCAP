@@ -28,9 +28,9 @@ export async function GET() {
   const rssFeed = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>Blog &amp; Novidades — Projeto Nova</title>
+    <title>Blog &amp; Novidades — SCAP</title>
     <link>${APP_URL}/blog</link>
-    <description>Notícias e comunicados do Projeto Nova.</description>
+    <description>Notícias e comunicados do SCAP.</description>
     <language>pt-BR</language>
     <atom:link href="${APP_URL}/blog/rss.xml" rel="self" type="application/rss+xml"/>
 ${itemsXml}

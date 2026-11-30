@@ -1,12 +1,12 @@
-// Conteúdo institucional do Projeto Nova. O texto explica o que o produto faz
+// Conteúdo institucional do SCAP. O texto explica o que o produto faz
 // no enquadramento do ITIL (Version 5). Não reproduz o manual oficial.
 
 export const PRODUTO = {
-  nome: "Projeto Nova",
+  nome: "SCAP",
   descricaoCurta:
     "Gestão de produtos e serviços no ITIL 5: incidente, requisição, problema, mudança e projeto.",
   finalidade:
-    "O Projeto Nova gere produtos e serviços digitais. O objetivo, no ITIL (Version 5), é criar valor com quem usa o serviço: restaurar o que parou, atender o pedido, remover a causa, mudar com controle e conduzir a iniciativa até o resultado.",
+    "O SCAP gere produtos e serviços digitais. O objetivo, no ITIL (Version 5), é criar valor com quem usa o serviço: restaurar o que parou, atender o pedido, remover a causa, mudar com controle e conduzir a iniciativa até o resultado.",
 } as const;
 
 export interface Pilar {
@@ -42,7 +42,7 @@ export const FUNDAMENTOS: Pilar[] = [
   {
     nome: "Objetivo",
     descricao:
-      "O objetivo do ITIL é co-criar valor. No Projeto Nova isso aparece como serviço restabelecido, pedido atendido, causa registrada, mudança controlada e iniciativa acompanhada. Indicador sem amostra fica vazio: um zero inventado não é valor.",
+      "O objetivo do ITIL é co-criar valor. No SCAP isso aparece como serviço restabelecido, pedido atendido, causa registrada, mudança controlada e iniciativa acompanhada. Indicador sem amostra fica vazio: um zero inventado não é valor.",
   },
   {
     nome: "Princípios",
@@ -130,13 +130,13 @@ export const FAQ: SecaoFAQ[] = [
     categoria: "O projeto",
     itens: [
       {
-        q: "O que é o Projeto Nova?",
-        a: "É a gestão de produtos e serviços desta instalação. O nome do produto é Projeto Nova. A operação segue o ITIL (Version 5) nas práticas que o sistema realmente executa: incidente, requisição, problema, mudança e projeto.",
+        q: "O que é o SCAP?",
+        a: "É a gestão de produtos e serviços desta instalação. O nome do produto é SCAP. A operação segue o ITIL (Version 5) nas práticas que o sistema realmente executa: incidente, requisição, problema, mudança e projeto.",
         fonte: "Identidade do produto",
       },
       {
         q: "O que o ITIL pede e o que o sistema faz?",
-        a: "O ITIL orienta a criar valor com quem usa o serviço, ao longo do ciclo do produto e do serviço. O Projeto Nova registra esse ciclo na fila, no problema, na mudança e no projeto. Não promete práticas que não estão ligadas nesta instalação.",
+        a: "O ITIL orienta a criar valor com quem usa o serviço, ao longo do ciclo do produto e do serviço. O SCAP registra esse ciclo na fila, no problema, na mudança e no projeto. Não promete práticas que não estão ligadas nesta instalação.",
         fonte: "ITIL (Version 5), aplicado ao produto",
       },
       {

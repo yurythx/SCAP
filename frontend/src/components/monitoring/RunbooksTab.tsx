@@ -107,7 +107,7 @@ export function RunbooksTab() {
                 Disaster Recovery (DR) & Procedimentos de Restauração
               </CardTitle>
               <CardDescription>
-                Diretrizes de recuperação a frio (Cold Standby) e continuidade do Projeto Nova.
+                Diretrizes de recuperação a frio (Cold Standby) e continuidade do SCAP.
               </CardDescription>
             </div>
           </div>
@@ -336,8 +336,8 @@ export function RunbooksTab() {
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <p className="text-sm leading-relaxed text-muted">
-              O contrato do Projeto Nova está na API desta instalação, em /docs e /openapi.json. Não
-              há um painel em outro endereço, nem um coletor Prometheus publicado aqui.
+              O contrato do SCAP está na API desta instalação, em /docs e /openapi.json. Não há um
+              painel em outro endereço, nem um coletor Prometheus publicado aqui.
             </p>
             <div className="p-3 rounded-lg bg-surface-elevated/40 border border-surface-border text-xs text-muted">
               <span className="font-semibold text-foreground">Nota:</span> a leitura protegida da

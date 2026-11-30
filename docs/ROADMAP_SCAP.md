@@ -60,7 +60,8 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
 |---|---|---|
 | M1 | Repositório publicado no GitHub, módulo Go renomeado, dados da prefeitura fora do git | Commit inicial no `main` ✅ |
 | M2 | CI verde no GitHub Actions (backend, frontend, infra) | Os três jobs passam no `main` |
-| M3 | Identidade SCAP: nome do projeto no compose (`projeto-nova` → `scap`), banco, usuário e vhost padrão, client do Keycloak, título e manifest do frontend, README e guias | `grep -ri "projeto.nova\|rondon"` sem resultado fora dos ADRs históricos |
+| M3a | Identidade gravada em produção, antes do primeiro deploy: projeto e rede do compose (`scap`, `scap_internal`), banco, usuário, vhost e buckets padrão (`scap`, `scap-audit-worm`), coleção do Typesense, marca na interface e migração 000076 do branding | Feito em 2026-11-30 ✅ |
+| M3b | Restante da identidade: variáveis `NOVA_*`, roles `nova_*` do Ansible, métricas `nova_*`, realm e grupos do Keycloak de teste, domínios de teste (`nova.test`), textos institucionais do ITIL em `conteudo.ts` (junto com a M4) | `grep -ri "projeto.nova\|rondon"` sem resultado fora dos ADRs históricos |
 | M4 | Poda: os módulos que saem do produto (seção 2) são removidos do código, do frontend e do OpenAPI | Kernel sobe sem eles; cobertura mantida |
 | M5 | ADR 087 — Fundação do SCAP: registra a triagem, a política de clientes (seção 5, item 0.1) e a numeração dos ADRs (continua em 087) | ADR aceito |
 | M6 | Migrações consolidadas numa base nova, como no [ADR 046](adr/046-produto-novo.md), já com município e entidade (feito junto com 0.1) | `000001_base.sql` com teste de ida e volta |

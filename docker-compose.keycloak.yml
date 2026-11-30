@@ -39,7 +39,7 @@ services:
     ports:
       - "${HOST_BIND:-0.0.0.0}:${HOST_KEYCLOAK_PORT:-8180}:8080"
     networks:
-      - nova_internal
+      - scap_internal
     healthcheck:
       # A imagem não traz curl/wget: HTTP cru pelo /dev/tcp do bash na
       # porta de gerenciamento (9000).

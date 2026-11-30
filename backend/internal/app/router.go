@@ -146,7 +146,7 @@ func swaggerUI(w http.ResponseWriter, _ *http.Request) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Projeto Nova — API (OpenAPI 3)</title>
+  <title>SCAP — API (OpenAPI 3)</title>
   <link rel="stylesheet" href="/docs/assets/swagger-ui.css" />
 </head>
 <body>

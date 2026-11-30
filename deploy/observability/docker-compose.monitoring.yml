@@ -7,9 +7,9 @@
 name: nova-observability
 
 networks:
-  nova_internal:
+  scap_internal:
     external: true
-    name: projeto-nova_nova_internal
+    name: scap_scap_internal
 
 volumes:
   prometheus_data: null
@@ -28,7 +28,7 @@ services:
       - ./eventos_token:/etc/alertmanager/eventos_token:ro
       - alertmanager_data:/alertmanager
     networks:
-      - nova_internal
+      - scap_internal
     ports:
       - "127.0.0.1:9093:9093"
 
@@ -48,7 +48,7 @@ services:
       - ./metrics_token:/etc/prometheus/metrics_token:ro
       - prometheus_data:/prometheus
     networks:
-      - nova_internal
+      - scap_internal
     ports:
       - "127.0.0.1:9090:9090"
 
@@ -65,7 +65,7 @@ services:
       - /:/host:ro,rslave
       - /var/lib/node_exporter/textfile:/textfile:ro
     networks:
-      - nova_internal
+      - scap_internal
 
   grafana:
     image: grafana/grafana:11.2.0
@@ -79,7 +79,7 @@ services:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
     networks:
-      - nova_internal
+      - scap_internal
     ports:
       - "127.0.0.1:3005:3000"
     depends_on:

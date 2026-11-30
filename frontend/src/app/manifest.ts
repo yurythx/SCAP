@@ -4,7 +4,7 @@ import { getServerBranding } from "@/lib/branding/server";
 
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const brand = await getServerBranding().catch(() => null);
-  const name = brand?.appName || "Projeto Nova";
+  const name = brand?.appName || "SCAP";
   const shortName = "Nova";
   const description =
     brand?.appDescription ||

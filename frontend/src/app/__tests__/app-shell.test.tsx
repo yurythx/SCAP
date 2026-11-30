@@ -119,7 +119,7 @@ describe("layouts de servidor", () => {
     expect(JSON.stringify(html.props.children)).toContain("--primary:#003366");
 
     publicGetOr.mockResolvedValue(null);
-    expect(await generateMetadata()).toMatchObject({ title: { default: "Projeto Nova" } });
+    expect(await generateMetadata()).toMatchObject({ title: { default: "SCAP" } });
     cookieJar.values = { "projeto-nova-theme": "roxo" };
     const plain = (await RootLayout({ children: null })) as unknown as {
       props: Record<string, unknown>;
@@ -167,14 +167,14 @@ describe("layouts de servidor", () => {
       support_phone: "p",
     });
     expect(await getServerBranding()).toEqual({
-      appName: "Projeto Nova",
+      appName: "SCAP",
       appDescription: "d",
       orgName: "Órgão",
       supportEmail: "e",
       supportPhone: "p",
     });
     publicGetOr.mockResolvedValueOnce(null);
-    expect(await getServerBranding()).toMatchObject({ orgName: "Projeto Nova", supportEmail: "" });
+    expect(await getServerBranding()).toMatchObject({ orgName: "SCAP", supportEmail: "" });
   });
 
   it("rota do NextAuth exporta o mesmo handler para GET e POST", () => {

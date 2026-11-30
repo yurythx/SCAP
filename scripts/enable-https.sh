@@ -42,7 +42,7 @@ if grep -q "^KEYCLOAK_PUBLIC_URL=" .env; then
   set_kv KEYCLOAK_ISSUER_URL "https://$host:8543/realms/nova"
 fi
 project="$(docker compose config 2>/dev/null | sed -n 's/^name: //p' | head -1)"
-subnet="$(docker network inspect "${project}_nova_internal" --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}' 2>/dev/null || true)"
+subnet="$(docker network inspect "${project}_scap_internal" --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}' 2>/dev/null || true)"
 [ -n "$subnet" ] && set_kv TRUSTED_PROXIES "$subnet"
 # Caddy vira a ÚNICA entrada: as portas diretas (frontend, API, MinIO,
 # Keycloak) só escutam no próprio servidor. Abertas na rede, elas deixavam

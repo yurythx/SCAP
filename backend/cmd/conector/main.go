@@ -1,5 +1,5 @@
 // Command conector roda na rede da origem (ADR 076): lê o GLPI e envia os
-// dados à área de preparo do Projeto Nova, pela API, com o token da
+// dados à área de preparo do SCAP, pela API, com o token da
 // conexão. As credenciais do GLPI ficam nesta máquina; o servidor nunca as
 // recebe.
 //
@@ -238,7 +238,7 @@ func (d *destinoAPI) Gravar(ctx context.Context, itens []glpi.ItemPreparo) error
 	return enviar()
 }
 
-// cliente fala com a API do Projeto Nova.
+// cliente fala com a API do SCAP.
 type cliente struct {
 	base, token string
 	http        *http.Client

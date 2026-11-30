@@ -1,5 +1,5 @@
 // Package keycloakadmin lê as pessoas e os grupos da API de administração
-// do Keycloak (ADR 077), com a conta de serviço do client do Projeto Nova
+// do Keycloak (ADR 077), com a conta de serviço do client do SCAP
 // (client_credentials). Só leitura: a conta precisa da função view-users
 // do realm-management, e de nenhuma outra.
 package keycloakadmin
@@ -25,7 +25,7 @@ var ErrNaoConfigurado = errors.New("keycloakadmin: SSO sem client e segredo conf
 // ErrResposta é a resposta inesperada do Keycloak.
 var ErrResposta = errors.New("keycloakadmin: resposta inesperada")
 
-// Config é o client do Projeto Nova no realm.
+// Config é o client do SCAP no realm.
 type Config struct {
 	IssuerURL, ClientID, ClientSecret string
 }

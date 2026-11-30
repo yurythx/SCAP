@@ -143,11 +143,11 @@ describe("BrandingSettingsForm", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Restaurar padrões" }));
     await waitFor(() => expect(api.to("PUT v1/admin/branding")).toHaveLength(1));
     expect(api.to("PUT v1/admin/branding")[0]!.body).toMatchObject({
-      app_name: "Projeto Nova",
-      org_name: "Projeto Nova",
+      app_name: "SCAP",
+      org_name: "SCAP",
       tokens: {},
     });
-    await waitFor(() => expect(screen.getByTestId("nome")).toHaveTextContent("Projeto Nova"));
+    await waitFor(() => expect(screen.getByTestId("nome")).toHaveTextContent("SCAP"));
     await waitFor(() =>
       expect(
         screen.queryByRole("dialog", { name: "Restaurar configurações padrão?" }),

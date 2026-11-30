@@ -12,7 +12,7 @@
 #   scripts/backup.sh                 # grava em $BACKUP_DIR/<data-hora>
 #   scripts/backup.sh --install-cron  # agenda diariamente às 02:30
 #
-# BACKUP_DIR (padrão /root/backups/nova) e BACKUP_KEEP_DAYS (padrão 7).
+# BACKUP_DIR (padrão /root/backups/scap) e BACKUP_KEEP_DAYS (padrão 7).
 # A cópia local fica no MESMO disco: protege contra erro humano e dado
 # corrompido, não contra perda da máquina. Para isso, a cópia de fora:
 #
@@ -31,7 +31,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
-BACKUP_DIR="${BACKUP_DIR:-/root/backups/nova}"
+BACKUP_DIR="${BACKUP_DIR:-/root/backups/scap}"
 KEEP_DAYS="${BACKUP_KEEP_DAYS:-7}"
 REMOTE="${BACKUP_REMOTE:-}"
 RECIPIENT="${BACKUP_AGE_RECIPIENT:-}"
@@ -87,7 +87,7 @@ if [ -n "$REMOTE" ] && [ -z "$RECIPIENT" ]; then
 fi
 
 env_val() { grep "^$1=" .env | tail -1 | cut -d= -f2- || true; }
-DB_USER="$(env_val DB_USER)"; DB_USER="${DB_USER:-nova}"
+DB_USER="$(env_val DB_USER)"; DB_USER="${DB_USER:-scap}"
 DB_NAME="$(env_val DB_NAME)"; DB_NAME="${DB_NAME:-nova}"
 PROJECT="$(docker compose config 2>/dev/null | sed -n 's/^name: //p' | head -1)"
 

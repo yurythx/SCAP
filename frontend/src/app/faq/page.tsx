@@ -8,7 +8,7 @@ import { APP_URL } from "@/lib/env";
 import { FAQ } from "@/lib/plataforma/conteudo";
 
 const description =
-  "Perguntas sobre o Projeto Nova: objetivo do ITIL 5, incidente e requisição, problema, mudança, projeto e as regras de uso.";
+  "Perguntas sobre o SCAP: objetivo do ITIL 5, incidente e requisição, problema, mudança, projeto e as regras de uso.";
 
 export const metadata: Metadata = {
   title: "Perguntas Frequentes (FAQ)",
@@ -83,7 +83,7 @@ export default function FAQPage() {
               href="/sobre"
               className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline"
             >
-              Sobre o Projeto Nova <ArrowRight size={14} aria-hidden="true" />
+              Sobre o SCAP <ArrowRight size={14} aria-hidden="true" />
             </Link>
           </div>
         </div>

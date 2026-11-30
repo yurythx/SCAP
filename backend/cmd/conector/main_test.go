@@ -55,7 +55,7 @@ func TestLer(t *testing.T) {
 	}
 }
 
-// apiFalsa é a API do Projeto Nova do lado do conector.
+// apiFalsa é a API do SCAP do lado do conector.
 type apiFalsa struct {
 	mu        sync.Mutex
 	tarefa    bool

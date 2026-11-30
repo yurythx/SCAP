@@ -224,7 +224,7 @@ type RateLimitConfig struct {
 // trilha de auditoria (F2.6). Bucket DEDICADO (não o de blobs da app):
 // object-lock só pode ser habilitado na criação do bucket.
 type AuditWORMConfig struct {
-	Bucket        string // AUDIT_WORM_BUCKET (default "nova-audit-worm")
+	Bucket        string // AUDIT_WORM_BUCKET (default "scap-audit-worm")
 	RetentionDays int    // AUDIT_WORM_RETENTION_DAYS (default 1825 = 5 anos)
 }
 
@@ -438,7 +438,7 @@ func Load() (*Config, error) {
 	cfg := &Config{
 		App: AppConfig{
 			Env:       l.str("APP_ENV", true, ""),
-			Name:      l.str("APP_NAME", false, "projeto-nova-v2"),
+			Name:      l.str("APP_NAME", false, "scap"),
 			LogLevel:  l.str("APP_LOG_LEVEL", false, "info"),
 			LogFormat: l.str("LOG_FORMAT", false, "json"),
 		},
@@ -524,7 +524,7 @@ func Load() (*Config, error) {
 		Typesense: TypesenseConfig{
 			URL:          l.str("TYPESENSE_URL", false, ""),
 			APIKey:       l.secret("TYPESENSE_API_KEY", false, ""),
-			Collection:   l.str("TYPESENSE_COLLECTION", false, "nova_busca_v1"),
+			Collection:   l.str("TYPESENSE_COLLECTION", false, "scap_busca_v1"),
 			Timeout:      l.durationVal("TYPESENSE_TIMEOUT", 2*time.Second),
 			SyncInterval: l.durationVal("TYPESENSE_SYNC_INTERVAL", 10*time.Minute),
 		},
@@ -536,7 +536,7 @@ func Load() (*Config, error) {
 			URLExpiry:    l.durationVal("UPLOAD_URL_EXPIRY", 15*time.Minute),
 		},
 		AuditWORM: AuditWORMConfig{
-			Bucket:        l.str("AUDIT_WORM_BUCKET", false, "nova-audit-worm"),
+			Bucket:        l.str("AUDIT_WORM_BUCKET", false, "scap-audit-worm"),
 			RetentionDays: l.intVal("AUDIT_WORM_RETENTION_DAYS", false, 1825),
 		},
 		Worker: WorkerConfig{
@@ -727,7 +727,7 @@ func minioConfig(l *loader) MinIOConfig {
 		Endpoint:  l.str("MINIO_ENDPOINT", false, "minio:9000"),
 		AccessKey: l.str("MINIO_ACCESS_KEY", false, insecureMinioAccessKey),
 		SecretKey: l.secret("MINIO_SECRET_KEY", false, insecureMinioSecretKey),
-		Bucket:    l.str("MINIO_BUCKET", false, "nova"),
+		Bucket:    l.str("MINIO_BUCKET", false, "scap"),
 		UseSSL:    l.boolVal("MINIO_USE_SSL", false),
 	}
 	c.PublicEndpoint = c.Endpoint

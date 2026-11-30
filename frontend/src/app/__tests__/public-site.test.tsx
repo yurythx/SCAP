@@ -134,7 +134,7 @@ describe("páginas institucionais estáticas", () => {
     }
     api.routes = {}; // branding fora: cai no padrão
     const { container } = render(await AboutPage());
-    expect(container.textContent).toContain("Projeto Nova");
+    expect(container.textContent).toContain("SCAP");
   });
 
   it("início apresenta o ciclo de serviço", async () => {

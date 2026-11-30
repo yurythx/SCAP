@@ -105,7 +105,7 @@ export function GovFooter() {
             </li>
             <li>
               <Link href="/sobre" className="underline-offset-2 hover:underline">
-                Sobre o Projeto Nova
+                Sobre o SCAP
               </Link>
             </li>
           </ul>

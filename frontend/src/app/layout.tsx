@@ -56,7 +56,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const b = await publicGetOr<Branding | null>("branding", null, BRANDING_REVALIDATE_SECONDS, [
     BRANDING_TAG,
   ]);
-  const name = b?.app_name || "Projeto Nova";
+  const name = b?.app_name || "SCAP";
   const desc =
     b?.app_description ||
     "Gestão de produtos e serviços no ITIL 5: incidente, requisição, problema, mudança e projeto.";
