@@ -59,7 +59,7 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
 | # | Entrega | Critério de pronto |
 |---|---|---|
 | M1 | Repositório publicado no GitHub, módulo Go renomeado, dados da prefeitura fora do git | Commit inicial no `main` ✅ |
-| M2 | CI verde no GitHub Actions (backend, frontend, infra) | Os três jobs passam no `main` |
+| M2 | CI verde no GitHub Actions (backend, frontend, infra) | Feito em 2026-11-30 ✅ (commit 9fc49d1; a Release publicou as imagens e a primeira instalação subiu com elas em https://scap.projetonova.cloud) |
 | M3a | Identidade gravada em produção, antes do primeiro deploy: projeto e rede do compose (`scap`, `scap_internal`), banco, usuário, vhost e buckets padrão (`scap`, `scap-audit-worm`), coleção do Typesense, marca na interface e migração 000076 do branding | Feito em 2026-11-30 ✅ |
 | M3b | Restante da identidade: variáveis `NOVA_*`, roles `nova_*` do Ansible, métricas `nova_*`, realm e grupos do Keycloak de teste, domínios de teste (`nova.test`), textos institucionais do ITIL em `conteudo.ts` (junto com a M4) | `grep -ri "projeto.nova\|rondon"` sem resultado fora dos ADRs históricos |
 | M4 | Poda: os módulos que saem do produto (seção 2) são removidos do código, do frontend e do OpenAPI | Kernel sobe sem eles; cobertura mantida |
