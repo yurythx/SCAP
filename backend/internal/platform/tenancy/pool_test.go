@@ -98,7 +98,9 @@ func TestUUIDv7NoBanco(t *testing.T) {
 	if a.Version() != 7 || b.Version() != 7 || a.Variant() != uuid.RFC4122 {
 		t.Fatalf("versão e variante: %v %v %v", a.Version(), b.Version(), a.Variant())
 	}
-	if a.String() > b.String() {
+	// No mesmo milissegundo, o resto é sorteado (RFC 9562 permite): a
+	// ordem garantida é a do carimbo de tempo, os primeiros 48 bits.
+	if a.String()[:13] > b.String()[:13] {
 		t.Fatalf("ordenados pelo tempo: %s > %s", a, b)
 	}
 }
