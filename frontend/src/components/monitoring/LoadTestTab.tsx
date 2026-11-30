@@ -114,6 +114,40 @@ const TARGETS: TargetItem[] = [
     },
   },
   {
+    id: "blog",
+    name: "Blog & Notícias (Destaque Editorial)",
+    url: "/api/public/v1/blog/posts",
+    description: "Artigos institucionais, guias de infraestrutura (Proxmox/Ansible) e destaques",
+    impactLevel: "Cache & Leitura Pública",
+    pipeline: [
+      "Caddy (Proxy HTTPS/TLS)",
+      "Next.js BFF (Allowlist)",
+      "Go Core REST",
+      "PostgreSQL (Índice de Tags)",
+    ],
+    testExplanation: {
+      overview:
+        "Testa a publicação e entrega de artigos do blog institucional, posts em destaque editorial e metadados de leitura rápida para a população e equipes técnicas.",
+      subsystems: [
+        "Go REST Module: Módulo interno de blog com verificação de status publicado e ordenação",
+        "PostgreSQL 16: Index scan por slug e data de publicação com paginação segura",
+        "BFF Allowlist: Roteamento anônimo sem vazamento de tokens de autenticação",
+      ],
+      stressVector: "Transferência de payloads ricos em texto e metadados com compressão ativa.",
+      expectedBehavior:
+        "P95 nominal entre 10ms e 40ms. Vazão contínua sem degradação do heap de memória do Go.",
+    },
+    performanceGuide: {
+      slaTarget: "P95 < 40ms | 0% erros 5xx | Compressão ativa",
+      latencyInterpretation:
+        "Tempo de resposta homogêneo entre a primeira e a centésima chamada indica ausência de locks de tabela e cache de query eficiente.",
+      rateLimitBehavior:
+        "Suporta rajadas de navegação rápida antes de ativar o teto de segurança por IP.",
+      optimizationTip:
+        "Artigos publicados possuem conteúdo imutável por longos períodos; ideais para cache de borda.",
+    },
+  },
+  {
     id: "branding",
     name: "Branding & Identidade Visual",
     url: "/api/public/v1/branding",
@@ -220,7 +254,7 @@ const TARGETS: TargetItem[] = [
   {
     id: "modelos_minio",
     name: "Leitura pública & Storage MinIO/S3",
-    url: "/api/public/v1/catalog/services",
+    url: "/api/public/v1/blog/posts",
     description:
       "Consulta pública de conteúdo publicado, com objetos no MinIO quando o plug-in guarda arquivo",
     impactLevel: "Armazenamento S3 & MinIO",

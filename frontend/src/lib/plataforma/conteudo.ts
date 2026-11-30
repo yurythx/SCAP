@@ -23,7 +23,7 @@ export type Estagio = "disponivel" | "em-construcao" | "planejado";
 export const ESTAGIOS: Record<Estagio, { rotulo: string; descricao: string }> = {
   disponivel: {
     rotulo: "Disponível",
-    descricao: "Funciona nesta versão.",
+    descricao: "Funciona nesta versão; o órgão liga o que usar.",
   },
   "em-construcao": {
     rotulo: "Em construção",
@@ -188,6 +188,101 @@ export const AREAS: Area[] = [
           "Publicações da LC 131 e da LAI, nos critérios do PNTP",
           "Dados abertos em JSON, CSV e XML",
           "Acessibilidade e-MAG",
+        ],
+      },
+    ],
+  },
+  {
+    id: "servicos-ti",
+    nome: "Gestão de serviços de TI",
+    fase: "Complementar",
+    estagio: "disponivel",
+    descricao:
+      "Para a equipe de tecnologia do órgão: chamados, problemas, mudanças, ativos e projetos. Cada módulo é ligado conforme a necessidade.",
+    modulos: [
+      {
+        nome: "Central de atendimento",
+        resumo: "Chamados com prazo, fila por equipe e catálogo de ofertas.",
+        funcionalidades: [
+          "Incidentes e requisições com impacto, urgência e prazo em horário de expediente",
+          "Catálogo de ofertas, aprovações e tarefas por etapa",
+          "Atendimento em campo, triagem e relatório por secretaria",
+          "Abertura e respostas pelo WhatsApp",
+          "Importação e sincronização com o GLPI",
+        ],
+      },
+      {
+        nome: "Problemas, mudanças e riscos",
+        resumo: "A causa tratada, a mudança com controle e o risco medido.",
+        funcionalidades: [
+          "Problemas e erros conhecidos com contorno",
+          "Mudanças com avaliação, risco, janela, aprovação e congelamentos",
+          "Matriz de riscos",
+          "Ocorrências e página pública de situação dos serviços",
+        ],
+      },
+      {
+        nome: "Ativos e contratos",
+        resumo: "O que a TI tem, onde está e o que foi contratado.",
+        funcionalidades: [
+          "Inventário de equipamentos e sistemas, com agente nas máquinas",
+          "Relações entre ativos",
+          "Fornecedores, contratos com vencimento e licenças com uso medido",
+        ],
+      },
+      {
+        nome: "Projetos e quadros",
+        resumo: "Iniciativas com dono, prazo e tarefas.",
+        funcionalidades: [
+          "Projetos com tarefas, participantes, apontamento de horas e termo de abertura",
+          "Quadros kanban com colunas personalizadas",
+          "Produtos digitais e o seu ciclo de vida",
+        ],
+      },
+      {
+        nome: "Cofre de senhas",
+        resumo: "Credenciais guardadas com acesso controlado.",
+        funcionalidades: [
+          "Pastas com permissão por pessoa",
+          "Revelação, retirada e devolução registradas na auditoria",
+          "Aviso de rotação",
+        ],
+      },
+    ],
+  },
+  {
+    id: "colaboracao",
+    nome: "Colaboração e comunicação",
+    fase: "Complementar",
+    estagio: "disponivel",
+    descricao:
+      "Para o dia a dia de todos os servidores: comunicados, conhecimento, conversa e agenda.",
+    modulos: [
+      {
+        nome: "Notícias e comunicados",
+        resumo: "O comunicado chega a quem precisa.",
+        funcionalidades: [
+          "Notícias e comunicados com destaque",
+          "Público-alvo por secretaria e unidade",
+        ],
+      },
+      {
+        nome: "Wiki",
+        resumo: "O conhecimento do órgão num lugar só.",
+        funcionalidades: ["Páginas em árvore", "Histórico de versões com restauração"],
+      },
+      {
+        nome: "Mercúrio",
+        resumo: "Conversa interna em tempo real.",
+        funcionalidades: ["Salas e conversas diretas", "Avisos de mensagens não lidas"],
+      },
+      {
+        nome: "Agenda, diretório e arquivos",
+        resumo: "Quem é quem, o que acontece e onde está o documento.",
+        funcionalidades: [
+          "Agenda de eventos, pública ou interna",
+          "Diretório de pessoas e setores",
+          "Pastas de arquivos com permissão",
         ],
       },
     ],
@@ -442,7 +537,7 @@ export const FAQ: SecaoFAQ[] = [
       },
       {
         q: "O que já funciona e o que vem depois?",
-        a: "O núcleo funciona: login, permissões, auditoria, avisos, arquivos e marca. Estão em construção a fundação de gestão pública (vários órgãos na mesma instalação, cadastros comuns, documentos oficiais) e o processo eletrônico com ouvidoria e transparência. Gestão de bens, compras, pessoas, finanças e tributação vêm nas fases seguintes. A página Sobre mostra o estágio de cada módulo.",
+        a: "Já funcionam o núcleo (login, permissões, auditoria, avisos, arquivos e marca) e os módulos complementares de serviços de TI, colaboração e comunicação, que o órgão liga em Configurações → Módulos. Estão em construção a fundação de gestão pública (vários órgãos na mesma instalação, cadastros comuns, documentos oficiais) e o processo eletrônico com ouvidoria e transparência. Gestão de bens, compras, pessoas, finanças e tributação vêm nas fases seguintes. A página Sobre mostra o estágio de cada módulo.",
         fonte: "Roadmap do SCAP",
       },
       {

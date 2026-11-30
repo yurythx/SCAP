@@ -11,13 +11,15 @@ O **SCAP** é uma plataforma de gestão para prefeituras e para as entidades lig
 | **Núcleo da plataforma** | Identidade e acesso (SSO/AD, perfis por grupo, permissão por unidade); auditoria e LGPD; avisos (tempo real, e-mail, WhatsApp); arquivos e verificação de autenticidade; marca e acessibilidade (e-MAG, VLibras) | Base | Disponível |
 | **Fundação de gestão pública** | Municípios e entidades com isolamento no banco; configuração por órgão (fuso, feriados, numeração, modelos); cadastro único de pessoas; tabelas nacionais (IBGE, CBO, CNAE, PCASP); fluxos de aprovação; documentos PDF/A com ICP-Brasil; relatórios; importador de dados; login gov.br | 0 | Em construção |
 | **Processo eletrônico, ouvidoria e transparência** | Protocolo e processo eletrônico (NUP, tramitação, e-ARQ Brasil); Ouvidoria e e-SIC (Lei 13.460 e LAI); Portal da Transparência (LC 131, PNTP, dados abertos) | 1 | Em construção |
+| **Gestão de serviços de TI** (complementar) | Central de atendimento (chamados, SLA, catálogo de ofertas, WhatsApp, GLPI); problemas, mudanças, riscos e ocorrências; ativos e contratos; projetos e quadros; cofre de senhas | — | Disponível, ativável |
+| **Colaboração e comunicação** (complementar) | Notícias e comunicados; wiki; Mercúrio (chat interno); agenda, diretório e arquivos | — | Disponível, ativável |
 | **Gestão de bens** | Patrimônio (MCASP); almoxarifado; frota; reservas e portaria | 2 | Planejado |
 | **Compras, licitações e contratos** | Planejamento (PCA, DFD, ETP, TR, pesquisa de preços); registro de preços e dispensa eletrônica; contratos; envio ao PNCP (Lei 14.133) | 3 | Planejado |
 | **Pessoas** | Cadastro e vida funcional; folha (RPPS e RGPS); eSocial, EFD-Reinf e DCTFWeb; ponto; portal do servidor | 4 | Planejado |
 | **Finanças** | PPA, LDO e LOA; contabilidade no PCASP; empenho, liquidação e pagamento; tesouraria; SICONFI, SIOPE, SIOPS e Tribunal de Contas | 5 | Planejado |
 | **Tributação** | IPTU, ISS, ITBI e taxas; dívida ativa; NFS-e no padrão nacional; transição para IBS e CBS | 6 | Planejado |
 
-A mesma lista, com as funcionalidades de cada módulo, aparece na página **Sobre** da aplicação (`frontend/src/lib/plataforma/conteudo.ts`) e muda junto com o roadmap.
+Todo módulo fora do núcleo nasce desligado e é ligado por instalação em Configurações › Módulos ([ADR 088](docs/adr/088-modulos-ativaveis-por-instalacao.md)). A mesma lista, com as funcionalidades de cada módulo, aparece na página **Sobre** da aplicação (`frontend/src/lib/plataforma/conteudo.ts`) e muda junto com o roadmap.
 
 ## Arquitetura
 

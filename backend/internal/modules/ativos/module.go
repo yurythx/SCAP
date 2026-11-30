@@ -23,6 +23,7 @@ const Key = "ativos"
 
 // Module é o plugin.
 type Module struct {
+	repo     domain.Repository
 	handlers *transport.Handlers
 	svc      *application.Service
 }
@@ -32,7 +33,7 @@ type Module struct {
 func New(deps modkit.Deps, produtos domain.Produtos) *Module {
 	repo := infrastructure.NewRepository()
 	svc := application.NewService(deps.Pool, repo, deps.Outbox, produtos)
-	return &Module{handlers: transport.NewHandlers(svc, deps.Logger), svc: svc}
+	return &Module{repo: repo, handlers: transport.NewHandlers(svc, deps.Logger), svc: svc}
 }
 
 // ComPassagens liga os caminhos acrescentados no quadro.
@@ -49,6 +50,10 @@ func (m *Module) Reconhecer(ctx context.Context, token string) (auth.Identity, b
 	}
 	return m.svc.Reconhecer(ctx, token)
 }
+
+// Repositorio é a porta usada por problemas e mudanças para conferir o
+// ativo sem importar este módulo.
+func (m *Module) Repositorio() domain.Repository { return m.repo }
 
 // ContagemPrograma é a conta do nome que o agente viu.
 type ContagemPrograma struct {

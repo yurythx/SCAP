@@ -74,6 +74,7 @@ import ConfiguracaoPage from "../(protected)/configuracao/page";
 import DashboardLoading from "../(protected)/dashboard/loading";
 import MonitoramentoLoading from "../(protected)/monitoramento/loading";
 import MonitoramentoPage from "../(protected)/monitoramento/page";
+import WikiHome from "../(protected)/wiki/page";
 
 beforeEach(() => {
   cookieJar.values = {};
@@ -234,6 +235,8 @@ describe("fronteiras de erro, 404 e carregamento", () => {
     expect(screen.getByText("painel")).toBeInTheDocument();
     render(<ConfiguracaoPage />);
     expect(screen.getByText("branding")).toBeInTheDocument();
+    render(<WikiHome />);
+    expect(screen.getByText(/Escolha uma página/)).toBeInTheDocument();
     render(<Spinner label="Salvando" />);
     expect(screen.getByRole("status", { name: "" })).toHaveTextContent("Salvando");
   });

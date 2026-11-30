@@ -59,6 +59,31 @@ describe("submenus dos módulos", () => {
     expect(MODULE_CHILDREN.tramite).toBeUndefined();
   });
 
+  it("Atendimento: fila para quem atende, cadastro para quem gere", () => {
+    const tabs = (perms: string[]) =>
+      visibleTabs(
+        MODULE_CHILDREN.atendimento!,
+        (p) => hasPermission(perms, p),
+        () => true,
+      ).map((t) => t.href);
+    expect(tabs(["atendimento:abrir"])).toEqual(["/atendimento/aprovacoes"]);
+    expect(tabs(["atendimento:atender"])).toEqual([
+      "/atendimento/aprovacoes",
+      "/atendimento/fila",
+      "/atendimento/campo",
+      "/atendimento/relatorio",
+    ]);
+    expect(tabs(["atendimento:*"])).toEqual([
+      "/atendimento/aprovacoes",
+      "/atendimento/fila",
+      "/atendimento/campo",
+      "/atendimento/relatorio",
+      "/atendimento/cadastro",
+      "/atendimento/prazos",
+      "/atendimento/regras",
+    ]);
+  });
+
   it("isNavHrefActive: prefixo mais longo", () => {
     const irmaos = [{ href: "/configuracao" }, { href: "/configuracao/modulos" }];
     expect(isNavHrefActive("/configuracao/modulos", "/configuracao", irmaos)).toBe(false);

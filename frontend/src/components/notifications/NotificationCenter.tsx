@@ -23,6 +23,12 @@ export function describeEvent(
   const p = (payload ?? {}) as Record<string, unknown>;
   const s = (k: string) => (typeof p[k] === "string" ? (p[k] as string) : undefined);
   switch (type) {
+    case "blog.post.published":
+      return {
+        title: s("kind") === "comunicado" ? "Novo comunicado" : "Nova publicação",
+        description: s("title"),
+        tone: "info",
+      };
     case "catalog.service.published":
       return { title: "Serviço publicado no catálogo", description: s("title"), tone: "success" };
     case "calendar.event.created":
@@ -46,6 +52,12 @@ export function NotificationCenter() {
       if (frame.type === "module.disabled") {
         refreshModules();
         const n = { title: "Um módulo foi desativado pelo administrador", tone: "danger" as const };
+        showToast(n);
+        push(n);
+        return;
+      }
+      if (frame.type === "mercurio.unread") {
+        const n = { title: "Nova mensagem direta no Mercúrio", tone: "info" as const };
         showToast(n);
         push(n);
         return;

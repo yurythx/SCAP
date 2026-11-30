@@ -144,6 +144,8 @@ describe("páginas institucionais estáticas", () => {
     for (const area of [
       "Núcleo da plataforma",
       "Processo eletrônico, ouvidoria e transparência",
+      "Gestão de serviços de TI",
+      "Colaboração e comunicação",
       "Compras, licitações e contratos",
       "Finanças",
       "Tributação",

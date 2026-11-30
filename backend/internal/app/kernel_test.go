@@ -11,7 +11,6 @@ import (
 	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/kernel"
 	"github.com/yurythx/scap/internal/platform/search"
-	"github.com/yurythx/scap/internal/platform/ws"
 )
 
 // storeQueRecusa guarda o estado em memória e recusa a gravação.
@@ -73,23 +72,4 @@ func TestIndexedModulesListaQuemAlimentaOIndice(t *testing.T) {
 	if got := d.indexedModules(); len(got) != 1 || got[0] != "falso" {
 		t.Fatalf("indexedModules = %v", got)
 	}
-}
-
-// pluginComWS é um plugin com tópicos de WebSocket: nenhum módulo do
-// produto tem hoje (o Mercúrio saiu na M4), e o núcleo continua oferecendo.
-type pluginComWS struct{ pluginFalso }
-
-func (pluginComWS) WSAuthorizer() ws.Authorizer {
-	return func(context.Context, ws.ClientInfo, string) error { return nil }
-}
-func (pluginComWS) WSInbound() ws.InboundHandler {
-	return func(context.Context, ws.ClientInfo, ws.Frame) error { return nil }
-}
-
-func TestWireWebSocketRegistraOsPluginsComTopicos(t *testing.T) {
-	d := &Dependencies{
-		Kernel: kernelFalso(t, pluginComWS{pluginFalso{key: "falso"}}),
-		Hub:    ws.NewHub(slog.New(slog.NewTextHandler(io.Discard, nil)), nil),
-	}
-	wireWebSocket(d)
 }

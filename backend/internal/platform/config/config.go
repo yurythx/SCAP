@@ -694,6 +694,15 @@ const (
 	insecureCofreMasterKey = "MTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTE="
 )
 
+// CofreMaster devolve a chave do cofre. Vazia (config montada à mão nos
+// testes) cai na chave pública de desenvolvimento.
+func (s SecurityConfig) CofreMaster() string {
+	if s.CofreMasterKey != "" {
+		return s.CofreMasterKey
+	}
+	return insecureCofreMasterKey
+}
+
 // splitCSV divide uma lista separada por vírgulas, descartando espaços em
 // branco e itens vazios. Usado para TRUSTED_PROXIES.
 func splitCSV(raw string) []string {

@@ -39,7 +39,7 @@ describe("proxy BFF autenticado", () => {
   });
 
   it("injeta o bearer, repassa query, request-id e chave de idempotência válida", async () => {
-    const req = new NextRequest("http://app/api/backend/v1/catalog/services?page=2", {
+    const req = new NextRequest("http://app/api/backend/v1/blog/posts?page=2", {
       method: "POST",
       body: JSON.stringify({ a: 1 }),
       headers: {
@@ -48,10 +48,10 @@ describe("proxy BFF autenticado", () => {
         "x-idempotency-key": "chave-valida-123",
       },
     });
-    const res = await POST(req, params("api", "backend", "v1", "catalog", "services"));
+    const res = await POST(req, params("api", "backend", "v1", "blog", "posts"));
     expect(res.status).toBe(200);
     const [url, init] = upstream.mock.calls[0]!;
-    expect(String(url)).toBe("http://api:8080/api/v1/catalog/services?page=2");
+    expect(String(url)).toBe("http://api:8080/api/v1/blog/posts?page=2");
     expect(init.headers).toMatchObject({
       Authorization: "Bearer tok",
       "X-Request-ID": "req-1",

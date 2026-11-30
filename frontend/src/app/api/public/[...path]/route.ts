@@ -12,6 +12,7 @@ const ALLOW: { method: string; prefix: string }[] = [
   { method: "GET", prefix: "v1/branding" },
   { method: "GET", prefix: "v1/system/public-modules" },
   { method: "GET", prefix: "v1/catalog/" },
+  { method: "GET", prefix: "v1/blog/" },
   { method: "GET", prefix: "v1/directory/public/" },
   { method: "GET", prefix: "v1/calendar/public/" },
   { method: "GET", prefix: "v1/signum/verify/" },
@@ -82,7 +83,7 @@ async function forward(req: NextRequest, path: string[]): Promise<NextResponse> 
       if (v) respHeaders[h] = v;
     }
     if (req.method === "GET" && res.status === 200 && !respHeaders["cache-control"]) {
-      if (joined.startsWith("v1/catalog/") || joined.startsWith("v1/branding")) {
+      if (joined.startsWith("v1/catalog/") || joined.startsWith("v1/blog/") || joined.startsWith("v1/branding")) {
         respHeaders["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300";
       }
     }

@@ -162,11 +162,10 @@ func TestModuleDependenciesViaAPI(t *testing.T) {
 func TestModuleToggleIsAudited(t *testing.T) {
 	h := newHarness(t)
 	token := h.admin()
-	h.setModule(token, "example", false)
-	t.Cleanup(func() { h.setModule(token, "example", true) })
+	h.setModule(token, "wiki", false)
 	var n int
 	if err := h.d.DB.QueryRow(t.Context(),
-		`SELECT count(*) FROM audit_logs WHERE action = $1 AND resource_id = 'example' AND created_at > now() - interval '1 minute'`, audit.ActionModuleToggled).Scan(&n); err != nil {
+		`SELECT count(*) FROM audit_logs WHERE action = $1 AND resource_id = 'wiki' AND created_at > now() - interval '1 minute'`, audit.ActionModuleToggled).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	if n == 0 {

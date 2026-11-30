@@ -14,13 +14,24 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Select } from "@/components/ui/Select";
 import { apiClient } from "@/lib/api/client";
-import { useApiQuery } from "@/lib/api/swr";
+import { useApiPage, useApiQuery, withQuery } from "@/lib/api/swr";
+import {
+  rotuloEstado,
+  rotuloTipo,
+  tomEstado,
+  type Solicitacao,
+} from "@/lib/atendimento/atendimento";
 import { usePlataforma } from "@/lib/plataforma/PlataformaProvider";
+import { ESTADO_PROJETO, type Projeto } from "@/lib/projetos/projetos";
 import {
   ESTADO_ATIVO,
+  ESTADO_MUDANCA,
+  ESTADO_PROBLEMA,
   TIPO_ATIVO,
   type Ativo,
   type InventarioMaquina,
+  type Mudanca,
+  type Problema,
 } from "@/lib/servicos/servicos";
 
 interface RelacaoAtivo {
@@ -89,8 +100,8 @@ export function InventarioDaMaquina({ inventario }: { inventario: InventarioMaqu
   );
 }
 
-/** Detalhe do ativo: dados, inventário da máquina e relações com outros
- * ativos. */
+/** Detalhe do Item de Configuração (CMDB) e rastreabilidade reversa ITIL v5
+ * nas 4 práticas: Chamados, Problemas, Mudanças e Projetos. */
 export function AtivoDetalhe() {
   const id = useIdDaRota();
   const embutido = usePainelEmbutido();
@@ -101,6 +112,27 @@ export function AtivoDetalhe() {
   const ativo = useApiQuery<Ativo>(id && le ? `v1/ativos/${id}` : null);
   const relacoes = useApiQuery<RelacaoAtivo[]>(id && le ? `v1/ativos/${id}/relacoes` : null);
   const todosAtivos = useApiQuery<Ativo[]>(id && gere ? "v1/ativos" : null);
+
+  const chamados = useApiPage<Solicitacao>(
+    id && le && can("atendimento:atender")
+      ? withQuery("v1/atendimento/fila", { situacao: "todas", ativo_id: id, page_size: 50 })
+      : null,
+  );
+  const problemas = useApiQuery<Problema[]>(
+    id && le && (can("problemas:read") || can("problemas:manage"))
+      ? withQuery("v1/problemas", { ativo_id: id })
+      : null,
+  );
+  const mudancas = useApiQuery<Mudanca[]>(
+    id && le && (can("mudancas:manage") || can("mudancas:aprovar"))
+      ? withQuery("v1/mudancas", { alvo_tipo: "ativo", alvo_id: id })
+      : null,
+  );
+  const projetos = useApiQuery<Projeto[]>(
+    id && le && (can("projetos:read") || can("projetos:manage"))
+      ? withQuery("v1/projetos", { alvo_tipo: "ativo", alvo_id: id })
+      : null,
+  );
 
   const [destinoId, setDestinoId] = useState("");
   const [tipoRelacao, setTipoRelacao] = useState("depende");
@@ -145,6 +177,10 @@ export function AtivoDetalhe() {
 
   const a = ativo.data;
   const listaRelacoes = relacoes.data ?? [];
+  const listaChamados = chamados.data?.items ?? [];
+  const listaProblemas = problemas.data ?? [];
+  const listaMudancas = mudancas.data ?? [];
+  const listaProjetos = projetos.data ?? [];
   const opcoesDestino = (todosAtivos.data ?? []).filter((item) => item.id !== id);
 
   return (
@@ -284,6 +320,108 @@ export function AtivoDetalhe() {
                       </Button>
                     </div>
                   </form>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle as="h2">Chamados vinculados</CardTitle>
+              </CardHeader>
+              <CardContent className="pb-5">
+                {listaChamados.length === 0 ? (
+                  <p className="text-sm text-muted">Nenhum chamado vinculado a este ativo.</p>
+                ) : (
+                  <ul className="flex flex-col gap-1.5 text-sm">
+                    {listaChamados.map((c) => (
+                      <li key={c.id} className="flex flex-wrap items-center justify-between gap-2">
+                        <Link
+                          href={`/atendimento/solicitacoes/${c.id}`}
+                          className="text-primary hover:underline"
+                        >
+                          #{c.numero} · {c.titulo}
+                        </Link>
+                        <div className="flex items-center gap-1.5">
+                          <Badge tone={c.tipo === "incidente" ? "warning" : "info"}>
+                            {rotuloTipo(c.tipo)}
+                          </Badge>
+                          <Badge tone={tomEstado(c.estado)}>{rotuloEstado(c.estado)}</Badge>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle as="h2">Problemas vinculados</CardTitle>
+              </CardHeader>
+              <CardContent className="pb-5">
+                {listaProblemas.length === 0 ? (
+                  <p className="text-sm text-muted">Nenhum problema vinculado a este ativo.</p>
+                ) : (
+                  <ul className="flex flex-col gap-1.5 text-sm">
+                    {listaProblemas.map((p) => (
+                      <li key={p.id} className="flex flex-wrap items-center justify-between gap-2">
+                        <Link href={`/problemas/${p.id}`} className="text-primary hover:underline">
+                          #{p.numero} · {p.titulo}
+                        </Link>
+                        <Badge tone={ESTADO_PROBLEMA[p.estado].tone}>
+                          {ESTADO_PROBLEMA[p.estado].label}
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle as="h2">Mudanças vinculadas</CardTitle>
+              </CardHeader>
+              <CardContent className="pb-5">
+                {listaMudancas.length === 0 ? (
+                  <p className="text-sm text-muted">Nenhuma mudança vinculada a este ativo.</p>
+                ) : (
+                  <ul className="flex flex-col gap-1.5 text-sm">
+                    {listaMudancas.map((m) => (
+                      <li key={m.id} className="flex flex-wrap items-center justify-between gap-2">
+                        <Link href={`/mudancas/${m.id}`} className="text-primary hover:underline">
+                          #{m.numero} · {m.titulo}
+                        </Link>
+                        <Badge tone={ESTADO_MUDANCA[m.estado].tone}>
+                          {ESTADO_MUDANCA[m.estado].label}
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle as="h2">Projetos vinculados</CardTitle>
+              </CardHeader>
+              <CardContent className="pb-5">
+                {listaProjetos.length === 0 ? (
+                  <p className="text-sm text-muted">Nenhum projeto vinculado a este ativo.</p>
+                ) : (
+                  <ul className="flex flex-col gap-1.5 text-sm">
+                    {listaProjetos.map((pr) => (
+                      <li key={pr.id} className="flex flex-wrap items-center justify-between gap-2">
+                        <Link href={`/projetos/${pr.id}`} className="text-primary hover:underline">
+                          #{pr.numero} · {pr.titulo}
+                        </Link>
+                        <Badge tone={ESTADO_PROJETO[pr.estado].tone}>
+                          {ESTADO_PROJETO[pr.estado].label}
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
                 )}
               </CardContent>
             </Card>

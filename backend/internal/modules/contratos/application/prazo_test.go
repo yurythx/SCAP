@@ -38,7 +38,7 @@ func gestor(u uuid.UUID) auth.Identity {
 	return auth.Identity{UserID: uuid.New(), Scopes: []auth.Scope{{UnidadeID: &u, Permissions: []string{"contratos:manage"}, Unidades: []uuid.UUID{u}}}}
 }
 
-func TestPrazo(t *testing.T) {
+func TestPrazoEVigentes(t *testing.T) {
 	ctx := context.Background()
 	pool := dbtest.Pool(t)
 	u, outra := dbtest.Unidade(t, pool), dbtest.Unidade(t, pool)
@@ -57,7 +57,9 @@ func TestPrazo(t *testing.T) {
 		return c
 	}
 	daUnidade := criar("Link da unidade", &u, hoje.AddDate(0, -1, 0), hoje.AddDate(1, 0, 0))
+	institucional := criar("Link institucional", nil, hoje, hoje)
 	deOutra := criar("Link de outra", &outra, hoje.AddDate(0, -1, 0), hoje.AddDate(1, 0, 0))
+	vencido := criar("Link vencido", &u, hoje.AddDate(-1, 0, 0), hoje.AddDate(0, 0, -1))
 	t.Cleanup(func() {
 		ctx := context.Background()
 		_, _ = pool.Exec(ctx, `DELETE FROM contratos_contratos WHERE fornecedor_id = $1`, f.ID)
@@ -80,6 +82,34 @@ func TestPrazo(t *testing.T) {
 		}
 	}
 
+	vigentes, err := svc.Vigentes(ctx, []uuid.UUID{u}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := map[uuid.UUID]domain.Contrato{}
+	for _, c := range vigentes {
+		ids[c.ID] = c
+	}
+	if _, ok := ids[daUnidade.ID]; !ok || *ids[daUnidade.ID].PrazoHoras != 20 {
+		t.Fatalf("o da unidade, com prazo: %+v", ids[daUnidade.ID])
+	}
+	if _, ok := ids[institucional.ID]; !ok {
+		t.Fatal("o institucional serve a todas, e vale no último dia")
+	}
+	if _, ok := ids[deOutra.ID]; ok {
+		t.Fatal("o de outra unidade não entra")
+	}
+	if _, ok := ids[vencido.ID]; ok {
+		t.Fatal("o vencido não entra")
+	}
+	todos, _ := svc.Vigentes(ctx, nil, true)
+	achou := false
+	for _, c := range todos {
+		achou = achou || c.ID == deOutra.ID
+	}
+	if !achou {
+		t.Fatal("sem recorte, entram todas as unidades")
+	}
 	if err := svc.DefinirPrazo(ctx, admin(), daUnidade.ID, nil); err != nil {
 		t.Fatal(err)
 	}

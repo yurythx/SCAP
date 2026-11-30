@@ -145,7 +145,14 @@ describe("página de notificações", () => {
       "aria-checked",
       "false",
     );
-    expect(screen.queryByRole("switch", { name: "Avisos do Atendimento" })).not.toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Avisos do Atendimento" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    expect(screen.getByRole("switch", { name: "Avisos de Projetos" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
     expect(screen.getByRole("switch", { name: "Avisos de Contratos" })).toHaveAttribute(
       "aria-checked",
       "true",

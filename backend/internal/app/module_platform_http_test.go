@@ -9,6 +9,70 @@ import (
 	"github.com/google/uuid"
 )
 
+func TestMercurioHTTP(t *testing.T) {
+	h := newHarness(t)
+	admin := h.admin()
+	anaID, ana := h.user("nova-user")
+	betoID, beto := h.user("nova-user")
+	_, carla := h.user("nova-user")
+
+	// Canal global semeado é visível a todos.
+	var geral string
+	for _, r := range data[[]struct {
+		ID   string `json:"id"`
+		Kind string `json:"kind"`
+	}](t, h.expect(http.StatusOK, http.MethodGet, "/api/v1/mercurio/rooms", ana, "")) {
+		if r.Kind == "global" {
+			geral = r.ID
+		}
+	}
+	if geral == "" {
+		t.Fatal("canal global esperado")
+	}
+	h.expect(http.StatusUnprocessableEntity, http.MethodPost, "/api/v1/mercurio/rooms/"+geral+"/messages", ana, `{"body":""}`)
+	msg := data[struct {
+		ID string `json:"id"`
+	}](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/mercurio/rooms/"+geral+"/messages", ana, `{"body":"Bom dia!"}`))
+	if outboxCount(t, h, "mercurio.message.created", msg.ID) != 1 {
+		t.Fatal("mensagem deveria emitir mercurio.message.created")
+	}
+
+	// Não lidas: conta para Beto até ele marcar como lida.
+	unread := func(tok string) string {
+		return h.expect(http.StatusOK, http.MethodGet, "/api/v1/mercurio/rooms", tok, "").Body.String()
+	}
+	if !strings.Contains(unread(beto), `"unread":`) {
+		t.Fatal("contador de não lidas esperado")
+	}
+	h.expect(http.StatusNoContent, http.MethodPost, "/api/v1/mercurio/rooms/"+geral+"/read", beto, "")
+
+	// Edição só pelo autor; remoção pelo autor ou moderação.
+	h.expect(http.StatusForbidden, http.MethodPatch, "/api/v1/mercurio/messages/"+msg.ID, beto, `{"body":"hackeado"}`)
+	h.expect(http.StatusOK, http.MethodPatch, "/api/v1/mercurio/messages/"+msg.ID, ana, `{"body":"Bom dia, equipe!"}`)
+	h.expect(http.StatusForbidden, http.MethodDelete, "/api/v1/mercurio/messages/"+msg.ID, beto, "")
+	h.expect(http.StatusNoContent, http.MethodDelete, "/api/v1/mercurio/messages/"+msg.ID, admin, "")
+	hist := h.expect(http.StatusOK, http.MethodGet, "/api/v1/mercurio/rooms/"+geral+"/messages?limit=100", beto, "").Body.String()
+	if strings.Contains(hist, "Bom dia, equipe!") {
+		t.Fatal("mensagem removida não pode expor o conteúdo no histórico")
+	}
+
+	// Conversa direta: só os dois participantes; é idempotente.
+	dm := data[idResp](t, h.expect(http.StatusOK, http.MethodPost, "/api/v1/mercurio/direct", ana, `{"user_id":"`+betoID.String()+`"}`))
+	again := data[idResp](t, h.expect(http.StatusOK, http.MethodPost, "/api/v1/mercurio/direct", beto, `{"user_id":"`+anaID.String()+`"}`))
+	if dm.ID != again.ID {
+		t.Fatal("a conversa direta entre as mesmas duas pessoas é única")
+	}
+	h.expect(http.StatusCreated, http.MethodPost, "/api/v1/mercurio/rooms/"+dm.ID+"/messages", beto, `{"body":"oi, Ana"}`)
+	h.expect(http.StatusForbidden, http.MethodGet, "/api/v1/mercurio/rooms/"+dm.ID+"/messages", carla, "")
+	h.expect(http.StatusForbidden, http.MethodPost, "/api/v1/mercurio/rooms/"+dm.ID+"/messages", carla, `{"body":"intrusa"}`)
+
+	// Salas: gestão exige mercurio:manage; sala arquivada é somente leitura.
+	h.expect(http.StatusForbidden, http.MethodPost, "/api/v1/mercurio/rooms", ana, `{"kind":"global","name":"x"}`)
+	room := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/mercurio/rooms", admin, `{"kind":"global","name":"Avisos `+uuid.NewString()[:5]+`"}`))
+	h.expect(http.StatusOK, http.MethodPut, "/api/v1/mercurio/rooms/"+room.ID, admin, `{"kind":"global","name":"Avisos (arquivo)","archived":true}`)
+	h.expect(http.StatusConflict, http.MethodPost, "/api/v1/mercurio/rooms/"+room.ID+"/messages", admin, `{"body":"ainda dá?"}`)
+}
+
 func TestEgressHTTP(t *testing.T) {
 	h := newHarness(t)
 	admin := h.admin()
@@ -70,46 +134,35 @@ func TestEgressHTTP(t *testing.T) {
 	h.expect(http.StatusNoContent, http.MethodDelete, "/api/v1/egress/targets/"+target.ID, admin, "")
 }
 
-// servicoPublicado cria um serviço na carta de serviços e, se pedido, o
-// publica (a busca só mostra o publicado).
-func servicoPublicado(t *testing.T, h *apiHarness, admin, titulo string, publicar bool) postResp {
-	t.Helper()
-	svc := data[postResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/catalog/admin/services", admin,
-		`{"title":"`+titulo+`","summary":"s","category":"Documentos","channels":[{"type":"online","label":"Portal","value":"https://servicos.gov.br"}]}`))
-	if publicar {
-		h.expect(http.StatusOK, http.MethodPost, "/api/v1/catalog/admin/services/"+svc.ID+"/publish", admin, "")
-	}
-	return svc
-}
-
 func TestSearchHTTP(t *testing.T) {
 	h := newHarness(t)
 	admin := h.admin()
 	_, reader := h.user("nova-user")
 	term := "Zircônio" + strings.ReplaceAll(uuid.NewString()[:6], "-", "")
 
-	svc := servicoPublicado(t, h, admin, "Certidão "+term, true)
+	post := data[postResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/blog/posts", admin, `{"title":"Notícia `+term+`","summary":"s","body":"Texto da notícia"}`))
+	h.expect(http.StatusOK, http.MethodPost, "/api/v1/blog/posts/"+post.ID+"/publish", admin, "")
+	page := data[wikiResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/wiki/pages", reader, `{"title":"Página `+term+`","body":"corpo"}`))
 
 	h.expect(http.StatusUnprocessableEntity, http.MethodGet, "/api/v1/search?q=a", reader, "")
 	res := h.expect(http.StatusOK, http.MethodGet, "/api/v1/search?q="+term, reader, "").Body.String()
-	if !strings.Contains(res, svc.ID) {
-		t.Fatalf("busca deveria achar o serviço: %s", res)
+	if !strings.Contains(res, post.ID) || !strings.Contains(res, page.ID) {
+		t.Fatalf("busca deveria achar blog e wiki: %s", res)
 	}
-	if only := h.expect(http.StatusOK, http.MethodGet, "/api/v1/search?q="+term+"&module=directory", reader, "").Body.String(); strings.Contains(only, svc.ID) {
+	if only := h.expect(http.StatusOK, http.MethodGet, "/api/v1/search?q="+term+"&module=wiki", reader, "").Body.String(); strings.Contains(only, post.ID) {
 		t.Fatal("filtro por módulo")
-	}
-	// Rascunho nunca aparece para leitores.
-	draft := servicoPublicado(t, h, admin, "Rascunho "+term, false)
-	if res := h.expect(http.StatusOK, http.MethodGet, "/api/v1/search?q="+term, reader, "").Body.String(); strings.Contains(res, draft.ID) {
-		t.Fatal("rascunho vazou na busca")
 	}
 
 	// Degradação: módulo desativado some da busca na hora.
-	h.setModule(admin, "catalog", false)
-	t.Cleanup(func() { h.setModule(admin, "catalog", true) })
+	h.setModule(admin, "wiki", false)
 	res = h.expect(http.StatusOK, http.MethodGet, "/api/v1/search?q="+term, reader, "").Body.String()
-	if strings.Contains(res, svc.ID) || strings.Contains(res, `"catalog"`) {
-		t.Fatalf("catálogo desativado não pode aparecer na busca: %s", res)
+	if strings.Contains(res, page.ID) || !strings.Contains(res, post.ID) || strings.Contains(res, `"wiki"`) {
+		t.Fatalf("wiki desativada não pode aparecer na busca: %s", res)
+	}
+	// Rascunho nunca aparece para leitores.
+	draft := data[postResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/blog/posts", admin, `{"title":"Rascunho `+term+`"}`))
+	if res := h.expect(http.StatusOK, http.MethodGet, "/api/v1/search?q="+term, reader, "").Body.String(); strings.Contains(res, draft.ID) {
+		t.Fatal("rascunho vazou na busca")
 	}
 }
 
@@ -122,20 +175,21 @@ func TestSearchPrefixHTTP(t *testing.T) {
 	_, reader := h.user("nova-user")
 	term := "Zircônio" + strings.ReplaceAll(uuid.NewString()[:6], "-", "")
 
-	campanha := servicoPublicado(t, h, admin, "Campanha de vacinação "+term, true)
-	rotina := servicoPublicado(t, h, admin, "Rotina "+term, true)
+	post := data[postResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/blog/posts", admin, `{"title":"Campanha de vacinação `+term+`","summary":"s","body":"b"}`))
+	h.expect(http.StatusOK, http.MethodPost, "/api/v1/blog/posts/"+post.ID+"/publish", admin, "")
+	page := data[wikiResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/wiki/pages", reader, `{"title":"Rotina `+term+`","body":"corpo"}`))
 
 	partial := term[:len(term)-3]
 	res := h.expect(http.StatusOK, http.MethodGet, "/api/v1/search?q="+partial, reader, "").Body.String()
-	if !strings.Contains(res, campanha.ID) || !strings.Contains(res, rotina.ID) {
-		t.Fatalf("prefixo %q deveria achar os dois serviços: %s", partial, res)
+	if !strings.Contains(res, post.ID) || !strings.Contains(res, page.ID) {
+		t.Fatalf("prefixo %q deveria achar blog e wiki: %s", partial, res)
 	}
 	res = h.expect(http.StatusOK, http.MethodGet, "/api/v1/search?q=vacina+"+partial, reader, "").Body.String()
-	if !strings.Contains(res, campanha.ID) || strings.Contains(res, rotina.ID) {
-		t.Fatalf("prefixos combinados (E) — só a campanha tem 'vacina…': %s", res)
+	if !strings.Contains(res, post.ID) || strings.Contains(res, page.ID) {
+		t.Fatalf("prefixos combinados (E) — só o post tem 'vacina…': %s", res)
 	}
 	res = h.expect(http.StatusOK, http.MethodGet, "/api/v1/search?q="+term+"+-campanha", reader, "").Body.String()
-	if strings.Contains(res, campanha.ID) || !strings.Contains(res, rotina.ID) {
+	if strings.Contains(res, post.ID) || !strings.Contains(res, page.ID) {
 		t.Fatalf("exclusão (-campanha) mantém o sentido: %s", res)
 	}
 }
@@ -145,14 +199,14 @@ func TestAuditHTTP(t *testing.T) {
 	admin := h.admin()
 	_, plain := h.user("nova-user")
 	marker := "audit-" + uuid.NewString()[:8]
-	svc := servicoPublicado(t, h, admin, marker, false)
+	post := data[postResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/blog/posts", admin, `{"title":"`+marker+`"}`))
 
 	h.expect(http.StatusForbidden, http.MethodGet, "/api/v1/audit/logs", plain, "")
 	h.expect(http.StatusForbidden, http.MethodGet, "/api/v1/audit/verify", plain, "")
 	h.expect(http.StatusForbidden, http.MethodGet, "/api/v1/audit/export", plain, "")
 
-	logs := h.expect(http.StatusOK, http.MethodGet, "/api/v1/audit/logs?resource_type=catalog_service&resource_id="+svc.ID, admin, "").Body.String()
-	for _, want := range []string{`"action":"catalog.service.saved"`, `"hash":"`, `"prev_hash":"`, `"ip_address":"203.0.113.10"`, `"user_agent":"projeto-nova-test/1.0"`, `"correlation_id":"`} {
+	logs := h.expect(http.StatusOK, http.MethodGet, "/api/v1/audit/logs?resource_type=blog_post&resource_id="+post.ID, admin, "").Body.String()
+	for _, want := range []string{`"action":"blog.post.created"`, `"hash":"`, `"prev_hash":"`, `"ip_address":"203.0.113.10"`, `"user_agent":"projeto-nova-test/1.0"`, `"correlation_id":"`} {
 		if !strings.Contains(logs, want) {
 			t.Fatalf("registro de auditoria deveria ter %s: %s", want, logs)
 		}
@@ -166,7 +220,7 @@ func TestAuditHTTP(t *testing.T) {
 	}
 
 	for format, ctype := range map[string]string{"csv": "text/csv", "json": "application/json", "xml": "xml"} {
-		rec := h.expect(http.StatusOK, http.MethodGet, "/api/v1/audit/export?format="+format+"&action=catalog.service.saved", admin, "")
+		rec := h.expect(http.StatusOK, http.MethodGet, "/api/v1/audit/export?format="+format+"&action=blog.post.created", admin, "")
 		if !strings.Contains(rec.Header().Get("Content-Type"), ctype) {
 			t.Errorf("export %s: content-type %q", format, rec.Header().Get("Content-Type"))
 		}

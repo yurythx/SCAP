@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { AlertCircle, AlertTriangle, Info, Lightbulb, ShieldAlert } from "lucide-react";
 
-import { slugifyHeading } from "@/lib/plataforma/slugify";
+import { slugifyHeading } from "@/lib/blog/slugify";
 import { safeResourceUrl } from "@/lib/security/safe-url";
 
 /** Link permitido no Markdown: caminho interno ("/wiki/x", nunca

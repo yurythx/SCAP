@@ -13,7 +13,7 @@ import type { Me, ModuleStatus } from "@/lib/plataforma/types";
 
 export interface BackendRequest {
   method: string;
-  /** caminho sem o prefixo /api/backend/ e sem query (ex.: "v1/catalog/services") */
+  /** caminho sem o prefixo /api/backend/ e sem query (ex.: "v1/blog/posts") */
   path: string;
   query: URLSearchParams;
   body: unknown;

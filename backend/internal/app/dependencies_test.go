@@ -169,18 +169,18 @@ func TestBuildFailsFastOnEachRequiredDependency(t *testing.T) {
 	}
 }
 
-// recusaLigarModulo desliga o example e põe no banco um gatilho que recusa
+// recusaLigarModulo desliga o blog e põe no banco um gatilho que recusa
 // religá-lo: ligar os plug-ins no boot de teste falha. Tudo volta ao fim.
 func recusaLigarModulo(t *testing.T, _ *config.Config) {
 	t.Helper()
 	db := testDeps(t).DB
 	ctx := context.Background()
 	for _, sql := range []string{
-		`UPDATE system_modules SET enabled = false WHERE key = 'example'`,
+		`UPDATE system_modules SET enabled = false WHERE key = 'blog'`,
 		`CREATE FUNCTION teste_recusa_ligar() RETURNS trigger LANGUAGE plpgsql AS $$
 		 BEGIN RAISE EXCEPTION 'ligar recusado'; END $$`,
 		`CREATE TRIGGER teste_recusa_ligar BEFORE UPDATE ON system_modules
-		 FOR EACH ROW WHEN (NEW.key = 'example' AND NEW.enabled) EXECUTE FUNCTION teste_recusa_ligar()`,
+		 FOR EACH ROW WHEN (NEW.key = 'blog' AND NEW.enabled) EXECUTE FUNCTION teste_recusa_ligar()`,
 	} {
 		if _, err := db.Exec(ctx, sql); err != nil {
 			t.Fatal(err)
@@ -189,7 +189,7 @@ func recusaLigarModulo(t *testing.T, _ *config.Config) {
 	t.Cleanup(func() {
 		_, _ = db.Exec(ctx, `DROP TRIGGER IF EXISTS teste_recusa_ligar ON system_modules`)
 		_, _ = db.Exec(ctx, `DROP FUNCTION IF EXISTS teste_recusa_ligar()`)
-		_, _ = db.Exec(ctx, `UPDATE system_modules SET enabled = true WHERE key = 'example'`)
+		_, _ = db.Exec(ctx, `UPDATE system_modules SET enabled = true WHERE key = 'blog'`)
 	})
 }
 

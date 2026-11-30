@@ -63,4 +63,4 @@ Toda mudança de contrato de API, RBAC, auditoria ou middleware exige um ADR
 | [085](085-protocolo-de-servicos.md) | Protocolo de serviços: carta, formulário e pedido num plug-in desligado | Aceito e em implementação |
 | [086](086-ponto-de-virada-produto-de-gestao-publica.md) | Ponto de virada: a aplicação vira produto de gestão pública para licitações e continua num novo repositório | Aceito |
 | [087](087-fundacao-do-scap.md) | Fundação do SCAP: repositório público, identidade, primeira instalação no pve1 dividida com o Nova, SSO do cliente e isolamento por RLS (proposto) | Aceito (1–4); proposto (5) |
-| [088](088-poda-dos-modulos-de-ti.md) | Poda dos módulos de serviços de TI (M4): saem atendimento, problemas, mudanças, projetos, produtos, ocorrências, riscos, Mercúrio, blog, wiki, cofre e integrações; quadros fica no núcleo | Aceito e implementado |
+| [088](088-modulos-ativaveis-por-instalacao.md) | Os módulos herdados (serviços de TI, colaboração e comunicação) ficam no produto, ativáveis por instalação; a poda da M4 foi desfeita | Aceito |

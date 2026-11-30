@@ -36,10 +36,10 @@ O repositório começa como cópia do Projeto Nova v2, com o módulo Go já reno
 
 | Destino | Itens | Observação |
 |---|---|---|
-| **Fica no núcleo** | Plataforma: kernel e modkit, outbox, audit, iam, localauth, auth, lgpd, transparency, govbr, ratelimit, idempotency, storage, notificacoes, canais, mail, search e typesense, secretcrypto, telemetry e metrics, branding; módulos `iam`, `auditoria` e `quadros` (colunas personalizadas, [ADR 088](adr/088-poda-dos-modulos-de-ti.md)) | Vira multi-cliente na Fase 0 |
+| **Fica no núcleo** | Plataforma: kernel e modkit, outbox, audit, iam, localauth, auth, lgpd, transparency, govbr, ratelimit, idempotency, storage, notificacoes, canais, mail, search e typesense, secretcrypto, telemetry e metrics, branding; módulos `iam` e `auditoria` | Vira multi-cliente na Fase 0 |
 | **Base de módulo do produto** | `protocolos` (5,1 mil linhas), `tramite`, `signum`, `ativos`, `contratos`, `calendar` (base de reservas), `files`, `busca`, `directory`, `catalog` (carta de serviços), `contact` | Reescritos sobre a fundação nas Fases 1 a 3 |
-| **Saiu do produto principal** (M4, [ADR 088](adr/088-poda-dos-modulos-de-ti.md)) | `atendimento` (com GLPI), `problemas`, `mudancas`, `ocorrencias`, `riscos`, `produtos`, `projetos`, `mercurio`, `blog`, `wiki`, `cofre`, `integracoes` | Ficam no Nova v2; podem voltar como "SCAP Serviços de TI" |
-| **Decidir** | `fazenda` (regras de um decreto municipal), `egress`, `example` | `example` fica como modelo; `fazenda` vira regra configurável ou sai |
+| **Módulos complementares** (ativáveis por instalação, [ADR 088](adr/088-modulos-ativaveis-por-instalacao.md)) | `atendimento` (com GLPI), `problemas`, `mudancas`, `ocorrencias`, `riscos`, `produtos`, `projetos`, `quadros`, `mercurio`, `blog`, `wiki`, `cofre`, `integracoes` | Ficam no produto, desligados por padrão; cada órgão liga o que contratar |
+| **Decidir** | `fazenda` (regras de um decreto municipal), `egress`, `example` | `example` fica como modelo; `fazenda` vira regra configurável |
 
 ## 3. Trilhas paralelas
 
@@ -62,9 +62,9 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
 | M2 | CI verde no GitHub Actions (backend, frontend, infra) | Feito em 2026-11-30 ✅ (commit 9fc49d1; a Release publicou as imagens e a primeira instalação subiu com elas em https://scap.projetonova.cloud) |
 | M3a | Identidade gravada em produção, antes do primeiro deploy: projeto e rede do compose (`scap`, `scap_internal`), banco, usuário, vhost e buckets padrão (`scap`, `scap-audit-worm`), coleção do Typesense, marca na interface e migração 000076 do branding | Feito em 2026-11-30 ✅ |
 | M3b | Restante da identidade: variáveis `NOVA_*`, roles `nova_*` do Ansible, métricas `nova_*`, realm e grupos do Keycloak de teste, domínios de teste (`nova.test`), textos institucionais do ITIL em `conteudo.ts` (junto com a M4) | `grep -ri "projeto.nova\|rondon"` sem resultado fora dos ADRs históricos |
-| M4 | Poda: os módulos que saem do produto (seção 2) são removidos do código, do frontend e do OpenAPI | Feito em 2026-11-30 ✅ ([ADR 088](adr/088-poda-dos-modulos-de-ti.md)). As tabelas, as permissões órfãs (`rbac.go`, `scope.go`, `iam-scope-report.sql`), a função de IA do atendimento e a `COFRE_MASTER_KEY` saem com a M6 |
+| M4 | Módulos herdados ficam no produto, ativáveis por instalação ([ADR 088](adr/088-modulos-ativaveis-por-instalacao.md)); a apresentação lista todos com o estágio | Feito em 2026-11-30 ✅ (a poda feita antes foi desfeita) |
 | M5 | ADR 087 — Fundação do SCAP: repositório, identidade, primeira instalação, SSO do cliente e isolamento | Escrito em 2026-11-30; item 5 (isolamento) aguarda aceite ✅ |
-| M6 | Migrações consolidadas numa base nova, como no [ADR 046](adr/046-produto-novo.md), já com município e entidade (feito junto com 0.1), sem as tabelas e as permissões dos módulos podados na M4 | `000001_base.sql` com teste de ida e volta |
+| M6 | Migrações consolidadas numa base nova, como no [ADR 046](adr/046-produto-novo.md), já com município e entidade (feito junto com 0.1) | `000001_base.sql` com teste de ida e volta |
 
 **Saída da fase:** `make test` verde, CI verde, nenhuma referência à prefeitura de origem, base de migração nova.
 
@@ -193,7 +193,7 @@ Layouts dos outros Tribunais de Contas, um estado por vez, a partir da demanda c
 
 ## 10. Próximos passos
 
-1. Fase M: restante da identidade (M3b): variáveis `NOVA_*`, roles e métricas `nova_*`, Keycloak de teste e documentação.
+1. Fase M: identidade visual do SCAP (marca, cores e apresentação) e o restante da renomeação (M3b).
 2. Fase M: aceitar o item 5 do ADR 087 (isolamento por RLS).
-3. Fase 0: modelo de Município e Entidade com RLS e o teste de vazamento, junto com a base de migração nova (0.1 e M6).
+3. Fase 0: modelo de Município e Entidade com RLS e o teste de vazamento, junto com a base de migração nova (0.1 e M6), cobrindo também os módulos complementares.
 4. Trilha B: marcar a consulta com o advogado (P0).

@@ -38,10 +38,10 @@ describe("proxy BFF público (allowlist)", () => {
     expect(upstream.mock.calls[0]![1].headers["X-Forwarded-For"]).toBeUndefined();
   });
 
-  it("catálogo público passa; rota fora da allowlist, não", async () => {
-    const ok = await GET(new NextRequest("http://app/api/public/v1/catalog/services"), params("v1", "catalog", "services"));
+  it("blog público passa; rota fora da allowlist, não", async () => {
+    const ok = await GET(new NextRequest("http://app/api/public/v1/blog/posts"), params("v1", "blog", "posts"));
     expect(ok.status).toBe(200);
-    expect(String(upstream.mock.calls[0]![0])).toBe("http://api:8080/api/v1/catalog/services");
+    expect(String(upstream.mock.calls[0]![0])).toBe("http://api:8080/api/v1/blog/posts");
     const sim = await POST(
       new NextRequest("http://app/api/public/v1/fazenda/simulador", { method: "POST", body: "{}" }),
       params("v1", "fazenda", "simulador"),
@@ -70,8 +70,8 @@ describe("proxy BFF público (allowlist)", () => {
       }),
     );
     const res = await GET(
-      new NextRequest("http://app/api/public/v1/catalog/services/1/capa", { headers: { range: "bytes=0-3", "if-range": '"abc"' } }),
-      params("v1", "catalog", "services", "1", "capa"),
+      new NextRequest("http://app/api/public/v1/blog/posts/1/capa", { headers: { range: "bytes=0-3", "if-range": '"abc"' } }),
+      params("v1", "blog", "posts", "1", "capa"),
     );
     expect(res.status).toBe(206);
     expect(res.headers.get("content-range")).toBe("bytes 0-3/100");
@@ -84,7 +84,7 @@ describe("proxy BFF público (allowlist)", () => {
     // Range malformado ou If-Range enorme não passam.
     await GET(
       new NextRequest("http://app/x", { headers: { range: "bytes=0-1,5-9", "if-range": "x".repeat(201) } }),
-      params("v1", "catalog", "services", "1", "capa"),
+      params("v1", "blog", "posts", "1", "capa"),
     );
     expect(upstream.mock.calls[1]![1].headers.Range).toBeUndefined();
     expect(upstream.mock.calls[1]![1].headers["If-Range"]).toBeUndefined();
@@ -196,16 +196,16 @@ describe("proxy BFF público (allowlist)", () => {
         headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="lista.csv"' },
       }),
     );
-    const res = await GET(new NextRequest("http://app/x"), params("v1", "catalog", "services", "exportar"));
+    const res = await GET(new NextRequest("http://app/x"), params("v1", "blog", "posts", "exportar"));
     expect(res.headers.get("content-disposition")).toBe('attachment; filename="lista.csv"');
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(bytes);
     for (const path of [
       ["v1", "catalog", "services"],
-      ["v1", "signum", "verify", "x"],
+      ["v1", "blog", "posts"],
     ]) {
       expect((await GET(new NextRequest("http://app/x"), params(...path))).status).toBe(200);
     }
     expect((await GET(new NextRequest("http://app/x"), params("v1", "me"))).status).toBe(404);
-    expect((await POST(new NextRequest("http://app/x", { method: "POST", body: "{}" }), params("v1", "catalog", "services"))).status).toBe(404);
+    expect((await POST(new NextRequest("http://app/x", { method: "POST", body: "{}" }), params("v1", "blog", "posts"))).status).toBe(404);
   });
 });

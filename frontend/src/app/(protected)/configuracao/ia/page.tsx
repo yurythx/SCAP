@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { apiClient } from "@/lib/api/client";
 import { useApiQuery } from "@/lib/api/swr";
+import { TAREFA_IA, taxaDeAceite, type IndicadorIA } from "@/lib/atendimento/ia";
 import type {
   ConexaoIA,
   ModeloProvedorIA,
@@ -35,7 +36,7 @@ import type {
   UsoIA,
 } from "@/lib/plataforma/types";
 
-type Funcao = "plataforma.ia";
+type Funcao = "plataforma.ia" | "atendimento.assistente";
 
 /** Cada função tem principal e reserva próprios (ADR 020 e 065). */
 const FUNCOES: { value: Funcao; label: string; descricao: string }[] = [
@@ -43,6 +44,12 @@ const FUNCOES: { value: Funcao; label: string; descricao: string }[] = [
     value: "plataforma.ia",
     label: "Plataforma",
     descricao: "Redação e textos da plataforma.",
+  },
+  {
+    value: "atendimento.assistente",
+    label: "Atendimento",
+    descricao:
+      "Sugere classificação e resume chamados para quem atende. A IA não muda o chamado: quem atende decide.",
   },
 ];
 
@@ -335,6 +342,33 @@ function UsoDaIA({
   );
 }
 
+/** Quanto do que a IA sugeriu no atendimento foi aceito (30 dias). Taxa
+ * baixa é sinal para trocar o modelo, não para confiar mais nele. */
+function AceiteDaIA() {
+  const ind = useApiQuery<IndicadorIA[]>("v1/atendimento/ia/indicadores");
+  if (!ind.data) return null;
+  return (
+    <section
+      aria-label="Aceite das sugestões"
+      className="flex flex-col gap-2 border-t border-surface-border pt-4"
+    >
+      <h3 className="text-sm font-semibold">Aceite das sugestões nos últimos 30 dias</h3>
+      <ul className="flex flex-col gap-1 text-sm">
+        {ind.data.map((i) => {
+          const taxa = taxaDeAceite(i);
+          return (
+            <li key={i.tipo}>
+              {TAREFA_IA[i.tipo]}: {i.total} {i.total === 1 ? "sugestão" : "sugestões"}
+              {taxa === null ? ", nenhuma decidida ainda" : `, ${taxa}% aceitas entre as decididas`}
+              {i.pendentes > 0 && ` (${i.pendentes} sem decisão)`}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 /** Configurações > Inteligência artificial (ia:manage — ADR 020). */
 export default function IAPage() {
   const conexoes = useApiQuery<ConexaoIA[]>("v1/ia/conexoes");
@@ -398,6 +432,7 @@ export default function IAPage() {
               />
             )}
           </DataState>
+          {funcao === "atendimento.assistente" && <AceiteDaIA />}
         </CardContent>
       </Card>
 

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { type FormEvent, Suspense, useMemo, useState } from "react";
 
 import { UnidadeDonaSelect } from "@/components/iam/UnidadeDonaSelect";
@@ -26,7 +27,7 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { apiClient } from "@/lib/api/client";
-import { useApiQuery } from "@/lib/api/swr";
+import { useApiQuery, withQuery } from "@/lib/api/swr";
 import {
   ESTADO_ATIVO,
   TIPO_ATIVO,
@@ -38,6 +39,11 @@ import {
 } from "@/lib/servicos/servicos";
 import { useEntityFilter } from "@/lib/plataforma/useEntityFilter";
 import { usePlataforma } from "@/lib/plataforma/PlataformaProvider";
+
+interface Produto {
+  id: string;
+  nome: string;
+}
 
 function textoBytes(n: number) {
   const unidades = ["B", "KB", "MB", "GB", "TB"];
@@ -98,14 +104,17 @@ export default function AtivosPage() {
   );
 }
 
-/** Ativos: equipamentos, sistemas, licenças e links de cada unidade. O
- * cadastro de produtos saiu do SCAP (M4); o vínculo antigo é desfeito na
- * próxima edição. */
+/** Ativos (itens de configuração): o que sustenta cada produto digital.
+ * Com ?produto=, mostra só os ativos daquele produto. */
 function Ativos() {
   const { can } = usePlataforma();
   const gere = can("ativos:manage");
   const le = gere || can("ativos:read");
-  const ativos = useApiQuery<Ativo[]>(le ? "v1/ativos" : null);
+  const produto = useSearchParams().get("produto") ?? undefined;
+  const ativos = useApiQuery<Ativo[]>(le ? withQuery("v1/ativos", { produto_id: produto }) : null);
+  const produtos = useApiQuery<Produto[]>(
+    le && (can("produtos:manage") || can("produtos:read")) ? "v1/produtos" : null,
+  );
   const [editando, setEditando] = useState<Ativo | null>(null);
   const [unidadeFiltro, setUnidadeFiltro] = useState("todas");
   const { run, pending } = useAction();
@@ -138,6 +147,8 @@ function Ativos() {
     );
   }
 
+  const nomeDoProduto = new Map((produtos.data ?? []).map((p) => [p.id, p.nome]));
+
   async function salvar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
@@ -149,7 +160,7 @@ function Ativos() {
       estado: String(fd.get("estado")),
       identificador: String(fd.get("identificador")).trim(),
       descricao: String(fd.get("descricao")).trim(),
-      produto_id: null,
+      produto_id: String(fd.get("produto_id")) || null,
       unidade_id: String(fd.get("unidade_id")) || null,
     };
     const ok = await run(
@@ -173,7 +184,7 @@ function Ativos() {
           estado: a.estado,
           identificador: a.identificador,
           descricao: a.descricao,
-          produto_id: null,
+          produto_id: a.produto_id ?? null,
           unidade_id: a.unidade_id ?? null,
         }),
       "Nome atualizado",
@@ -186,9 +197,9 @@ function Ativos() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow="Gestão de bens"
+        eyebrow="Gestão de serviços"
         title="Ativos"
-        description="Equipamentos, sistemas, licenças, links e serviços contratados de cada unidade."
+        description="Equipamentos, sistemas, licenças, links e serviços contratados que sustentam os produtos digitais."
         actions={
           gere ? (
             <>
@@ -208,6 +219,14 @@ function Ativos() {
           ) : undefined
         }
       />
+      {produto && (
+        <p role="status" className="text-sm">
+          Mostrando os ativos de <strong>{nomeDoProduto.get(produto) ?? "um produto"}</strong>.{" "}
+          <Link href="/ativos" className="text-primary hover:underline">
+            Ver todos
+          </Link>
+        </p>
+      )}
 
       <FiltroPorUnidade
         rotulo="Filtrar ativos por unidade"
@@ -267,6 +286,16 @@ function Ativos() {
                   value: coluna.id,
                   label: rotuloQuadro(catalogo.oficial, catalogo.colunas, look.gravado, coluna.id),
                 }))}
+              />
+              <Select
+                id="ativo-produto"
+                name="produto_id"
+                label="Produto que sustenta"
+                defaultValue={editando?.produto_id ?? produto ?? ""}
+                options={[
+                  { value: "", label: "Nenhum" },
+                  ...(produtos.data ?? []).map((p) => ({ value: p.id, label: p.nome })),
+                ]}
               />
               <UnidadeDonaSelect
                 id="ativo-unidade"
@@ -334,11 +363,14 @@ function Ativos() {
                   href={`/ativos/${a.id}`}
                   className="block text-xs font-medium text-primary hover:underline"
                 >
-                  Ver detalhes →
+                  Ver no CMDB →
                 </Link>
                 <p className="text-sm text-muted">
                   {TIPO_ATIVO[a.tipo]}
                   {a.identificador ? ` · ${a.identificador}` : ""}
+                  {a.produto_id
+                    ? ` · ${nomeDoProduto.get(a.produto_id) ?? "produto vinculado"}`
+                    : ""}
                   {a.origem === "agente" ? " · informado pela máquina" : ""}
                 </p>
                 {a.inventario ? <InventarioDaMaquina inventario={a.inventario} /> : null}
