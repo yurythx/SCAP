@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { PRODUTO } from "@/lib/plataforma/conteudo";
 import localFont from "next/font/local";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
@@ -56,10 +57,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const b = await publicGetOr<Branding | null>("branding", null, BRANDING_REVALIDATE_SECONDS, [
     BRANDING_TAG,
   ]);
-  const name = b?.app_name || "SCAP";
-  const desc =
-    b?.app_description ||
-    "Gestão de produtos e serviços no ITIL 5: incidente, requisição, problema, mudança e projeto.";
+  const name = b?.app_name || PRODUTO.nome;
+  const desc = b?.app_description || PRODUTO.descricaoCurta;
 
   return {
     metadataBase: new URL(APP_URL),

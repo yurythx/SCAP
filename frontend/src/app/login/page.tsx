@@ -38,7 +38,7 @@ export default async function LoginPage() {
               {brand.orgName || PRODUTO.nome}
             </p>
             <h1 className="max-w-md text-3xl font-extrabold leading-tight text-white sm:text-4xl">
-              Gestão de serviços
+              Administração pública
             </h1>
             <p className="max-w-sm text-sm text-white/75 leading-relaxed">
               {brand.appDescription || PRODUTO.descricaoCurta}

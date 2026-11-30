@@ -6,7 +6,8 @@ import { PublicShell } from "@/components/layout/PublicShell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { getServerBranding } from "@/lib/branding/server";
 import { APP_URL } from "@/lib/env";
-import { FUNDAMENTOS, PRATICAS, PRODUTO, REGRAS_PUBLICAS } from "@/lib/plataforma/conteudo";
+import { CatalogoResumido, LegendaEstagios } from "@/components/public/CatalogoModulos";
+import { PRINCIPIOS, PRODUTO, REGRAS_PUBLICAS } from "@/lib/plataforma/conteudo";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,7 @@ export default async function HomePage() {
             <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-foreground sm:text-5xl">
               {brand?.appName || PRODUTO.nome}
             </h1>
+            <p className="mt-3 text-lg font-semibold text-primary">{PRODUTO.significado}</p>
             <p className="mt-6 max-w-3xl text-lg leading-relaxed text-muted">{description}</p>
             <div className="mt-10 flex w-full flex-col items-stretch justify-center gap-3 sm:w-auto sm:flex-row sm:items-center">
               <Link
@@ -45,7 +47,7 @@ export default async function HomePage() {
                 href="/sobre"
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-surface-border bg-surface px-6 py-3.5 text-base font-semibold text-foreground shadow-xs hover:bg-surface-2"
               >
-                <Boxes size={18} aria-hidden="true" /> Como funciona
+                <Boxes size={18} aria-hidden="true" /> Conheça os módulos
               </Link>
             </div>
           </div>
@@ -53,44 +55,40 @@ export default async function HomePage() {
 
         <section
           className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-6"
-          aria-labelledby="praticas"
+          aria-labelledby="modulos"
         >
           <div className="flex flex-col gap-2">
-            <p className="dateline">ITIL (Version 5)</p>
-            <h2 id="praticas" className="text-3xl font-bold tracking-tight text-foreground">
-              Como o serviço funciona
+            <p className="dateline">Módulos</p>
+            <h2 id="modulos" className="text-3xl font-bold tracking-tight text-foreground">
+              O que o SCAP faz
             </h2>
             <p className="max-w-3xl text-sm leading-relaxed text-muted">
-              Quatro práticas carregam a operação. O incidente e a requisição atendem o agora. O
-              problema trata a causa. A mudança altera com controle. O projeto conduz a iniciativa.
+              A administração pública por áreas. O núcleo já funciona; as demais áreas chegam em
+              fases, cada uma completa e utilizável sozinha.
             </p>
+            <LegendaEstagios />
           </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            {PRATICAS.map((pratica) => (
-              <Card key={pratica.nome}>
-                <CardHeader>
-                  <CardTitle>{pratica.nome}</CardTitle>
-                </CardHeader>
-                <CardContent className="text-sm leading-relaxed text-muted">
-                  {pratica.descricao}
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+          <CatalogoResumido />
+          <Link
+            href="/sobre"
+            className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline"
+          >
+            Funcionalidades de cada módulo <ArrowRight size={14} aria-hidden="true" />
+          </Link>
         </section>
 
         <section
           className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-6"
-          aria-labelledby="fundamentos"
+          aria-labelledby="principios"
         >
           <div className="flex flex-col gap-2">
-            <p className="dateline">Fundamentos</p>
-            <h2 id="fundamentos" className="text-3xl font-bold tracking-tight text-foreground">
-              Objetivo, princípios e ciclo
+            <p className="dateline">Princípios</p>
+            <h2 id="principios" className="text-3xl font-bold tracking-tight text-foreground">
+              Como o produto é feito
             </h2>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
-            {FUNDAMENTOS.map((item) => (
+            {PRINCIPIOS.map((item) => (
               <Card key={item.nome}>
                 <CardHeader>
                   <CardTitle>{item.nome}</CardTitle>

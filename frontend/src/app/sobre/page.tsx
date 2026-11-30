@@ -1,17 +1,11 @@
-import { Boxes } from "lucide-react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { PublicShell } from "@/components/layout/PublicShell";
 import { getServerBranding } from "@/lib/branding/server";
-import {
-  FUNDAMENTOS,
-  PILARES,
-  PRATICAS,
-  PRODUTO,
-  REGRAS_PUBLICAS,
-} from "@/lib/plataforma/conteudo";
+import { CatalogoCompleto, LegendaEstagios } from "@/components/public/CatalogoModulos";
+import { PILARES, PRINCIPIOS, PRODUTO, REGRAS_PUBLICAS } from "@/lib/plataforma/conteudo";
 
 const description = PRODUTO.finalidade;
 
@@ -33,32 +27,24 @@ export default async function SobrePage() {
           <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
             {brand?.appName || PRODUTO.nome}
           </h1>
+          <p className="text-lg font-semibold text-primary">{PRODUTO.significado}</p>
           <p className="max-w-3xl text-base leading-relaxed text-muted">{description}</p>
         </div>
-        <section className="flex flex-col gap-4" aria-labelledby="praticas-sobre">
-          <h2 id="praticas-sobre" className="text-xl font-bold text-foreground">
-            Como o serviço funciona
-          </h2>
-          <div className="grid gap-4">
-            {PRATICAS.map((pratica) => (
-              <Card key={pratica.nome}>
-                <CardHeader className="flex flex-row items-center gap-2">
-                  <Boxes size={18} aria-hidden="true" className="text-primary" />
-                  <CardTitle>{pratica.nome}</CardTitle>
-                </CardHeader>
-                <CardContent className="text-sm leading-relaxed text-muted">
-                  {pratica.descricao}
-                </CardContent>
-              </Card>
-            ))}
+        <section className="flex flex-col gap-6" aria-labelledby="modulos-sobre">
+          <div className="flex flex-col gap-2">
+            <h2 id="modulos-sobre" className="text-xl font-bold text-foreground">
+              Módulos e funcionalidades
+            </h2>
+            <LegendaEstagios />
           </div>
+          <CatalogoCompleto />
         </section>
-        <section className="flex flex-col gap-4" aria-labelledby="fundamentos-sobre">
-          <h2 id="fundamentos-sobre" className="text-xl font-bold text-foreground">
-            Objetivo e fundamentos
+        <section className="flex flex-col gap-4" aria-labelledby="principios-sobre">
+          <h2 id="principios-sobre" className="text-xl font-bold text-foreground">
+            Princípios
           </h2>
           <div className="grid gap-4 md:grid-cols-2">
-            {FUNDAMENTOS.map((item) => (
+            {PRINCIPIOS.map((item) => (
               <Card key={item.nome}>
                 <CardHeader>
                   <CardTitle>{item.nome}</CardTitle>

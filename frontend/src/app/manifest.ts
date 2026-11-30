@@ -1,14 +1,13 @@
 import type { MetadataRoute } from "next";
+import { PRODUTO } from "@/lib/plataforma/conteudo";
 
 import { getServerBranding } from "@/lib/branding/server";
 
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const brand = await getServerBranding().catch(() => null);
-  const name = brand?.appName || "SCAP";
-  const shortName = "Nova";
-  const description =
-    brand?.appDescription ||
-    "Gestão de produtos e serviços no ITIL 5: incidente, requisição, problema, mudança e projeto.";
+  const name = brand?.appName || PRODUTO.nome;
+  const shortName = PRODUTO.nome;
+  const description = brand?.appDescription || PRODUTO.descricaoCurta;
 
   return {
     name,

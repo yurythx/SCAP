@@ -137,13 +137,32 @@ describe("páginas institucionais estáticas", () => {
     expect(container.textContent).toContain("SCAP");
   });
 
-  it("início apresenta o ciclo de serviço", async () => {
+  it("início apresenta o significado da sigla e as áreas com o estágio", async () => {
     render(await LandingPage());
-    expect(screen.getByRole("heading", { name: "Como o serviço funciona" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Incidente e requisição" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Problema" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Mudança" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Projeto" })).toBeInTheDocument();
+    expect(screen.getByText("Sistema Central de Administração Pública")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "O que o SCAP faz" })).toBeInTheDocument();
+    for (const area of [
+      "Núcleo da plataforma",
+      "Processo eletrônico, ouvidoria e transparência",
+      "Compras, licitações e contratos",
+      "Finanças",
+      "Tributação",
+    ]) {
+      expect(screen.getByRole("heading", { name: area })).toBeInTheDocument();
+    }
+    expect(screen.getAllByText("Disponível").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Planejado").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/ITIL/)).not.toBeInTheDocument();
+  });
+
+  it("sobre lista as funcionalidades de cada módulo", async () => {
+    render(await AboutPage());
+    expect(screen.getByRole("heading", { name: "Módulos e funcionalidades" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Protocolo e processo eletrônico" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("Envio ao PNCP").length).toBe(2);
+    expect(screen.getByText("eSocial, EFD-Reinf e DCTFWeb")).toBeInTheDocument();
   });
 
   it("login mostra a marca e o cartão", async () => {

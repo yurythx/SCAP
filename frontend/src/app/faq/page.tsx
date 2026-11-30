@@ -8,7 +8,7 @@ import { APP_URL } from "@/lib/env";
 import { FAQ } from "@/lib/plataforma/conteudo";
 
 const description =
-  "Perguntas sobre o SCAP: objetivo do ITIL 5, incidente e requisição, problema, mudança, projeto e as regras de uso.";
+  "Perguntas sobre o SCAP, o Sistema Central de Administração Pública: o que ele faz, os módulos, a implantação e as regras de uso.";
 
 export const metadata: Metadata = {
   title: "Perguntas Frequentes (FAQ)",

@@ -1,12 +1,15 @@
-// Conteúdo institucional do SCAP. O texto explica o que o produto faz
-// no enquadramento do ITIL (Version 5). Não reproduz o manual oficial.
+// Conteúdo institucional do SCAP: o que a sigla significa, o que o produto
+// faz e o que ainda vai fazer. A lista de módulos acompanha o roadmap
+// (docs/ROADMAP_SCAP.md): quando uma fase muda de estágio, muda aqui na
+// mesma mudança. Nada aqui promete o que não está no roadmap.
 
 export const PRODUTO = {
   nome: "SCAP",
+  significado: "Sistema Central de Administração Pública",
   descricaoCurta:
-    "Gestão de produtos e serviços no ITIL 5: incidente, requisição, problema, mudança e projeto.",
+    "Sistema Central de Administração Pública: processo eletrônico, ouvidoria, transparência, bens, compras, pessoas, finanças e tributação numa plataforma só.",
   finalidade:
-    "O SCAP gere produtos e serviços digitais. O objetivo, no ITIL (Version 5), é criar valor com quem usa o serviço: restaurar o que parou, atender o pedido, remover a causa, mudar com controle e conduzir a iniciativa até o resultado.",
+    "O SCAP reúne a administração da prefeitura e das entidades ligadas a ela (câmara, fundos, autarquias e previdência própria) numa plataforma só: um login, um cadastro de pessoas, um fluxo de aprovação e uma trilha de auditoria. Cada módulo funciona sozinho e cresce junto com os outros.",
 } as const;
 
 export interface Pilar {
@@ -14,50 +17,358 @@ export interface Pilar {
   descricao: string;
 }
 
-/** As quatro práticas que o produto opera de ponta a ponta. */
-export const PRATICAS: Pilar[] = [
+/** Estágio de um módulo no roadmap. */
+export type Estagio = "disponivel" | "em-construcao" | "planejado";
+
+export const ESTAGIOS: Record<Estagio, { rotulo: string; descricao: string }> = {
+  disponivel: {
+    rotulo: "Disponível",
+    descricao: "Funciona nesta versão.",
+  },
+  "em-construcao": {
+    rotulo: "Em construção",
+    descricao: "Em desenvolvimento agora; parte da base já funciona.",
+  },
+  planejado: {
+    rotulo: "Planejado",
+    descricao: "Previsto no roadmap, ainda sem desenvolvimento.",
+  },
+};
+
+export interface Modulo {
+  nome: string;
+  resumo: string;
+  funcionalidades: string[];
+}
+
+export interface Area {
+  id: string;
+  nome: string;
+  /** Fase do roadmap que entrega a área. */
+  fase: string;
+  estagio: Estagio;
+  descricao: string;
+  modulos: Modulo[];
+}
+
+/** Áreas e módulos do produto, na ordem do roadmap. */
+export const AREAS: Area[] = [
   {
-    nome: "Incidente e requisição",
-    descricao:
-      "O incidente é uma interrupção ou uma degradação: a meta é restaurar o serviço. A requisição é um pedido previsto, como acesso ou informação. Os dois entram na mesma fila, com tipo, impacto, urgência e prazo em horário de expediente.",
+    id: "nucleo",
+    nome: "Núcleo da plataforma",
+    fase: "Base",
+    estagio: "disponivel",
+    descricao: "O que todos os módulos usam: acesso, auditoria, avisos, arquivos e marca.",
+    modulos: [
+      {
+        nome: "Identidade e acesso",
+        resumo: "Um login para todos os módulos, com permissão por unidade e perfil.",
+        funcionalidades: [
+          "Login pelo SSO da organização (Active Directory) ou por conta local",
+          "Perfis atribuídos pelos grupos do SSO",
+          "Permissão por unidade, com herança para as unidades abaixo",
+          "Sincronização das contas do SSO",
+          "Nova confirmação de senha para atos sensíveis",
+        ],
+      },
+      {
+        nome: "Auditoria e LGPD",
+        resumo: "Quem fez o quê, quando e de onde, sem guardar segredo.",
+        funcionalidades: [
+          "Trilha de auditoria de cada ato, com cópia imutável",
+          "Base legal, máscara e anonimização de dados pessoais",
+          "Atendimento aos pedidos do titular",
+        ],
+      },
+      {
+        nome: "Avisos e comunicação",
+        resumo: "O aviso chega a quem precisa, no canal que a pessoa usa.",
+        funcionalidades: [
+          "Central de notificações em tempo real",
+          "Avisos por e-mail e WhatsApp",
+          "Fale conosco e carta de serviços públicas",
+        ],
+      },
+      {
+        nome: "Arquivos e autenticidade",
+        resumo: "Documentos guardados com segurança e verificáveis por qualquer pessoa.",
+        funcionalidades: [
+          "Armazenamento de arquivos com acesso por link assinado",
+          "Busca em todo o conteúdo",
+          "Assinatura eletrônica e verificação pública de autenticidade",
+        ],
+      },
+      {
+        nome: "Marca e acessibilidade",
+        resumo: "Cada órgão com a sua identidade, acessível a todos.",
+        funcionalidades: [
+          "Nome, logotipo e cores do órgão",
+          "Alto contraste e tamanho de fonte (e-MAG)",
+          "Tradução para Libras (VLibras)",
+        ],
+      },
+    ],
   },
   {
-    nome: "Problema",
+    id: "fundacao",
+    nome: "Fundação de gestão pública",
+    fase: "Fase 0",
+    estagio: "em-construcao",
     descricao:
-      "O problema investiga a causa que o incidente só contorna. Quando a causa é conhecida e ainda não sai de vez, o erro conhecido guarda o contorno para o próximo atendimento.",
+      "O que todo módulo de gestão precisa e que sai caro corrigir depois: vários órgãos na mesma instalação, cadastros comuns e documentos oficiais.",
+    modulos: [
+      {
+        nome: "Municípios e entidades",
+        resumo: "Vários órgãos na mesma instalação, sem um ver os dados do outro.",
+        funcionalidades: [
+          "Município, entidade (prefeitura, câmara, fundo, autarquia, RPPS), unidade e departamento",
+          "Isolamento garantido pelo banco de dados",
+          "Fuso, feriados, numeração por série e exercício e modelos de documento por órgão",
+        ],
+      },
+      {
+        nome: "Cadastros e tabelas nacionais",
+        resumo: "Uma pessoa cadastrada uma vez serve a todos os módulos.",
+        funcionalidades: [
+          "Cadastro único de pessoas físicas e jurídicas, com CPF e CNPJ validados",
+          "Endereço com CEP e município do IBGE",
+          "Tabelas do IBGE, CBO, CNAE, PCASP e bancos, por exercício",
+        ],
+      },
+      {
+        nome: "Fluxos, documentos e relatórios",
+        resumo: "Aprovação com prazo, documento com validade jurídica e relatório pronto.",
+        funcionalidades: [
+          "Fluxos de aprovação com etapas, alçadas, prazos em dias úteis e delegação",
+          "Documentos em PDF/A com assinatura ICP-Brasil e carimbo do tempo",
+          "Relatórios em PDF, CSV e XLSX, com agendamento",
+        ],
+      },
+      {
+        nome: "Migração e acesso do cidadão",
+        resumo: "Os dados do sistema anterior entram conferidos; o cidadão entra pelo gov.br.",
+        funcionalidades: [
+          "Importação de dados com conferência de totais e relatório de divergências",
+          "Login gov.br para cidadãos e servidores",
+        ],
+      },
+    ],
   },
   {
-    nome: "Mudança",
+    id: "processo",
+    nome: "Processo eletrônico, ouvidoria e transparência",
+    fase: "Fase 1",
+    estagio: "em-construcao",
     descricao:
-      "A mudança altera um serviço com avaliação, risco, janela e plano. Sem esse controle, a correção de hoje vira o incidente de amanhã.",
+      "O primeiro conjunto completo: a base já funciona e está sendo levada ao que os editais pedem.",
+    modulos: [
+      {
+        nome: "Protocolo e processo eletrônico",
+        resumo: "Do protocolo ao arquivamento, sem papel.",
+        funcionalidades: [
+          "NUP, autuação, juntada e tramitação entre unidades",
+          "Despachos, sigilo e prazos",
+          "Assinatura ICP-Brasil e PDF/A",
+          "Classificação, temporalidade e eliminação (e-ARQ Brasil)",
+        ],
+      },
+      {
+        nome: "Ouvidoria e e-SIC",
+        resumo: "Manifestações e pedidos de informação dentro dos prazos da lei.",
+        funcionalidades: [
+          "Manifestações da Lei 13.460, com carta de serviços",
+          "Pedidos da LAI: 20 dias, prorrogação de 10 e recursos",
+          "Relatório estatístico anual",
+        ],
+      },
+      {
+        nome: "Portal da Transparência",
+        resumo: "O que a lei manda publicar, publicado.",
+        funcionalidades: [
+          "Publicações da LC 131 e da LAI, nos critérios do PNTP",
+          "Dados abertos em JSON, CSV e XML",
+          "Acessibilidade e-MAG",
+        ],
+      },
+    ],
   },
   {
-    nome: "Projeto",
-    descricao:
-      "O projeto conduz uma iniciativa com tarefas e prazo. Ele não substitui o chamado do dia nem a mudança: cada um tem o seu registro e o seu estado.",
+    id: "bens",
+    nome: "Gestão de bens",
+    fase: "Fase 2",
+    estagio: "planejado",
+    descricao: "Patrimônio, estoque, veículos e espaços do órgão.",
+    modulos: [
+      {
+        nome: "Patrimônio",
+        resumo: "Do tombamento à baixa, no padrão do MCASP.",
+        funcionalidades: [
+          "Tombamento, transferência e termo de responsabilidade",
+          "Depreciação e reavaliação",
+          "Inventário com coletor ou aplicativo",
+        ],
+      },
+      {
+        nome: "Almoxarifado",
+        resumo: "Estoque com requisição aprovada e custo médio.",
+        funcionalidades: [
+          "Entrada pelo XML da NF-e",
+          "Requisição com aprovação",
+          "Custo médio ponderado, estoque mínimo e fechamento mensal",
+        ],
+      },
+      {
+        nome: "Frota",
+        resumo: "Veículos, motoristas e gastos sob controle.",
+        funcionalidades: [
+          "Viagens com aprovação e diário de bordo",
+          "Abastecimento, manutenção e multas",
+          "Motoristas com CNH acompanhada",
+        ],
+      },
+      {
+        nome: "Reservas e portaria",
+        resumo: "Salas, equipamentos e visitantes.",
+        funcionalidades: ["Reserva de salas e equipamentos", "Registro de visitantes"],
+      },
+    ],
+  },
+  {
+    id: "compras",
+    nome: "Compras, licitações e contratos",
+    fase: "Fase 3",
+    estagio: "planejado",
+    descricao: "O ciclo da Lei 14.133, do planejamento à fiscalização, com envio ao PNCP.",
+    modulos: [
+      {
+        nome: "Planejamento das contratações",
+        resumo: "A compra começa planejada.",
+        funcionalidades: [
+          "Plano de contratações anual (PCA)",
+          "DFD, ETP e termo de referência",
+          "Pesquisa de preços",
+        ],
+      },
+      {
+        nome: "Licitações e contratações diretas",
+        resumo: "Da disputa ao resultado publicado.",
+        funcionalidades: ["Registro de preços", "Dispensa eletrônica", "Envio ao PNCP"],
+      },
+      {
+        nome: "Contratos",
+        resumo: "O contrato acompanhado até o fim.",
+        funcionalidades: ["Gestão e fiscalização", "Aditivos e apostilamentos", "Envio ao PNCP"],
+      },
+    ],
+  },
+  {
+    id: "pessoas",
+    nome: "Pessoas",
+    fase: "Fase 4",
+    estagio: "planejado",
+    descricao: "Do cadastro funcional à folha e ao eSocial.",
+    modulos: [
+      {
+        nome: "Cadastro e vida funcional",
+        resumo: "A história do servidor num lugar só.",
+        funcionalidades: ["Cadastro funcional", "Estágio probatório e capacitação"],
+      },
+      {
+        nome: "Folha de pagamento",
+        resumo: "Cálculo mensal com previdência própria e geral.",
+        funcionalidades: ["Folha, férias, 13º e rescisão", "Consignados", "RPPS e RGPS"],
+      },
+      {
+        nome: "Obrigações e ponto",
+        resumo: "As declarações do governo federal sem retrabalho.",
+        funcionalidades: [
+          "eSocial, EFD-Reinf e DCTFWeb",
+          "Ponto pela Portaria 671 para celetistas",
+          "Portal do servidor com contracheque e informe de rendimentos",
+        ],
+      },
+    ],
+  },
+  {
+    id: "financas",
+    nome: "Finanças",
+    fase: "Fase 5",
+    estagio: "planejado",
+    descricao: "Planejamento, contabilidade e prestação de contas, integrados aos outros módulos.",
+    modulos: [
+      {
+        nome: "Planejamento orçamentário",
+        resumo: "O orçamento do plano à lei.",
+        funcionalidades: ["PPA, LDO e LOA"],
+      },
+      {
+        nome: "Contabilidade e execução",
+        resumo: "Do empenho ao pagamento, no PCASP.",
+        funcionalidades: [
+          "Empenho, liquidação e pagamento",
+          "Contabilidade no PCASP",
+          "Lançamentos vindos de bens, compras e pessoas",
+          "Tesouraria e conciliação bancária",
+        ],
+      },
+      {
+        nome: "Prestação de contas",
+        resumo: "Os relatórios que os órgãos de controle pedem.",
+        funcionalidades: [
+          "MSC, RREO e RGF para o SICONFI",
+          "SIOPE e SIOPS",
+          "Tribunal de Contas (TCE-MT, APLIC)",
+        ],
+      },
+    ],
+  },
+  {
+    id: "tributacao",
+    nome: "Tributação",
+    fase: "Fase 6",
+    estagio: "planejado",
+    descricao: "A receita própria do município, já preparada para a reforma tributária.",
+    modulos: [
+      {
+        nome: "Impostos e taxas",
+        resumo: "Lançamento e cobrança dos tributos municipais.",
+        funcionalidades: ["IPTU, ISS, ITBI e taxas", "Transição para IBS e CBS"],
+      },
+      {
+        nome: "Dívida ativa",
+        resumo: "O crédito não pago acompanhado até a cobrança.",
+        funcionalidades: ["Inscrição e cobrança da dívida ativa"],
+      },
+      {
+        nome: "Nota fiscal de serviço",
+        resumo: "NFS-e no padrão nacional.",
+        funcionalidades: ["Emissão de NFS-e no padrão nacional"],
+      },
+    ],
   },
 ];
 
-export const FUNDAMENTOS: Pilar[] = [
+/** O que orienta o produto (seção 1 do roadmap). */
+export const PRINCIPIOS: Pilar[] = [
   {
-    nome: "Objetivo",
+    nome: "Vários órgãos, um sistema",
     descricao:
-      "O objetivo do ITIL é co-criar valor. No SCAP isso aparece como serviço restabelecido, pedido atendido, causa registrada, mudança controlada e iniciativa acompanhada. Indicador sem amostra fica vazio: um zero inventado não é valor.",
+      "Prefeitura, câmara, fundos, autarquias e previdência própria usam a mesma instalação. Cada registro sabe a que município e entidade pertence, e o banco de dados garante que um órgão não vê o do outro.",
   },
   {
-    nome: "Princípios",
+    nome: "Nada fixo de um cliente",
     descricao:
-      "A operação segue os princípios que o ITIL (Version 5) mantém: foco no valor, começar de onde se está, avançar em passos com retorno, colaborar com visibilidade, olhar o serviço por inteiro, manter simples e automatizar o que já é repetitivo e seguro.",
+      "Marca, fuso, feriados, numeração, fluxos, modelos de documento e tabelas são configuração. O que muda de um órgão para outro não fica no código.",
   },
   {
-    nome: "Ciclo do produto e do serviço",
+    nome: "Cada módulo completo",
     descricao:
-      "O ciclo vai do entendimento e do desenho até a operação e o suporte, e volta na melhoria. Descobrir o que o serviço precisa, desenhar, construir e transicionar, operar e sustentar. O incidente vive na operação. A correção duradoura volta pela mudança.",
+      "Um módulo pode ser contratado e usado sozinho, sem depender de outro sistema. Quando os outros chegam, a ligação já está pronta: a mesma pessoa, o mesmo fluxo, a mesma auditoria.",
   },
   {
-    nome: "Quatro dimensões",
+    nome: "Prestação de contas no produto",
     descricao:
-      "Pessoas e organização (quem pede, quem atende, em qual unidade), fluxos e processos (fila, problema, mudança, projeto), informação e tecnologia (registro, auditoria, cofre) e parceiros (terceiro e fornecedor no chamado e no contrato).",
+      "As integrações com os órgãos de controle fazem parte do roadmap: eSocial, PNCP, SICONFI, Tribunal de Contas, NFS-e, gov.br e ICP-Brasil.",
   },
 ];
 
@@ -65,27 +376,22 @@ export const REGRAS_PUBLICAS: Pilar[] = [
   {
     nome: "Quem vê o quê",
     descricao:
-      "A permissão vale na unidade e no perfil atribuído (incluindo grupos corporativos do Active Directory/SSO). Fora do alcance, o registro não aparece. Quem abre acompanha o próprio pedido. Quem atende trabalha a fila da sua unidade, e administradores gerenciam configurações e auditoria.",
-  },
-  {
-    nome: "Cofre e segredos",
-    descricao:
-      "O cofre de senhas protege credenciais organizadas em pastas com controle de acesso granular. Qualquer revelação ou edição de segredo gera registro imediato na trilha de auditoria.",
-  },
-  {
-    nome: "O que cada prática não faz",
-    descricao:
-      "O incidente não espera a causa raiz para encerrar. O problema não é um chamado renomeado. A mudança não se executa sem avaliação. O projeto não absorve a fila do dia.",
+      "A permissão vale na unidade e no perfil da pessoa, incluindo os grupos do SSO. Fora do alcance, o registro não aparece. Quem pede acompanha o próprio pedido, e administradores cuidam das configurações e da auditoria.",
   },
   {
     nome: "O que fica registrado",
     descricao:
-      "Cada ação relevante entra na auditoria. A auditoria não guarda senha, segredo do cofre nem coordenada. Métrica de prazo, resolução e satisfação só aparece quando houve amostra.",
+      "Cada ato relevante entra na trilha de auditoria, com uma cópia que não se altera. A auditoria não guarda senha, segredo nem coordenada: o fato fica, o segredo não.",
+  },
+  {
+    nome: "Dados pessoais",
+    descricao:
+      "Cada dado pessoal tem base legal. O que não precisa aparecer aparece mascarado, e o titular pode pedir acesso, correção e anonimização, como manda a LGPD.",
   },
   {
     nome: "O que nasce desligado",
     descricao:
-      "Identidade e auditoria ficam ligadas. Os demais módulos entram quando a instalação os ativa. Um módulo não lê o banco do outro: a ligação passa pelo núcleo.",
+      "Identidade e auditoria ficam sempre ligadas. Os demais módulos entram quando o órgão os ativa. Um módulo não lê o banco do outro: a ligação passa pelo núcleo.",
   },
 ];
 
@@ -93,25 +399,25 @@ export const PILARES: Pilar[] = [
   {
     nome: "Núcleo",
     descricao:
-      "IAM e Auditoria ficam sempre ativos. Eles não se desligam em Configurações → Módulos.",
+      "Identidade, auditoria, avisos, arquivos e marca. O núcleo fica sempre ligado e serve a todos os módulos.",
   },
   {
-    nome: "Módulos de serviço",
+    nome: "Módulos de gestão",
     descricao:
-      "Atendimento, problemas, mudanças e projetos formam a operação. Catálogo, wiki, ativos, contratos e cofre sustentam o serviço. Cada um nasce desligado e só entra quando a instalação liga.",
+      "Cada área da administração é um módulo, ligado ou desligado em Configurações → Módulos, conforme o que o órgão contratou.",
   },
   {
     nome: "Isolamento",
     descricao:
-      "Cada módulo tem domínio, aplicação, infraestrutura e transporte. Um módulo não importa o outro: a ligação passa pelo núcleo, com auditoria na mesma transação do fato.",
+      "Cada módulo tem domínio, aplicação, infraestrutura e transporte próprios. Um não importa o outro: a ligação passa pelo núcleo, com auditoria na mesma transação do fato.",
   },
 ];
 
 export const ACESSO = [
-  "Incidente restaura o serviço. Requisição atende um pedido previsto.",
-  "Problema trata a causa e guarda o erro conhecido.",
-  "Mudança segue com avaliação, risco, janela e plano.",
-  "Projeto conduz a iniciativa, separado da fila do dia.",
+  "Um login para todos os módulos, pelo SSO do órgão ou por conta local.",
+  "Cada pessoa vê o que a unidade e o perfil dela permitem.",
+  "Todo ato relevante fica na trilha de auditoria.",
+  "Documentos com autenticidade verificável por qualquer pessoa.",
 ] as const;
 
 export interface ItemFAQ {
@@ -127,87 +433,47 @@ export interface SecaoFAQ {
 
 export const FAQ: SecaoFAQ[] = [
   {
-    categoria: "O projeto",
+    categoria: "O SCAP",
     itens: [
       {
         q: "O que é o SCAP?",
-        a: "É a gestão de produtos e serviços desta instalação. O nome do produto é SCAP. A operação segue o ITIL (Version 5) nas práticas que o sistema realmente executa: incidente, requisição, problema, mudança e projeto.",
+        a: "SCAP significa Sistema Central de Administração Pública. É uma plataforma de gestão para prefeituras e para as entidades ligadas a elas: câmara, fundos, autarquias e previdência própria. Reúne processo eletrônico, ouvidoria, transparência e, pelo roadmap, gestão de bens, compras, pessoas, finanças e tributação.",
         fonte: "Identidade do produto",
       },
       {
-        q: "O que o ITIL pede e o que o sistema faz?",
-        a: "O ITIL orienta a criar valor com quem usa o serviço, ao longo do ciclo do produto e do serviço. O SCAP registra esse ciclo na fila, no problema, na mudança e no projeto. Não promete práticas que não estão ligadas nesta instalação.",
-        fonte: "ITIL (Version 5), aplicado ao produto",
+        q: "O que já funciona e o que vem depois?",
+        a: "O núcleo funciona: login, permissões, auditoria, avisos, arquivos e marca. Estão em construção a fundação de gestão pública (vários órgãos na mesma instalação, cadastros comuns, documentos oficiais) e o processo eletrônico com ouvidoria e transparência. Gestão de bens, compras, pessoas, finanças e tributação vêm nas fases seguintes. A página Sobre mostra o estágio de cada módulo.",
+        fonte: "Roadmap do SCAP",
       },
       {
         q: "Como funciona o login corporativo com o Active Directory (AD)?",
-        a: "O acesso utiliza Single Sign-On (SSO) corporativo. Ao entrar, o sistema autentica contra o serviço de diretório e lê os grupos do usuário no Active Directory, mapeando-os de forma automática aos perfis e permissões da sua lotação.",
-        fonte: "Autenticação corporativa e Mapeamento de Grupos AD",
+        a: "O acesso usa o Single Sign-On (SSO) do órgão. Ao entrar, o sistema autentica no serviço de diretório e lê os grupos da pessoa no Active Directory, que viram os perfis e as permissões da lotação dela.",
+        fonte: "Autenticação corporativa e mapeamento de grupos do AD",
       },
       {
         q: "O que fica ligado desde a instalação?",
-        a: "Identidade e acesso (IAM) e a trilha de auditoria. O restante dos módulos nasce desativado e entra em Configurações → Módulos.",
+        a: "Identidade e acesso (IAM) e a trilha de auditoria. Os demais módulos nascem desligados e entram em Configurações → Módulos.",
         fonte: "Configurações → Módulos",
       },
     ],
   },
   {
-    categoria: "Objetivos e fundamentos",
+    categoria: "Módulos e implantação",
     itens: [
       {
-        q: "Qual é o objetivo?",
-        a: "Co-criar valor: o serviço volta, o pedido é atendido, a causa fica registrada, a mudança acontece com controle e a iniciativa tem dono e prazo. Um número sem amostra não entra no painel.",
-        fonte: "Objetivo do ITIL e regra de indicador",
+        q: "Posso usar só um módulo?",
+        a: "Sim. Cada módulo funciona sozinho, sem depender de outro sistema. Quando outro módulo é ligado, ele usa o mesmo cadastro de pessoas, os mesmos fluxos e a mesma auditoria.",
+        fonte: "Princípio: cada módulo completo",
       },
       {
-        q: "Quais princípios orientam o uso?",
-        a: "Foco no valor, começar do que já existe, avançar em passos com retorno, colaborar com visibilidade, olhar o serviço inteiro, manter simples e automatizar só o que já é repetitivo e seguro. A triagem sugere equipe e prioridade. Ela não escolhe uma pessoa ao acaso e não envia resposta sozinha.",
-        fonte: "Princípios do ITIL (Version 5)",
+        q: "A câmara e os fundos podem usar a mesma instalação da prefeitura?",
+        a: "Esse é o desenho do produto: município e entidade em cada registro, e o banco de dados impedindo que um órgão veja os dados do outro. A separação está em construção na fundação (Fase 0).",
+        fonte: "Fundação: municípios e entidades",
       },
       {
-        q: "O que são as quatro dimensões aqui?",
-        a: "Pessoas e unidades, os fluxos de fila, problema, mudança e projeto, a informação (registro, auditoria e cofre) e os parceiros (terceiro no chamado e fornecedor no contrato).",
-        fonte: "Dimensões da gestão de produto e serviço",
-      },
-    ],
-  },
-  {
-    categoria: "Incidente e requisição",
-    itens: [
-      {
-        q: "Como abro e acompanho um chamado?",
-        a: "No menu Assistência, você pode registrar um pedido previsto em 'Abrir um chamado' (requisição) ou relatar uma falha em 'Relatar um problema' (incidente). O chamado é direcionado à equipe responsável e você acompanha o andamento em tempo real em 'Minhas solicitações'.",
-        fonte: "Assistência → Chamados e Minhas solicitações",
-      },
-      {
-        q: "Qual a diferença entre incidente e requisição?",
-        a: "Incidente: algo quebrou ou piorou e precisa voltar ao normal. Requisição: um pedido previsto, como um acesso ou uma informação. O tipo nasce da oferta do catálogo. Os dois compartilham a fila, os estados e o prazo.",
-        fonte: "Atendimento",
-      },
-      {
-        q: "Como a prioridade é definida?",
-        a: "Pelo impacto e pela urgência. Sem regra específica, a classificação média usa impacto e urgência no nível 2. Uma regra da unidade pode ajustar equipe e prioridade. Ela não inventa um responsável.",
-        fonte: "Política de atendimento",
-      },
-    ],
-  },
-  {
-    categoria: "Problema, mudança e projeto",
-    itens: [
-      {
-        q: "Quando abrir um problema?",
-        a: "Quando a mesma falha se repete ou a causa ainda não foi removida. O erro conhecido descreve a falha e o contorno enquanto a correção definitiva não entra por uma mudança.",
-        fonte: "Problemas e erros conhecidos",
-      },
-      {
-        q: "O que uma mudança exige?",
-        a: "Avaliação, risco, janela e plano. A mudança pode ser rejeitada, falhar ou ser concluída. O estado registra isso. Executar sem avaliação foge da política.",
-        fonte: "Mudanças",
-      },
-      {
-        q: "Para que serve o projeto?",
-        a: "Para uma iniciativa com tarefas, com estado de planejado a concluído ou cancelado. O projeto não vira a fila de chamados nem substitui a mudança do serviço.",
-        fonte: "Projetos",
+        q: "O SCAP envia dados aos órgãos de controle?",
+        a: "As integrações fazem parte do roadmap, no módulo de cada assunto: PNCP em compras, eSocial em pessoas, SICONFI e Tribunal de Contas em finanças, NFS-e em tributação.",
+        fonte: "Roadmap do SCAP",
       },
     ],
   },
@@ -220,19 +486,19 @@ export const FAQ: SecaoFAQ[] = [
         fonte: "Escopo por unidade",
       },
       {
-        q: "Quem tem acesso ao Cofre de Senhas e como ele é protegido?",
-        a: "O acesso ao cofre é estritamente controlado por pastas e perfis de permissão concedidos pela gestão. Usuários autorizados visualizam apenas os segredos liberados para seu trabalho, e cada revelação de credencial fica registrada na auditoria.",
-        fonte: "Módulos → Cofre de Senhas e Trilha de Auditoria",
+        q: "O que a auditoria guarda e o que não guarda?",
+        a: "Guarda quem fez o quê, quando e de onde, com uma cópia que não se altera. Não guarda senha, segredo nem coordenada geográfica.",
+        fonte: "Trilha de auditoria",
       },
       {
-        q: "O que a auditoria não guarda?",
-        a: "Senha, segredo do cofre e coordenada geográfica. O fato da ação fica. O segredo, não.",
-        fonte: "Auditoria e cofre",
+        q: "Como verifico se um documento é autêntico?",
+        a: "Pelo código ou QR Code impresso no documento, na página Verificar autenticidade. Qualquer pessoa pode conferir, sem login.",
+        fonte: "Verificação pública",
       },
       {
         q: "Por que um indicador aparece vazio?",
         a: "Porque não houve amostra no período. Vazio significa sem amostra. Não é zero e não é meta batida.",
-        fonte: "Indicadores do atendimento",
+        fonte: "Regra dos indicadores",
       },
     ],
   },

@@ -1,8 +1,27 @@
-# SCAP — Central Administrativa de Prefeituras
+# SCAP — Sistema Central de Administração Pública
 
-> **Em construção.** O SCAP nasce do [ponto de virada](docs/PONTO_DE_VIRADA.md) do Projeto Nova v2 ([ADR 086](docs/adr/086-ponto-de-virada-produto-de-gestao-publica.md)): de sistema interno de uma prefeitura a produto de gestão pública, multi-entidade e multi-município. O plano está em [docs/ROADMAP_SCAP.md](docs/ROADMAP_SCAP.md). O restante deste README descreve a base herdada e será revisto ao longo da Fase 0.
+O **SCAP** é uma plataforma de gestão para prefeituras e para as entidades ligadas a elas: câmara, fundos, autarquias e regime próprio de previdência. Um login, um cadastro de pessoas, um fluxo de aprovação e uma trilha de auditoria servem a todos os módulos, e cada módulo pode ser contratado e usado sozinho.
 
-O **SCAP** é um **microkernel**. O núcleo entrega identidade (IAM), auditoria, mensageria e o ciclo de vida dos plug-ins. Os módulos de negócio existem no código e **nascem desligados**, exceto o que é essencial: IAM e Auditoria, que não se desativam.
+> **Em construção.** O SCAP nasce do [ponto de virada](docs/PONTO_DE_VIRADA.md) do Projeto Nova v2 ([ADR 086](docs/adr/086-ponto-de-virada-produto-de-gestao-publica.md)): de sistema interno de uma prefeitura a produto de gestão pública, para vários municípios e entidades na mesma instalação. O plano está em [docs/ROADMAP_SCAP.md](docs/ROADMAP_SCAP.md). As seções técnicas abaixo descrevem a base herdada e serão revistas ao longo da Fase 0.
+
+## Módulos
+
+| Área | Módulos | Fase | Estágio |
+|---|---|---|---|
+| **Núcleo da plataforma** | Identidade e acesso (SSO/AD, perfis por grupo, permissão por unidade); auditoria e LGPD; avisos (tempo real, e-mail, WhatsApp); arquivos e verificação de autenticidade; marca e acessibilidade (e-MAG, VLibras) | Base | Disponível |
+| **Fundação de gestão pública** | Municípios e entidades com isolamento no banco; configuração por órgão (fuso, feriados, numeração, modelos); cadastro único de pessoas; tabelas nacionais (IBGE, CBO, CNAE, PCASP); fluxos de aprovação; documentos PDF/A com ICP-Brasil; relatórios; importador de dados; login gov.br | 0 | Em construção |
+| **Processo eletrônico, ouvidoria e transparência** | Protocolo e processo eletrônico (NUP, tramitação, e-ARQ Brasil); Ouvidoria e e-SIC (Lei 13.460 e LAI); Portal da Transparência (LC 131, PNTP, dados abertos) | 1 | Em construção |
+| **Gestão de bens** | Patrimônio (MCASP); almoxarifado; frota; reservas e portaria | 2 | Planejado |
+| **Compras, licitações e contratos** | Planejamento (PCA, DFD, ETP, TR, pesquisa de preços); registro de preços e dispensa eletrônica; contratos; envio ao PNCP (Lei 14.133) | 3 | Planejado |
+| **Pessoas** | Cadastro e vida funcional; folha (RPPS e RGPS); eSocial, EFD-Reinf e DCTFWeb; ponto; portal do servidor | 4 | Planejado |
+| **Finanças** | PPA, LDO e LOA; contabilidade no PCASP; empenho, liquidação e pagamento; tesouraria; SICONFI, SIOPE, SIOPS e Tribunal de Contas | 5 | Planejado |
+| **Tributação** | IPTU, ISS, ITBI e taxas; dívida ativa; NFS-e no padrão nacional; transição para IBS e CBS | 6 | Planejado |
+
+A mesma lista, com as funcionalidades de cada módulo, aparece na página **Sobre** da aplicação (`frontend/src/lib/plataforma/conteudo.ts`) e muda junto com o roadmap.
+
+## Arquitetura
+
+O SCAP é um **microkernel**. O núcleo entrega identidade (IAM), auditoria, mensageria e o ciclo de vida dos plug-ins. Os módulos de negócio **nascem desligados**, exceto o essencial: IAM e Auditoria, que não se desativam.
 
 Backend em Go e frontend em Next.js.
 

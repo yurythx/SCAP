@@ -10,22 +10,20 @@ vi.mock("@/components/layout/PublicShell", () => ({
 import FaqPage from "../page";
 
 describe("FaqPage", () => {
-  it("renderiza o cabeçalho, categorias e perguntas frequentes incluindo chamados, SSO/AD e cofre", () => {
+  it("renderiza o cabeçalho, categorias e perguntas sobre o produto, módulos e SSO/AD", () => {
     render(<FaqPage />);
 
     expect(
       screen.getByRole("heading", { name: "Perguntas Frequentes (FAQ)", level: 1 }),
     ).toBeInTheDocument();
-    expect(screen.getByText("O projeto")).toBeInTheDocument();
+    expect(screen.getByText("O SCAP")).toBeInTheDocument();
     expect(screen.getByText("O que é o SCAP?")).toBeInTheDocument();
     expect(
       screen.getByText("Como funciona o login corporativo com o Active Directory (AD)?"),
     ).toBeInTheDocument();
-    expect(screen.getByText("Incidente e requisição")).toBeInTheDocument();
-    expect(screen.getByText("Como abro e acompanho um chamado?")).toBeInTheDocument();
-    expect(
-      screen.getByText("Quem tem acesso ao Cofre de Senhas e como ele é protegido?"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Módulos e implantação")).toBeInTheDocument();
+    expect(screen.getByText("Posso usar só um módulo?")).toBeInTheDocument();
+    expect(screen.getByText("Como verifico se um documento é autêntico?")).toBeInTheDocument();
     expect(screen.getAllByText(/^Base: /).length).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: /sobre o scap/i })).toHaveAttribute("href", "/sobre");
     expect(screen.getByText("Ainda tem dúvidas?")).toBeInTheDocument();

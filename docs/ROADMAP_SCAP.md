@@ -1,4 +1,4 @@
-# Roadmap do SCAP — Central Administrativa de Prefeituras
+# Roadmap do SCAP — Sistema Central de Administração Pública
 
 - **Início:** 2026-11-30
 - **Origem:** [Ponto de virada](PONTO_DE_VIRADA.md) e [ADR 086](adr/086-ponto-de-virada-produto-de-gestao-publica.md)
@@ -7,7 +7,7 @@
 
 ## 1. O que é o SCAP
 
-Um **sistema de gestão pública** para prefeituras e para as entidades ligadas a elas: câmara, fundos, autarquias e regime próprio de previdência. Ele atende vários municípios na mesma instalação e é vendido por licitação.
+**SCAP** significa **Sistema Central de Administração Pública**: um sistema de gestão pública para prefeituras e para as entidades ligadas a elas: câmara, fundos, autarquias e regime próprio de previdência. Ele atende vários municípios na mesma instalação e é vendido por licitação.
 
 **Princípios:**
 

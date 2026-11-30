@@ -6,7 +6,7 @@
 
 ## Contexto
 
-O ADR 086 decidiu levar o Projeto Nova v2 para um novo repositório e transformá-lo em produto de gestão pública. Este ADR registra as escolhas feitas ao criar esse repositório (SCAP, Central Administrativa de Prefeituras) e a primeira instalação, e propõe o modelo de isolamento entre clientes que a Fase 0 vai implementar.
+O ADR 086 decidiu levar o Projeto Nova v2 para um novo repositório e transformá-lo em produto de gestão pública. Este ADR registra as escolhas feitas ao criar esse repositório (SCAP, Sistema Central de Administração Pública) e a primeira instalação, e propõe o modelo de isolamento entre clientes que a Fase 0 vai implementar.
 
 ## Decisão
 
@@ -22,7 +22,9 @@ O ADR 086 decidiu levar o Projeto Nova v2 para um novo repositório e transform�
    - projeto e rede do compose;
    - banco, usuário e vhost;
    - buckets e coleção de busca;
-   - marca (migração 000076).
+   - marca (migrações 000076 e 000077).
+
+   A sigla significa **Sistema Central de Administração Pública** (decidido em 2026-11-30, no lugar de "Central Administrativa de Prefeituras", que restringia o produto às prefeituras). A página pública e a página Sobre listam as áreas e os módulos com o estágio de cada um, tirado do roadmap.
 
    O restante (variáveis `NOVA_*`, roles e métricas) muda na M3b, sem pressa, porque não fica gravado em dados.
 
