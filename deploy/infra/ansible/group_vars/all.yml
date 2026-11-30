@@ -1,0 +1,79 @@
+---
+# Valores públicos, comuns aos ambientes. O que muda por ambiente está em
+# producao.yml e homologacao.yml (o nome do grupo no inventory.ini).
+# Segredos: secrets.vault.yml (ou secrets.yml e cloudflare.secrets.yml),
+# fora do git.
+
+# Primeira clonagem só se a pasta ainda não existir. O checkout traz o
+# compose e os scripts; a versão que roda é a de app_image_tag.
+app_git_repo: "https://github.com/yurythx/Projeto-Nova-v2.git"
+app_git_version: main
+app_dir: /opt/projeto-nova
+
+# Versão instalada (ADR 063): a tag de um commit que passou no CI, como
+# "sha-4121339" (ver Actions > Release), definida em cada ambiente.
+# Vazio = compila no servidor. Rollback: a tag anterior e make infra-deploy.
+app_registry: ghcr.io/yurythx/projeto-nova-v2
+app_image_tag: ""
+
+# Domínio público: a única fonte das URLs que o navegador usa, definido em
+# cada ambiente. Precisa bater com os Public Hostnames do túnel no painel
+# da Cloudflare (docs/DEPLOY.md). Vazio = acesso só pelo IP da VM.
+app_domain: ""
+app_api_host: "api.{{ app_domain }}"
+app_files_host: "arquivos.{{ app_domain }}"
+app_public_url: "https://{{ app_domain }}"
+app_api_url: "https://{{ app_api_host }}"
+app_ws_url: "wss://{{ app_domain }}/ws"
+app_files_url: "https://{{ app_files_host }}"
+
+# Cada ambiente lê o seu token (cloudflare_tunnel_token_<ambiente>): os
+# segredos entram com -e, que passa por cima das variáveis de grupo, e um
+# nome só levaria o token de produção para a homologação.
+cloudflare_tunnel_token: ""
+
+# Conector de fora da VM: o cloudflared do LXC 101 do pve1, que já atende
+# outras aplicações e passou a atender o Projeto Nova também. Com o IP dele,
+# a VM não roda cloudflared, publica as portas da stack no IP da rede e só
+# aceita conexão nova vinda desse IP. Vazio = o cloudflared roda no compose
+# com o token do ambiente. Os dois juntos não combinam.
+cloudflare_conector_ip: "192.168.1.101"
+
+# Grupos do SSO (os nomes do AD, como chegam no token) e o perfil de cada
+# um, com escopo global (ad_group_mappings, visíveis na tela de IAM). "*" é
+# todo mundo autenticado: o perfil básico de quem não tem outro. Tirar um
+# grupo daqui não apaga o mapeamento: isso é feito na tela de IAM.
+iam_mapeamentos:
+  - { grupo: "Administrators", perfil: administrador }
+  - { grupo: "Domain Admins", perfil: administrador }
+  - { grupo: "Departamento de Tecnologia da Informação", perfil: administrador }
+  - { grupo: "Grupo de Tecnologia", perfil: administrador }
+  - { grupo: "*", perfil: servidor }
+
+keycloak_issuer_url: "https://sso.exemplo.gov.br/realms/cliente"
+keycloak_realm: cliente
+keycloak_client_id: projeto-nova
+keycloak_audience: projeto-nova
+keycloak_frontend_client_id: projeto-nova
+
+# Preencha em secrets.yml (não versionado).
+keycloak_client_secret: ""
+keycloak_frontend_client_secret: ""
+
+# Backup (scripts/backup.sh): local todo dia às 02:30, verificação aos
+# domingos. A cópia de fora só sai cifrada com a chave pública age; a
+# privada fica fora da VM (gere com age-keygen na máquina de quem opera).
+# backup_rclone_conf (o destino com credencial) vai em secrets.yml.
+backup_dir: /root/backups/nova
+backup_keep_days: 7
+backup_remote: ""            # ex.: "fora:/backups/projeto-nova"
+backup_age_recipient: ""     # ex.: "age1..."
+backup_remote_keep_days: 30
+backup_rclone_conf: ""
+
+# Prometheus, Alertmanager, Grafana e node-exporter (deploy/observability).
+monitoring_enabled: true
+
+# Caddy com CA interna (acesso por IP na rede local). Não combina com
+# app_domain: com o domínio, o TLS é o da Cloudflare.
+enable_https: false

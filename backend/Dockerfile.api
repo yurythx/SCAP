@@ -1,0 +1,40 @@
+# syntax=docker/dockerfile:1
+
+# ---- builder ----
+FROM golang:1.26.11-bookworm AS builder
+WORKDIR /src
+
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api && \
+    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/migrate ./cmd/migrate && \
+    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/seedadmin ./cmd/seedadmin
+
+# ---- runtime ----
+FROM debian:bookworm-slim AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates wget && \
+    rm -rf /var/lib/apt/lists/* && \
+    groupadd -r nix && useradd -r -g nix nix
+USER nix
+WORKDIR /app
+COPY --from=builder --chown=nix:nix /out/api ./api
+# Migrations (goose, SQL embutido no binário): usado pelo serviço one-shot
+# `migrate` do docker-compose, que roda antes da API e do worker.
+COPY --from=builder --chown=nix:nix /out/migrate ./migrate
+# seedadmin: cria/reseta o admin local num servidor sem Go instalado
+# (`make prod-seed-admin`, ver docs/DEPLOY.md).
+COPY --from=builder --chown=nix:nix /out/seedadmin ./seedadmin
+# docs/openapi.json é servido em runtime por GET /openapi.json e /docs
+# (router.go, http.ServeFile com caminho relativo ao WORKDIR) — sem esta
+# linha, o binário sobe normalmente mas as duas rotas sempre devolviam 404
+# (o Swagger UI nunca funcionou dentro de um container, só rodando
+# `go run ./cmd/api` direto do host, onde o caminho relativo por acaso
+# resolve contra backend/docs/).
+COPY --from=builder --chown=nix:nix /src/docs ./docs
+
+EXPOSE 8000
+ENTRYPOINT ["./api"]

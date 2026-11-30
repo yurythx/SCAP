@@ -1,0 +1,97 @@
+# ConfiguraÃ§Ãµes e Segredos Locais
+.env
+.env.local
+.env.*.local
+secrets/*.pem
+secrets/*.key
+scripts/askpass.*
+
+# Node / Frontend
+node_modules/
+.next/
+out/
+build/
+dist/
+.env.production
+
+# Go / Backend
+bin/
+*.exe
+*.exe;
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+# SaÃ­da do go test do CI local (scripts de verificaÃ§Ã£o).
+backend/test.log
+backend/gate.log
+coverage/
+**/coverage/
+backend/coverage
+*.lcov
+
+# IDEs e Editores
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Projeto de referÃªncia (port da acessibilidade) â nunca versionar aqui
+Projeto Nexus/
+Projeto-Nexus/
+
+# BinÃ¡rios compilados do backend (nunca versionar artefatos de build)
+backend/api
+backend/worker
+backend/migrate
+backend/seedadmin
+
+# CA interna do HTTPS (gerada no servidor por scripts/enable-https.sh)
+secrets/ca/
+.env.bak-*
+
+# Python (cenÃ¡rios de teste)
+__pycache__/
+
+# Marca do povoamento de teste (scripts/demo-data/cenarios/popular.py)
+.demo-popular
+
+# Export bruto do Active Directory: contÃ©m nomes de servidores (LGPD).
+# A estrutura limpa, sem dados pessoais, fica em deploy/estrutura/.
+docs/AD/
+
+# Terraform & Infraestrutura Proxmox
+*.tfstate
+*.tfstate.*
+deploy/infra/terraform/terraform.tfvars
+*.tfplan
+.terraform/
+.terraform.lock.hcl
+
+# Ansible
+deploy/infra/ansible/inventory.ini
+deploy/infra/ansible/secrets.yml
+deploy/infra/ansible/cloudflare.secrets.yml
+# Cifrado, mas fora do git: o repositório é público.
+deploy/infra/ansible/secrets.vault.yml
+*.retry
+
+# Relatórios de cobertura gerados localmente
+backend/coverage
+
+# Segredos do monitoramento, gerados na VM pela role nova_monitoring
+deploy/observability/metrics_token
+deploy/observability/eventos_token
+deploy/observability/.env
+
+# Dados da prefeitura de origem (Projeto Nova v2): ficam fora do SCAP, que
+# é produto multi-entidade e repositório público. Ver docs/ROADMAP_SCAP.md.
+deploy/seeds/*rondonopolis*.sql
+deploy/estrutura/
+deploy/iam/
+docs/fazenda/
