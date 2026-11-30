@@ -1,0 +1,16 @@
+---
+# Só a base de um host novo: hardening e Docker, sem a stack. Serve para
+# preparar a VM enquanto as imagens do Release não estão prontas.
+#   PLAYBOOK=base.yml bash scripts/infra-deploy.sh --limit producao
+
+- name: Hardening e configuração de base
+  hosts: all
+  become: true
+  roles:
+    - common
+
+- name: Docker Engine
+  hosts: docker_hosts
+  become: true
+  roles:
+    - docker

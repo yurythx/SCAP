@@ -7,6 +7,7 @@
 #
 # Variáveis:
 #   NOVA_SSH_KEY   chave que entra nas VMs (padrão ~/.ssh/sismarq_deploy)
+#   PLAYBOOK       playbook a rodar (padrão site.yml; base.yml só prepara o host)
 #   VAULT_PASS     arquivo com a senha do cofre (padrão
 #                  ~/.config/projeto-nova/vault-pass); sem ele, o Ansible pergunta
 set -euo pipefail
@@ -14,6 +15,8 @@ set -euo pipefail
 raiz="$(cd "$(dirname "$0")/.." && pwd)"
 ansible_dir="$raiz/deploy/infra/ansible"
 chave="${NOVA_SSH_KEY:-$HOME/.ssh/sismarq_deploy}"
+playbook="${PLAYBOOK:-site.yml}"
+[ -f "$ansible_dir/$playbook" ] || { echo "Playbook não encontrado: $ansible_dir/$playbook" >&2; exit 1; }
 vault_pass="${VAULT_PASS:-$HOME/.config/projeto-nova/vault-pass}"
 
 [ -f "$chave" ] || { echo "Chave SSH não encontrada: $chave (defina NOVA_SSH_KEY)" >&2; exit 1; }
@@ -46,6 +49,7 @@ tty=(-i)
 # Ansible o ignora: ANSIBLE_CONFIG o carrega assim mesmo.
 docker run --rm "${tty[@]}" "${montagens[@]}" \
   -e ANSIBLE_CONFIG=/work/deploy/infra/ansible/ansible.cfg \
+  -e PLAYBOOK="$playbook" \
   -w /work/deploy/infra/ansible \
   python:3.12-slim sh -ec '
     apt-get update -qq >/dev/null
@@ -53,5 +57,5 @@ docker run --rm "${tty[@]}" "${montagens[@]}" \
     pip install -q --root-user-action=ignore ansible-core==2.18.6
     mkdir -p /root/.ssh && cp /chave /root/.ssh/id && chmod 600 /root/.ssh/id
     ansible-galaxy collection install -r requirements.yml >/dev/null
-    exec ansible-playbook site.yml --private-key /root/.ssh/id "$@"
+    exec ansible-playbook "$PLAYBOOK" --private-key /root/.ssh/id "$@"
   ' infra-deploy "${segredos[@]}" "$@"

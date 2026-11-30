@@ -168,7 +168,7 @@ jobs:
         run: |
           pipx install --include-deps ansible-core
           ansible-galaxy collection install -r requirements.yml
-          ansible-playbook -i 'ci,' --syntax-check site.yml runner.yml
+          ansible-playbook -i 'ci,' --syntax-check site.yml runner.yml base.yml
       - name: Compose (todas as camadas resolvem)
         run: |
           cp .env.example .env
