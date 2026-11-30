@@ -46,6 +46,17 @@ Este é o trabalho que sai caro se for deixado para depois.
 9. **As tabelas de controle ficam no schema `controle`, no mesmo banco.** São elas: clientes, domínios e subdomínios, realm do SSO por cliente, planos e o roteamento cliente → banco.
 10. **O cliente é resolvido antes do banco.** O cliente sai do subdomínio ou do emissor do SSO. O mapeamento domínio ou realm → cliente fica em cache na memória do Go, invalidado por `LISTEN/NOTIFY` do schema `controle`. Assim, nenhuma requisição paga uma consulta extra antes de abrir a transação.
 11. **Exportar e excluir um cliente.** Uma ferramenta copia ou apaga um cliente inteiro (banco, objetos, índice de busca e chaves), filtrando por `cliente_id`. Ela serve ao fim de contrato e à LGPD, e é a mesma que move um cliente do pool para um silo.
+12. **A mudança de banco tem uma janela de corte.** Sem ela, um protocolo gravado entre a cópia e a troca do roteamento ficaria no banco antigo.
+    1. O roteamento marca o cliente como "somente leitura": a API recusa as escritas dele com 503 e `Retry-After`, e os workers param de consumir as filas dele.
+    2. Só então a cópia final é feita e os totais são conferidos.
+    3. O roteamento troca o banco, o cache é invalidado e a escrita volta.
+
+    A janela fica em 1 a 2 minutos e é agendada com o cliente. Os outros clientes não são afetados.
+13. **O login passa só pelo Keycloak.** A API valida um único tipo de token: o do realm do cliente.
+    - O gov.br (Login Único) entra como provedor de identidade federado dentro desse realm, assim como o AD ou o SSO próprio do cliente.
+    - O mapeamento de grupos e permissões continua um só (ADR 013 e ADR 074).
+    - Não há uma segunda porta de autenticação na API.
+    - A porta atual `platform/govbr` (OAuth2 direto, usada para o contribuinte da Fazenda, ADR 084) migra para esse modelo na entrega 0.9.
 
 ### 3. Deixado para quando houver o sinal
 
