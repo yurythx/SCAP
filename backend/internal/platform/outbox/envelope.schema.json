@@ -33,6 +33,11 @@
       "type": "string",
       "format": "uuid"
     },
-    "payload": {}
+    "payload": {},
+    "cliente_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Cliente em que o fato aconteceu (ADR 093); ausente em evento da plataforma."
+    }
   }
 }

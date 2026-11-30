@@ -16,6 +16,7 @@ import (
 
 	"github.com/yurythx/scap/internal/domain/events"
 	"github.com/yurythx/scap/internal/platform/metrics"
+	"github.com/yurythx/scap/internal/platform/tenancy"
 )
 
 // Consumer implementa events.EventConsumer para uma única fila. Os retries
@@ -147,6 +148,11 @@ func (c *Consumer) handleDelivery(ctx context.Context, ackMu *sync.Mutex, d amqp
 		return
 	}
 
+	// O handler trabalha no cliente do evento (ADR 093): o que ele gravar
+	// sai com o cliente certo, sem cada módulo saber disso.
+	if event.ClienteID != nil {
+		ctx = tenancy.ComCliente(ctx, *event.ClienteID)
+	}
 	handlerErr := handler(ctx, event)
 	if handlerErr == nil {
 		metrics.RabbitMQConsumedTotal.WithLabelValues(c.queueName).Inc()

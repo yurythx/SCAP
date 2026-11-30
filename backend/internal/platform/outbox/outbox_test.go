@@ -15,6 +15,7 @@ import (
 
 	"github.com/yurythx/scap/internal/domain/events"
 	"github.com/yurythx/scap/internal/platform/messaging"
+	"github.com/yurythx/scap/internal/platform/tenancy"
 )
 
 // Estes testes rodam contra o PostgreSQL real e migrado usado em toda a
@@ -112,6 +113,35 @@ func TestWriter_WritesWithinTransaction(t *testing.T) {
 	}
 	if event.CorrelationID != corrID {
 		t.Errorf("event.CorrelationID = %v, want %v", event.CorrelationID, corrID)
+	}
+}
+
+// O evento leva o cliente da transação (ADR 093): no envelope e na coluna.
+func TestWriter_GravaOCliente(t *testing.T) {
+	pool := testPool(t)
+	writer := NewWriter("nova.test")
+	aggregateID := uuid.NewString()
+	cliente := uuid.New()
+	ctx := tenancy.ComCliente(context.Background(), cliente)
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Write(ctx, tx, "test.aggregate.created", "test_aggregate", aggregateID, uuid.New(), map[string]string{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var coluna *uuid.UUID
+	var payload []byte
+	if err := pool.QueryRow(context.Background(), `SELECT cliente_id, payload FROM outbox_events WHERE aggregate_id = $1`, aggregateID).Scan(&coluna, &payload); err != nil {
+		t.Fatal(err)
+	}
+	var event events.Event
+	_ = json.Unmarshal(payload, &event)
+	if coluna == nil || *coluna != cliente || event.ClienteID == nil || *event.ClienteID != cliente {
+		t.Fatalf("cliente na coluna %v e no envelope %v", coluna, event.ClienteID)
 	}
 }
 

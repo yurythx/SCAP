@@ -30,6 +30,9 @@ type Event struct {
 	OccurredAt    time.Time       `json:"occurred_at"`
 	CorrelationID uuid.UUID       `json:"correlation_id"`
 	Payload       json.RawMessage `json:"payload"`
+	// ClienteID é o cliente em que o fato aconteceu (ADR 093); vazio =
+	// evento da plataforma. Quem consome trabalha no contexto dele.
+	ClienteID *uuid.UUID `json:"cliente_id,omitempty"`
 }
 
 // New constrói um envelope Event, serializando payload no campo Payload.

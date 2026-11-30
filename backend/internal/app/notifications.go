@@ -58,7 +58,13 @@ func NotificationHandler(hub *ws.Hub, logger *slog.Logger) events.MessageHandler
 		if err := json.Unmarshal(event.Payload, &p); err == nil && (p.Visibility == "private" || p.Restrito) {
 			return nil
 		}
-		if err := hub.Publish(ctx, ws.TopicBroadcast, "event", event); err != nil {
+		// A difusão vai só às conexões do cliente do evento (ADR 093); o
+		// evento da plataforma, sem cliente, vai a todas.
+		topico := ws.TopicBroadcast
+		if event.ClienteID != nil {
+			topico = ws.ClienteTopic(event.ClienteID.String())
+		}
+		if err := hub.Publish(ctx, topico, "event", event); err != nil {
 			logger.Error("notification: falha ao difundir evento", slog.Any("error", err))
 			return err
 		}

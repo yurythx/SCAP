@@ -11,6 +11,7 @@ import (
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
 	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/metrics"
+	"github.com/yurythx/scap/internal/platform/tenancy"
 	"github.com/yurythx/scap/pkg/httputil"
 )
 
@@ -38,6 +39,9 @@ func TicketHandler(store *TicketStore, logger *slog.Logger) http.HandlerFunc {
 		}
 		if identity.UserID != uuid.Nil {
 			info.UserID = identity.UserID.String()
+		}
+		if c, ok := tenancy.Cliente(r.Context()); ok {
+			info.Cliente = c.String()
 		}
 		ticket, err := store.Issue(r.Context(), info)
 		if err != nil {

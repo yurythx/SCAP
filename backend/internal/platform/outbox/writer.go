@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/yurythx/scap/internal/domain/events"
+	"github.com/yurythx/scap/internal/platform/tenancy"
 )
 
 // Writer insere linhas no outbox. Não recebe um handle de banco próprio —
@@ -50,6 +51,10 @@ func (w *Writer) Write(ctx context.Context, tx pgx.Tx, eventType, aggregateType,
 	if err != nil {
 		return fmt.Errorf("outbox: build event envelope: %w", err)
 	}
+	// O evento leva o cliente da transação: o worker trabalha nele.
+	if c, ok := tenancy.Cliente(ctx); ok {
+		event.ClienteID = &c
+	}
 
 	// Não falha: events.New já serializou o payload (json.RawMessage válido).
 	envelope, _ := json.Marshal(event)
@@ -64,10 +69,10 @@ func (w *Writer) Write(ctx context.Context, tx pgx.Tx, eventType, aggregateType,
 	}
 
 	const q = `
-		INSERT INTO outbox_events (id, event_type, aggregate_type, aggregate_id, payload, status, attempts, created_at)
-		VALUES ($1, $2, $3, $4, $5, 'pending', 0, $6)
+		INSERT INTO outbox_events (id, event_type, aggregate_type, aggregate_id, payload, status, attempts, created_at, cliente_id)
+		VALUES ($1, $2, $3, $4, $5, 'pending', 0, $6, $7)
 	`
-	if _, err := tx.Exec(ctx, q, event.ID, eventType, aggregateType, aggregateID, envelope, event.OccurredAt); err != nil {
+	if _, err := tx.Exec(ctx, q, event.ID, eventType, aggregateType, aggregateID, envelope, event.OccurredAt, event.ClienteID); err != nil {
 		return fmt.Errorf("outbox: insert event %s: %w", eventType, err)
 	}
 

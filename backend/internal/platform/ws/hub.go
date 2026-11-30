@@ -31,6 +31,11 @@ import (
 // TopicBroadcast é assinado automaticamente por todo cliente.
 const TopicBroadcast = "broadcast"
 
+// ClienteTopic é a difusão de um cliente (ADR 093), assinada
+// automaticamente por toda conexão dele; TopicBroadcast fica para os avisos
+// da plataforma.
+func ClienteTopic(cliente string) string { return TopicBroadcast + ":" + cliente }
+
 // UserTopic é o tópico pessoal de um usuário (assinado automaticamente).
 func UserTopic(userID string) string { return "user:" + userID }
 
@@ -198,6 +203,9 @@ func (h *Hub) register(c *Client) {
 	h.mu.Unlock()
 	metrics.WebSocketConnections.Set(float64(count))
 	h.subscribeUnchecked(c, TopicBroadcast)
+	if c.info.Cliente != "" {
+		h.subscribeUnchecked(c, ClienteTopic(c.info.Cliente))
+	}
 	if c.info.UserID != "" {
 		h.subscribeUnchecked(c, UserTopic(c.info.UserID))
 	}

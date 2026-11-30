@@ -24,6 +24,8 @@ const (
 
 // ClientInfo é a identidade do dono da conexão (resgatada do ticket).
 type ClientInfo struct {
+	// Cliente da sessão (ADR 093): a conexão recebe a difusão só dele.
+	Cliente     string       `json:"cliente,omitempty"`
 	UserID      string       `json:"user_id"`
 	Subject     string       `json:"subject"`
 	Username    string       `json:"username"`

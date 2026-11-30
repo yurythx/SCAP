@@ -25,6 +25,7 @@ import (
 	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/redis/go-redis/v9"
 
+	"github.com/google/uuid"
 	"github.com/yurythx/scap/internal/domain/events"
 	"github.com/yurythx/scap/internal/platform/config"
 	"github.com/yurythx/scap/internal/platform/keycloakconfig"
@@ -406,6 +407,20 @@ func TestNotificationHandler(t *testing.T) {
 		if err != nil || !strings.Contains(msg.Payload, want) {
 			t.Fatalf("mensagem = %v, %v (quer %s)", msg, err, want)
 		}
+	}
+
+	// O evento de um cliente vai à difusão só dele (ADR 093).
+	cliente := uuid.New()
+	subC := rdb.Subscribe(ctx, redisx.Key("ws"))
+	defer subC.Close()
+	if _, err := subC.Receive(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := h(ctx, events.Event{Type: "calendar.event.created", Payload: []byte(`{}`), ClienteID: &cliente}); err != nil {
+		t.Fatal(err)
+	}
+	if msg, err := subC.ReceiveMessage(ctx); err != nil || !strings.Contains(msg.Payload, ws.ClienteTopic(cliente.String())) {
+		t.Fatalf("difusão do cliente: %v %v", msg, err)
 	}
 
 	// evento que não serializa: o erro volta ao consumidor (nack/retry)
