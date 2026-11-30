@@ -72,6 +72,11 @@ Este é o trabalho que sai caro se for deixado para depois.
 
 **Particionar por cliente** (`PARTITION BY LIST (cliente_id)`). Cada cliente novo exigiria DDL, e o planejador de consultas perde desempenho com centenas de partições. No porte de prefeituras e órgãos públicos, índices compostos por cliente bastam, e a cópia filtrada por `cliente_id` resolve a ida para um silo.
 
+## Notas de implementação
+
+- **Variável gravada na entrega da conexão (2026-11-30).** O cliente vai para a conexão pelo gancho `PrepareConn` do pgxpool (`tenancy.PrepararPool`), regravado a cada entrega com o contexto de quem pediu (vazio sem cliente). Isso cobre as transações e as leituras fora de transação de todos os módulos sem reescrevê-los. Quando o PgBouncer entrar, vira `SET LOCAL` na abertura da transação.
+- **Host do navegador.** O frontend chama a API por dentro (`api:8080`), então o cliente vem do `X-Forwarded-Host`. Com um cliente só, qualquer host cai nele. Antes do segundo cliente, o BFF do Next.js passa a repassar o host do navegador. O cabeçalho pode ser forjado e isso é aceito: nas rotas autenticadas, o token tem de ser do mesmo cliente.
+
 ## Consequências
 
 - O primeiro deploy multicliente roda num banco só, com o mesmo custo de hoje.

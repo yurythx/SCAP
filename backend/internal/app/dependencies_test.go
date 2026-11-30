@@ -152,6 +152,7 @@ func TestBuildFailsFastOnEachRequiredDependency(t *testing.T) {
 		}},
 		{"topology", "declare rabbitmq topology", conflictingQueue},
 		{"plugins", "ligar plug-ins no teste", recusaLigarModulo},
+		{"clientes", "carregar os clientes", quebraControle},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -167,6 +168,20 @@ func TestBuildFailsFastOnEachRequiredDependency(t *testing.T) {
 			}
 		})
 	}
+}
+
+// quebraControle renomeia uma tabela do schema controle: o mapa dos
+// clientes não carrega e a montagem falha. Tudo volta ao fim.
+func quebraControle(t *testing.T, _ *config.Config) {
+	t.Helper()
+	db := testDeps(t).DB
+	ctx := context.Background()
+	if _, err := db.Exec(ctx, `ALTER TABLE controle.roteamento RENAME TO roteamento_quebrado`); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = db.Exec(ctx, `ALTER TABLE controle.roteamento_quebrado RENAME TO roteamento`)
+	})
 }
 
 // recusaLigarModulo desliga o blog e põe no banco um gatilho que recusa

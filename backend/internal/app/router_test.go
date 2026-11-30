@@ -37,6 +37,7 @@ import (
 	"github.com/yurythx/scap/internal/platform/ratelimit"
 	"github.com/yurythx/scap/internal/platform/secretcrypto"
 	"github.com/yurythx/scap/internal/platform/storage/storagetest"
+	"github.com/yurythx/scap/internal/platform/tenancy"
 	"github.com/yurythx/scap/internal/platform/transparency"
 	"github.com/yurythx/scap/internal/platform/ws"
 )
@@ -92,6 +93,11 @@ func testDeps(t *testing.T) *Dependencies {
 			Contact: ratelimit.NewRedisLimiter(rdb, 60, 100, "contact"),
 			Lockout: ratelimit.NewLockout(rdb, 5, time.Minute, time.Hour),
 		},
+	}
+	d.Bancos = tenancy.BancoUnico{Pool: pool}
+	d.Clientes = tenancy.NovoResolver(pool, logger)
+	if err := d.Clientes.Carregar(context.Background()); err != nil {
+		t.Fatal(err)
 	}
 	d.Notificacoes = notificacoes.NewService(pool, d.Hub, logger)
 	d.Canais = canais.NovoServico(canais.NewPostgresStore(pool, cipher), canais.Email{}).WithAPIPublica("http://api.test")

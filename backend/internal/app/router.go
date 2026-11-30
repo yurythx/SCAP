@@ -22,6 +22,7 @@ import (
 	"github.com/yurythx/scap/internal/platform/notificacoes"
 	"github.com/yurythx/scap/internal/platform/outbox"
 	"github.com/yurythx/scap/internal/platform/redisx"
+	"github.com/yurythx/scap/internal/platform/tenancy"
 	"github.com/yurythx/scap/internal/platform/transparency"
 	"github.com/yurythx/scap/internal/platform/ws"
 )
@@ -74,6 +75,9 @@ func NewRouter(d *Dependencies) chi.Router {
 		// IP real + user agent no context: toda auditoria gravada pelos
 		// casos de uso (audit.Meta) carrega a proveniência completa.
 		api.Use(audit.CaptureOrigin)
+		// O cliente da requisição, pelo host (ADR 093): toda conexão pega
+		// daqui em diante carrega o cliente para o RLS.
+		api.Use(tenancy.Middleware(d.Clientes, d.Logger))
 
 		// ---------------- grupo PÚBLICO (visitante anônimo) ----------------
 		api.Group(func(pub chi.Router) {

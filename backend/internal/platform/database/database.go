@@ -25,7 +25,9 @@ type pgxTx = pgx.Tx
 // informada. Aplica os parâmetros de tamanho de pool/tempo de vida/ociosidade
 // e faz um ping inicial, para que uma configuração errada falhe rápido no
 // startup (fail fast) em vez de só na primeira query real da aplicação.
-func New(ctx context.Context, cfg config.DatabaseConfig) (*pgxpool.Pool, error) {
+// preparar ajusta a configuração antes de o pool nascer (ex.: o gancho do
+// multicliente, tenancy.PrepararPool).
+func New(ctx context.Context, cfg config.DatabaseConfig, preparar ...func(*pgxpool.Config)) (*pgxpool.Pool, error) {
 	poolCfg, err := pgxpool.ParseConfig(cfg.DSN())
 	if err != nil {
 		return nil, fmt.Errorf("database: parse pool config: %w", err)
@@ -36,6 +38,9 @@ func New(ctx context.Context, cfg config.DatabaseConfig) (*pgxpool.Pool, error) 
 	poolCfg.MaxConnLifetime = cfg.MaxConnLifetime
 	poolCfg.MaxConnIdleTime = cfg.MaxConnIdleTime
 	poolCfg.ConnConfig.ConnectTimeout = cfg.ConnectTimeout
+	for _, p := range preparar {
+		p(poolCfg)
+	}
 
 	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
 	if err != nil {

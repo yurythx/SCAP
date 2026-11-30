@@ -38,6 +38,7 @@ import (
 	"github.com/yurythx/scap/internal/platform/secretcrypto"
 	"github.com/yurythx/scap/internal/platform/storage"
 	"github.com/yurythx/scap/internal/platform/telemetry"
+	"github.com/yurythx/scap/internal/platform/tenancy"
 	"github.com/yurythx/scap/internal/platform/transparency"
 	"github.com/yurythx/scap/internal/platform/typesense"
 	"github.com/yurythx/scap/internal/platform/ws"
@@ -84,6 +85,10 @@ type Dependencies struct {
 	SearchIndex    *searchindex.Engine // índice da Busca Global (ADR 031); nil sem TYPESENSE_URL
 	TrustedProxies []*net.IPNet
 	Kernel         *kernel.Kernel
+	// Clientes resolve o cliente da requisição pelo host, com o mapa do
+	// schema controle em cache (ADR 093); Bancos entrega o banco dele.
+	Clientes *tenancy.Resolver
+	Bancos   tenancy.Provider
 	// Credencial reconhece o bearer da máquina (ativos:reportar). Nil
 	// recusa esse token e o JWT segue valendo.
 	Credencial auth.Credencial
@@ -117,10 +122,15 @@ func build(ctx context.Context, cfg *config.Config, component string) (*Dependen
 	}
 
 	d.telemetryShutdown = telemetry.Setup(ctx, serviceName, cfg.App.Env, cfg.OTELExporterOTLPURL, logger)
-	if d.DB, err = database.New(ctx, cfg.Database); err != nil {
+	if d.DB, err = database.New(ctx, cfg.Database, tenancy.PrepararPool); err != nil {
 		return fail("connect database", err)
 	}
 	d.closers = append(d.closers, d.DB.Close)
+	d.Bancos = tenancy.BancoUnico{Pool: d.DB}
+	d.Clientes = tenancy.NovoResolver(d.DB, logger)
+	if err := d.Clientes.Carregar(ctx); err != nil {
+		return fail("carregar os clientes", err)
+	}
 	metrics.RegisterPostgresPoolMetrics(d.DB)
 
 	if d.Redis, err = redisx.Connect(ctx, cfg.Redis.URL); err != nil {
