@@ -27,10 +27,7 @@ describe("FaqPage", () => {
       screen.getByText("Quem tem acesso ao Cofre de Senhas e como ele é protegido?"),
     ).toBeInTheDocument();
     expect(screen.getAllByText(/^Base: /).length).toBeGreaterThan(0);
-    expect(screen.getByRole("link", { name: /sobre o scap/i })).toHaveAttribute(
-      "href",
-      "/sobre",
-    );
+    expect(screen.getByRole("link", { name: /sobre o scap/i })).toHaveAttribute("href", "/sobre");
     expect(screen.getByText("Ainda tem dúvidas?")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /entrar/i })).toBeInTheDocument();
   });
