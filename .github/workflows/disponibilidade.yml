@@ -26,10 +26,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
-      SITE: ${{ vars.SITE_URL || 'https://projetonova.cloud' }}
-      API: ${{ vars.API_URL || 'https://api.projetonova.cloud' }}
+      SITE: ${{ vars.SITE_URL || 'https://scap.projetonova.cloud' }}
+      API: ${{ vars.API_URL || 'https://api-scap.projetonova.cloud' }}
       GH_TOKEN: ${{ github.token }}
-      TITULO: "Fora do ar: projetonova.cloud"
+      TITULO: "Fora do ar: scap.projetonova.cloud"
     steps:
       - id: teste
         name: Site e API respondem
