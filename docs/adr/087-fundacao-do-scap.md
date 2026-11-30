@@ -1,6 +1,6 @@
 # 087 — Fundação do SCAP: repositório, identidade, primeira instalação e isolamento
 
-- **Status:** Aceito (itens 1 a 4); proposto (item 5)
+- **Status:** Aceito (itens 1 a 4); item 5 substituído pelo [ADR 093](093-pool-e-silo-com-roteamento-por-cliente.md)
 - **Data:** 2026-11-30
 - **Relacionado:** [ADR 086](086-ponto-de-virada-produto-de-gestao-publica.md), [ADR 046](046-produto-novo.md), [ADR 013](013-permissao-com-escopo-e-heranca.md), [Roadmap do SCAP](../ROADMAP_SCAP.md)
 
@@ -38,7 +38,7 @@ O ADR 086 decidiu levar o Projeto Nova v2 para um novo repositório e transform�
    - **Mappers:** `groups` e audiência `scap`.
    - **Novos clientes:** cada um ganha o mesmo client no SSO dele. Cliente sem SSO usa o login local, ou um Keycloak do SCAP, a decidir quando o caso aparecer.
 
-5. **Isolamento entre clientes (proposto, Fase 0, entrega 0.1).** Banco único com **row-level security**:
+5. **Isolamento entre clientes (substituído pelo [ADR 093](093-pool-e-silo-com-roteamento-por-cliente.md), que mantém o RLS e acrescenta o roteamento por cliente).** Banco único com **row-level security**:
    - **Esquema:** `municipio_id` e `entidade_id` em toda tabela de negócio.
    - **Sessão:** a variável de sessão é definida por transação no pool do pgx.
    - **Papel do banco:** o papel da aplicação não tem `BYPASSRLS`.

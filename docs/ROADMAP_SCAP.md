@@ -80,7 +80,7 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
 
 | # | Entrega | Detalhe | Critério de pronto |
 |---|---|---|---|
-| 0.1 | **Clientes e entidades** ([ADR 089](adr/089-publico-e-modelo-de-cliente.md)) | Hierarquia Cliente > Entidade (prefeitura, câmara, fundo, autarquia, RPPS ou o órgão único) > Unidade > Departamento. O município do IBGE é atributo do cliente e da entidade, não a raiz. `cliente_id` e `entidade_id` em toda tabela de negócio, inclusive nos módulos complementares. Row-level security no PostgreSQL com a variável de sessão definida por transação no pool do pgx. Escopo e herança do ADR 013 por cima | Teste automático de vazamento entre clientes em todo repositório; papel do banco da aplicação sem `BYPASSRLS` |
+| 0.1 | **Clientes e entidades** ([ADR 089](adr/089-publico-e-modelo-de-cliente.md)) | Hierarquia Cliente > Entidade (prefeitura, câmara, fundo, autarquia, RPPS ou o órgão único) > Unidade > Departamento. O município do IBGE é atributo do cliente e da entidade, não a raiz. `cliente_id` e `entidade_id` em toda tabela de negócio, inclusive nos módulos complementares. Banco em pool e silo com RLS em todos ([ADR 093](adr/093-pool-e-silo-com-roteamento-por-cliente.md)): variável de sessão por transação, índices e chaves únicas começando pelo cliente, UUIDv7, contadores de número por cliente, corrente de auditoria por cliente, estado fora do Postgres (MinIO, Typesense, Redis, RabbitMQ, WebSocket, realm do Keycloak) marcado pelo cliente, conexão pelo `TenantDBProvider`, schema `controle` com o cliente resolvido pelo domínio ou pelo SSO e em cache, e a ferramenta de exportar e excluir um cliente. Escopo e herança do ADR 013 por cima | Teste automático de vazamento entre clientes em todo repositório; papel do banco da aplicação sem `BYPASSRLS`; exportar e reimportar um cliente confere os totais |
 | 0.2 | **Configuração por cliente** | Marca e white-label (já existe o `branding`), fuso, calendário de feriados (nacionais, estaduais e municipais), numeração por série e exercício, modelos de documento, parâmetros por módulo | Nenhum `America/Cuiaba` nem nome de cliente no código |
 | 0.3 | **Cadastro único de pessoas** | Pessoa física e jurídica com validação de CPF e CNPJ, endereço com CEP e município do IBGE, contatos e papéis (servidor, fornecedor, contribuinte, cidadão). LGPD: base legal, máscara e anonimização reaproveitando o `lgpd` | Um registro serve a protocolo, compras e RH |
 | 0.4 | **Tabelas nacionais** | Municípios e UFs do IBGE, CBO, CNAE, PCASP e naturezas de receita e despesa (por exercício), feriados nacionais, bancos (Febraban) | Carga versionada por exercício, com atualização sem migração de código |
@@ -215,16 +215,16 @@ Aplicativo de celular (o PWA já existe), relatórios pelo gerador da 0.7 e impo
 
 1. Confirmar que a integração com os órgãos de controle volta ao escopo (ADR 086, item 5).
 2. Repositório público ou privado até o parecer jurídico.
-3. Aceitar o isolamento por RLS num banco compartilhado, por cliente e entidade (ADR 087, item 5, e ADR 089).
+3. Aceitar os ADRs 090 (chefia) e 091 (motor de fluxo).
 4. Destino do módulo `fazenda`.
 5. Hospedagem: provedor no Brasil e modelo (nuvem do fornecedor ou instalação no cliente).
 
-**Decididas em 2026-11-30:** público com prefeitura e órgão único (ADR 089); folha no produto (ADR 092); Pessoas antes de compras e finanças (seção 6); módulos herdados ativáveis por instalação (ADR 088).
+**Decididas em 2026-11-30:** banco em pool e silo com RLS e roteamento por cliente (ADR 093); público com prefeitura e órgão único (ADR 089); folha no produto (ADR 092); Pessoas antes de compras e finanças (seção 6); módulos herdados ativáveis por instalação (ADR 088).
 
 ## 10. Próximos passos
 
 1. Fase M: restante da renomeação (M3b).
-2. Aceite do isolamento por RLS (decisão 3). Com ele, a Fase 0 começa pela 0.1, junto com a base de migração nova (M6).
-3. Fase 0: chefia na estrutura (0.12) e motor de fluxo (0.5), pelos ADRs 090 e 091.
+2. Aceite dos ADRs 090 e 091 (decisão 3).
+3. Fase 0: começa pela 0.1 junto com a base de migração nova (M6), no desenho do ADR 093; depois a chefia na estrutura (0.12) e o motor de fluxo (0.5).
 4. Fase 1: o primeiro módulo novo é férias e licenças, que exercita a chefia, o fluxo, o documento e o aviso.
 5. Trilha B: marcar a consulta com o advogado (P0).

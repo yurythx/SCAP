@@ -1,6 +1,6 @@
 # 089 — Público do SCAP e modelo de cliente: prefeitura e órgão único
 
-- **Status:** Aceito (público e modelo); o isolamento por RLS segue proposto, como no item 5 do ADR 087
+- **Status:** Aceito; o isolamento está no [ADR 093](093-pool-e-silo-com-roteamento-por-cliente.md)
 - **Data:** 2026-11-30
 - **Relacionado:** [ADR 087](087-fundacao-do-scap.md) (item 5, isolamento), [ADR 013](013-permissao-com-escopo-e-heranca.md), [Roadmap do SCAP](../ROADMAP_SCAP.md) (entrega 0.1)
 
@@ -22,7 +22,7 @@ Com o município na raiz, o órgão único não cabe no modelo, e um consórcio 
 4. **As colunas de isolamento são `cliente_id` e `entidade_id`**, e não mais `municipio_id`.
    - Elas vão em toda tabela de negócio, inclusive nos módulos complementares (ADR 088).
    - Dado que é do cliente inteiro, como o cadastro de pessoas, tem `entidade_id` nulo e pode ser compartilhado entre as entidades do mesmo cliente, conforme configuração.
-5. **O isolamento por RLS continua como proposto no ADR 087, item 5**, agora pela variável de sessão do cliente e, dentro dele, pelo escopo de entidade e unidade do ADR 013.
+5. **O isolamento segue o [ADR 093](093-pool-e-silo-com-roteamento-por-cliente.md):** RLS pela variável de sessão do cliente, com pool e silo e roteamento por cliente; dentro do cliente, vale o escopo de entidade e unidade do ADR 013.
 
 ## Consequências
 

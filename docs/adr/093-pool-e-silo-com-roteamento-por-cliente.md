@@ -1,0 +1,73 @@
+# 093 — Banco de dados: pool e silo, com roteamento por cliente
+
+- **Status:** Aceito
+- **Data:** 2026-11-30
+- **Substitui:** o item 5 do [ADR 087](087-fundacao-do-scap.md), que propunha só o RLS num banco compartilhado
+- **Relacionado:** [ADR 089](089-publico-e-modelo-de-cliente.md) (cliente e entidade), [ADR 013](013-permissao-com-escopo-e-heranca.md), [ADR 016](016-camada-de-aplicacao-e-transacoes.md), [Roadmap do SCAP](../ROADMAP_SCAP.md) (entregas 0.1 e M6)
+
+## Contexto
+
+O ADR 087 deixou duas opções em aberto:
+- **RLS num banco compartilhado:** barato, mas um cliente grande afeta os outros, e há edital que exige banco dedicado;
+- **um banco por cliente:** isola tudo, mas multiplica migrações, backups e custo para um operador só.
+
+Duas descobertas no código atual pesaram na decisão:
+- **A auditoria é uma corrente de hash global.** Ela passa por um único lock (`pg_advisory_xact_lock(7300101)`). Isso serializa a gravação de todos os clientes e impede tirar um cliente sem invalidar a corrente dos outros.
+- **Os números visíveis são globais.** Chamados, mudanças, problemas e projetos são numerados por sequências do banco inteiro, e não por cliente.
+
+## Decisão
+
+### 1. Modelo
+
+**Pool e silo, com RLS em todos os bancos.**
+- **Pool:** clientes pequenos e médios ficam juntos num banco, isolados por row-level security.
+- **Silo:** um cliente que exija banco dedicado (por contrato ou por carga, como uma folha grande) ganha um banco só dele.
+- **Mesmo schema e mesmas políticas nos dois.** O silo também tem RLS, para o código nunca saber em qual dos dois o cliente está.
+- **O banco dedicado vira um nível de contrato.**
+
+### 2. Feito agora, na base nova (M6) com a entrega 0.1
+
+Este é o trabalho que sai caro se for deixado para depois.
+
+1. **Colunas e políticas.** `cliente_id` e `entidade_id` em toda tabela de negócio, inclusive nos módulos complementares. Política RLS em todas. O papel de banco da aplicação não tem `BYPASSRLS`.
+2. **Variável de sessão por transação.** O repositório abre a transação e define `SET LOCAL app.cliente_id`. Nada fica preso à conexão do pool.
+3. **Chaves e índices pelo cliente.** Todo índice e toda chave única começam por `cliente_id`, como CPF ou número de processo único por cliente. Não existe unicidade no banco inteiro.
+4. **UUIDv7 nas chaves primárias**, gerado no Go (`uuid.NewV7`). O Postgres 16 não tem `uuidv7()`; quando chegarmos ao 18, a função nativa substitui. O UUIDv4 sai das chaves.
+5. **Números visíveis por contador.** Tudo o que o usuário vê numerado sai de uma tabela de contadores por (cliente, entidade, tipo, exercício), e não de sequência global. Vale para ofício 001/2026, protocolo, chamado, mudança e projeto.
+6. **Auditoria com uma corrente por cliente.** O lock e o `prev_hash` passam a ser por cliente. Cada cliente verifica a própria trilha sozinho, o que serve ao Tribunal de Contas, e sai do banco sem quebrar a dos outros.
+7. **O estado fora do Postgres também é do cliente.** O cliente se move com tudo o que é dele:
+   - objetos do MinIO com o prefixo do cliente;
+   - coleção ou filtro do Typesense por cliente;
+   - chaves do Redis com o cliente;
+   - mensagens do RabbitMQ e do outbox carregando `cliente_id`;
+   - tópicos do WebSocket por cliente;
+   - um realm do Keycloak por cliente.
+8. **A conexão sai do cliente.** Uma interface no Go (`TenantDBProvider`) devolve o pool do cliente, e no começo devolve sempre o mesmo. Os repositórios usam só essa interface. A separação entre leitura e escrita também entra já na interface (`Write()` e `Read()`), apontando para o mesmo banco até existir uma réplica.
+9. **As tabelas de controle ficam no schema `controle`, no mesmo banco.** São elas: clientes, domínios e subdomínios, realm do SSO por cliente, planos e o roteamento cliente → banco.
+10. **O cliente é resolvido antes do banco.** O cliente sai do subdomínio ou do emissor do SSO. O mapeamento domínio ou realm → cliente fica em cache na memória do Go, invalidado por `LISTEN/NOTIFY` do schema `controle`. Assim, nenhuma requisição paga uma consulta extra antes de abrir a transação.
+11. **Exportar e excluir um cliente.** Uma ferramenta copia ou apaga um cliente inteiro (banco, objetos, índice de busca e chaves), filtrando por `cliente_id`. Ela serve ao fim de contrato e à LGPD, e é a mesma que move um cliente do pool para um silo.
+
+### 3. Deixado para quando houver o sinal
+
+| Peça | Quando entra | Cuidado |
+|---|---|---|
+| Banco de controle separado | No primeiro silo | `pg_dump -n controle` e trocar a conexão do `controle` |
+| PgBouncer | Com mais de uma réplica da API | Modo transaction é compatível com `SET LOCAL` em transação explícita. O `LISTEN/NOTIFY` do kernel e o do cache de domínios precisam de **conexão dedicada, fora do pool transacional**. Os prepared statements do pgx pedem PgBouncer 1.21 ou mais novo, ou o modo `exec` |
+| Réplica de leitura | Quando relatório, transparência ou painel pesarem no principal | Para ler o que acabou de gravar, a leitura vai ao principal |
+| Partição por tempo (`RANGE (created_at)`) | Quando uma tabela passar de algumas dezenas de milhões de linhas | Só nas tabelas que crescem sem parar: auditoria, eventos do fluxo, frequência e eventos do eSocial. A chave de partição entra na chave primária |
+| Silo | Quando um contrato exigir ou a carga de um cliente afetar os outros | Usa a ferramenta do item 11; as migrações rodam em cada banco do roteamento |
+
+### 4. Rejeitado
+
+**Particionar por cliente** (`PARTITION BY LIST (cliente_id)`). Cada cliente novo exigiria DDL, e o planejador de consultas perde desempenho com centenas de partições. No porte de prefeituras e órgãos públicos, índices compostos por cliente bastam, e a cópia filtrada por `cliente_id` resolve a ida para um silo.
+
+## Consequências
+
+- O primeiro deploy multicliente roda num banco só, com o mesmo custo de hoje.
+- Mudar um cliente de banco passa a ser operação, e não reescrita.
+- A base nova (M6) fica maior. Ela precisa de testes que garantam:
+  - o vazamento entre clientes, em todo repositório;
+  - a corrente de auditoria por cliente;
+  - os contadores sem colisão sob concorrência;
+  - a exportação seguida de importação de um cliente, comparando totais.
+- As migrações precisam ser compatíveis para trás (expandir e depois contrair), porque vão rodar em mais de um banco.
