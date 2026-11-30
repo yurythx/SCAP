@@ -167,7 +167,9 @@ func (v *Verifier) Verify(ctx context.Context, rawToken string) (Identity, error
 			if err := token.Claims(&claims); err != nil {
 				return Identity{}, fmt.Errorf("auth: decode token claims: %w", err)
 			}
-			return claims.toIdentity(state.clientID), nil
+			identity := claims.toIdentity(state.clientID)
+			identity.Emissor = token.Issuer
+			return identity, nil
 		}
 		keycloakErr = err
 	}

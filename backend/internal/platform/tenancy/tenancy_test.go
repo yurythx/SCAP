@@ -20,6 +20,9 @@ func TestContextoDoCliente(t *testing.T) {
 	if got, ok := Cliente(ComCliente(ctx, c)); !ok || got != c {
 		t.Fatalf("cliente = %v %v", got, ok)
 	}
+	if Emissor(ctx) != "" || Emissor(ComEmissor(ctx, "https://sso/realms/a")) != "https://sso/realms/a" {
+		t.Fatal("emissor do SSO no contexto")
+	}
 	if Sistema(ctx) || !Sistema(ComoSistema(ctx)) {
 		t.Fatal("modo sistema só quando pedido")
 	}

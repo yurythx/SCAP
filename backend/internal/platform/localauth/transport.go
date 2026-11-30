@@ -17,6 +17,7 @@ import (
 	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/httpserver"
 	"github.com/yurythx/scap/internal/platform/passwords"
+	"github.com/yurythx/scap/internal/platform/tenancy"
 	"github.com/yurythx/scap/pkg/httputil"
 )
 
@@ -170,7 +171,10 @@ func (h *Handlers) Login(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// A sessão vale só no cliente em que foi aberta (ADR 093, item 13).
+	cliente, _ := tenancy.Cliente(ctx)
 	token, expiresAt, err := h.signer.IssueToken(auth.LocalAccount{
+		Cliente:  cliente,
 		ID:       account.ID.String(),
 		Name:     account.DisplayName,
 		Username: account.Username,
@@ -261,7 +265,9 @@ func (h *Handlers) Refresh(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteError(w, r, h.logger, apperrors.Forbidden("session can no longer be renewed"))
 		return
 	}
+	cliente, _ := tenancy.Cliente(ctx)
 	token, expiresAt, err := h.signer.RenewToken(auth.LocalAccount{
+		Cliente:  cliente,
 		ID:       account.ID.String(),
 		Name:     account.DisplayName,
 		Username: account.Username,

@@ -8,6 +8,7 @@ import (
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
 	"github.com/yurythx/scap/internal/platform/logging"
+	"github.com/yurythx/scap/internal/platform/tenancy"
 	"github.com/yurythx/scap/pkg/httputil"
 )
 
@@ -60,6 +61,10 @@ func RequireAuthentication(verifier *Verifier, enrich Enricher, logger *slog.Log
 				httputil.WriteError(w, r, logger, apperrors.Unauthorized("invalid or expired access token"))
 				return
 			}
+			if !doCliente(r.Context(), identity) {
+				httputil.WriteError(w, r, logger, apperrors.Unauthorized("esta sessão é de outro órgão; entre de novo"))
+				return
+			}
 
 			if enrich != nil {
 				identity, err = enrich(r.Context(), identity)
@@ -88,7 +93,7 @@ func OptionalAuthentication(verifier *Verifier, enrich Enricher) func(http.Handl
 				return
 			}
 			identity, err := verifier.Verify(r.Context(), rawToken)
-			if err != nil {
+			if err != nil || !doCliente(r.Context(), identity) {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -101,6 +106,26 @@ func OptionalAuthentication(verifier *Verifier, enrich Enricher) func(http.Handl
 			next.ServeHTTP(w, r.WithContext(WithIdentity(r.Context(), identity)))
 		})
 	}
+}
+
+// doCliente diz se a identidade vale no cliente da requisição (ADR 093,
+// item 13). A sessão local leva o cliente no token; a do Keycloak vale se o
+// emissor é o realm do cliente (ou, sem realm próprio, o da instalação, que
+// é o único que o verificador aceita). Sem cliente no contexto (fora do
+// /api/v1), não há o que conferir.
+func doCliente(ctx context.Context, identity Identity) bool {
+	esperado, ok := tenancy.Cliente(ctx)
+	if !ok {
+		return true
+	}
+	switch identity.Source {
+	case SourceLocal:
+		return identity.Cliente == esperado
+	case SourceKeycloak:
+		emissor := tenancy.Emissor(ctx)
+		return emissor == "" || emissor == identity.Emissor
+	}
+	return true
 }
 
 func bearerToken(r *http.Request) (string, error) {

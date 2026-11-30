@@ -34,7 +34,8 @@ func Middleware(resolver *Resolver, logger *slog.Logger) func(http.Handler) http
 					"o sistema deste órgão está em manutenção por alguns minutos; tente de novo em instantes"))
 				return
 			}
-			next.ServeHTTP(w, r.WithContext(ComCliente(r.Context(), destino.Cliente)))
+			ctx := ComEmissor(ComCliente(r.Context(), destino.Cliente), destino.EmissorSSO)
+			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
 }

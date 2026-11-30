@@ -57,6 +57,11 @@ type Identity struct {
 	Roles    []string // roles de realm + client (Keycloak) ou users.roles (local)
 	Groups   []string // grupos do Active Directory (via mapper de grupo do Keycloak)
 	Source   Source
+	// Cliente é o cliente (ADR 093) em que a sessão local foi aberta (claim
+	// "cli"); Emissor é o iss do token do Keycloak. O middleware só aceita
+	// a identidade no mesmo cliente da requisição.
+	Cliente uuid.UUID
+	Emissor string
 	// AuthTime é o instante do login com senha — só nos tokens locais
 	// (zero no Keycloak, que controla a própria sessão SSO).
 	AuthTime time.Time

@@ -77,11 +77,14 @@ func TestVariosClientesPeloHost(t *testing.T) {
 	if _, err := pool.Exec(context.Background(), `UPDATE controle.roteamento SET somente_leitura = true WHERE cliente_id = $1`, outro); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := pool.Exec(context.Background(), `UPDATE controle.clientes SET emissor_sso = 'https://sso.b.test/realms/b' WHERE id = $1`, outro); err != nil {
+		t.Fatal(err)
+	}
 	if err := r.Carregar(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	d, ok := r.PorHost(" ORGAO-B.scap.test:443 ")
-	if !ok || d.Cliente != outro || !d.SomenteLeitura {
+	if !ok || d.Cliente != outro || !d.SomenteLeitura || d.EmissorSSO != "https://sso.b.test/realms/b" {
 		t.Fatalf("host com porta e maiúsculas: %+v %v", d, ok)
 	}
 	if _, ok := r.PorHost("desconhecido.scap.test"); ok {
@@ -91,7 +94,7 @@ func TestVariosClientesPeloHost(t *testing.T) {
 
 func TestCarregarFalha(t *testing.T) {
 	r, pool := resolverDeTeste(t)
-	r.consulta = `SELECT 'não é uuid', 'b', false, '{}'::text[]`
+	r.consulta = `SELECT 'não é uuid', 'b', false, '', '{}'::text[]`
 	if err := r.Carregar(context.Background()); err == nil {
 		t.Fatal("linha ilegível")
 	}

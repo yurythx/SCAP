@@ -77,6 +77,8 @@ Este é o trabalho que sai caro se for deixado para depois.
 - **Variável gravada na entrega da conexão (2026-11-30).** O cliente vai para a conexão pelo gancho `PrepareConn` do pgxpool (`tenancy.PrepararPool`), regravado a cada entrega com o contexto de quem pediu (vazio sem cliente). Isso cobre as transações e as leituras fora de transação de todos os módulos sem reescrevê-los. Quando o PgBouncer entrar, vira `SET LOCAL` na abertura da transação.
 - **Host do navegador.** O frontend chama a API por dentro (`api:8080`), então o cliente vem do `X-Forwarded-Host`. Com um cliente só, qualquer host cai nele. Antes do segundo cliente, o BFF do Next.js passa a repassar o host do navegador. O cabeçalho pode ser forjado e isso é aceito: nas rotas autenticadas, o token tem de ser do mesmo cliente.
 
+- **Sessão amarrada ao cliente (2026-11-30).** O token local leva o cliente (claim `cli`), e o middleware o recusa em outro cliente. O token do Keycloak vale se o emissor é o `controle.clientes.emissor_sso` do cliente; vazio = o emissor da instalação. Sessões locais anteriores (sem `cli`) deixam de valer no deploy. Aceitar vários realms ao mesmo tempo (o verificador por emissor e o login do frontend por cliente) entra com o segundo cliente que tiver SSO próprio. A credencial de máquina (agente de inventário) ganha cliente com a etapa das tabelas.
+
 ## Consequências
 
 - O primeiro deploy multicliente roda num banco só, com o mesmo custo de hoje.

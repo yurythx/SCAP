@@ -15,6 +15,7 @@ type ctxKey int
 const (
 	clienteKey ctxKey = iota
 	sistemaKey
+	emissorKey
 )
 
 // ComCliente devolve um contexto da requisição de um cliente: as conexões
@@ -27,6 +28,18 @@ func ComCliente(ctx context.Context, cliente uuid.UUID) context.Context {
 func Cliente(ctx context.Context) (uuid.UUID, bool) {
 	c, ok := ctx.Value(clienteKey).(uuid.UUID)
 	return c, ok && c != uuid.Nil
+}
+
+// ComEmissor guarda o emissor do SSO do cliente da requisição (o realm do
+// Keycloak dele); vazio = o emissor da instalação.
+func ComEmissor(ctx context.Context, emissor string) context.Context {
+	return context.WithValue(ctx, emissorKey, emissor)
+}
+
+// Emissor devolve o emissor do SSO do cliente da requisição.
+func Emissor(ctx context.Context) string {
+	e, _ := ctx.Value(emissorKey).(string)
+	return e
 }
 
 // ComoSistema marca o contexto de uma rotina da plataforma que atravessa

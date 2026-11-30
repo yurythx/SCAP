@@ -10,6 +10,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
+	"github.com/google/uuid"
 	"github.com/yurythx/scap/internal/platform/config"
 )
 
@@ -32,6 +33,9 @@ const minRSAKeyBits = 2048
 // LocalAccount já verificou a senha antes (ver internal/platform/localauth),
 // este tipo nunca deveria conseguir carregar o hash por engano.
 type LocalAccount struct {
+	// Cliente vai no token (claim "cli"): a sessão local só vale no cliente
+	// em que foi aberta (ADR 093, item 13).
+	Cliente  uuid.UUID
 	ID       string
 	Name     string
 	Username string
@@ -57,6 +61,8 @@ type localClaims struct {
 	// preservado a cada renovação — é dele que se mede o teto absoluto da
 	// sessão (LOCAL_AUTH_SESSION_MAX).
 	AuthTime *jwt.NumericDate `json:"auth_time,omitempty"`
+	// Cliente em que a sessão foi aberta (ADR 093, item 13).
+	Cliente string `json:"cli,omitempty"`
 }
 
 // ErrSessionTooOld recusa renovar um token cuja sessão (contada do login
@@ -172,6 +178,9 @@ func (s *LocalSigner) issue(account LocalAccount, now, authTime time.Time) (toke
 		Groups:            account.Groups,
 		AuthTime:          jwt.NewNumericDate(authTime),
 	}
+	if account.Cliente != uuid.Nil {
+		claims.Cliente = account.Cliente.String()
+	}
 
 	signed, err := jwt.NewWithClaims(jwt.SigningMethodRS256, claims).SignedString(s.privateKey)
 	if err != nil {
@@ -206,7 +215,14 @@ func (s *LocalSigner) verifyToken(rawToken string) (Identity, error) {
 		authTime = claims.IssuedAt
 	}
 
+	var cliente uuid.UUID
+	if claims.Cliente != "" {
+		if cliente, err = uuid.Parse(claims.Cliente); err != nil {
+			return Identity{}, fmt.Errorf("auth: local token with invalid cli: %w", err)
+		}
+	}
 	return Identity{
+		Cliente:  cliente,
 		Subject:  claims.Subject,
 		Username: claims.PreferredUsername,
 		Email:    claims.Email,

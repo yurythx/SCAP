@@ -21,6 +21,8 @@ type Destino struct {
 	Cliente        uuid.UUID
 	Banco          string
 	SomenteLeitura bool
+	// EmissorSSO é o realm do Keycloak do cliente; vazio = o da instalação.
+	EmissorSSO string
 }
 
 // Resolver guarda em memória o mapa do schema controle (host → cliente →
@@ -46,13 +48,13 @@ func NovoResolver(pool *pgxpool.Pool, logger *slog.Logger) *Resolver {
 }
 
 const sqlMapa = `
-SELECT c.id, r.banco, r.somente_leitura,
+SELECT c.id, r.banco, r.somente_leitura, coalesce(c.emissor_sso, ''),
        coalesce(array_agg(d.host ORDER BY d.host) FILTER (WHERE d.host IS NOT NULL), '{}')
   FROM controle.clientes c
   JOIN controle.roteamento r ON r.cliente_id = c.id
   LEFT JOIN controle.dominios d ON d.cliente_id = c.id
  WHERE c.ativo
- GROUP BY c.id, r.banco, r.somente_leitura`
+ GROUP BY c.id, r.banco, r.somente_leitura, c.emissor_sso`
 
 // linhaDoMapa é uma linha de sqlMapa.
 type linhaDoMapa struct {
@@ -68,7 +70,7 @@ func (r *Resolver) Carregar(ctx context.Context) error {
 	}
 	linhas, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (linhaDoMapa, error) {
 		var l linhaDoMapa
-		err := row.Scan(&l.Cliente, &l.Banco, &l.SomenteLeitura, &l.Hosts)
+		err := row.Scan(&l.Cliente, &l.Banco, &l.SomenteLeitura, &l.EmissorSSO, &l.Hosts)
 		return l, err
 	})
 	if err != nil {
