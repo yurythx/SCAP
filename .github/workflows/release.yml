@@ -1,9 +1,9 @@
 # Imagens de produção no GHCR (ADR 063). Cada push na main gera as imagens
 # do commit; a VM só baixa e roda (scripts/deploy.sh com NOVA_IMAGE_TAG).
 #
-#   ghcr.io/yurythx/projeto-nova-v2/api:sha-<commit>
-#   ghcr.io/yurythx/projeto-nova-v2/worker:sha-<commit>
-#   ghcr.io/yurythx/projeto-nova-v2/frontend:<ambiente>-sha-<commit>
+#   ghcr.io/yurythx/scap/api:sha-<commit>
+#   ghcr.io/yurythx/scap/worker:sha-<commit>
+#   ghcr.io/yurythx/scap/frontend:<ambiente>-sha-<commit>
 #
 # O frontend embute as URLs públicas no build (NEXT_PUBLIC_*): sai uma
 # imagem por ambiente, com as URLs fixadas na matriz abaixo. Elas precisam
@@ -26,7 +26,7 @@ permissions:
   contents: read
 
 env:
-  REGISTRY: ghcr.io/yurythx/projeto-nova-v2
+  REGISTRY: ghcr.io/yurythx/scap
   COMMIT: ${{ github.event.workflow_run.head_sha }}
 
 jobs:

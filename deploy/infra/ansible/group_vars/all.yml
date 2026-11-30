@@ -6,14 +6,14 @@
 
 # Primeira clonagem só se a pasta ainda não existir. O checkout traz o
 # compose e os scripts; a versão que roda é a de app_image_tag.
-app_git_repo: "https://github.com/yurythx/Projeto-Nova-v2.git"
+app_git_repo: "https://github.com/yurythx/SCAP.git"
 app_git_version: main
-app_dir: /opt/projeto-nova
+app_dir: /opt/scap
 
 # Versão instalada (ADR 063): a tag de um commit que passou no CI, como
 # "sha-4121339" (ver Actions > Release), definida em cada ambiente.
 # Vazio = compila no servidor. Rollback: a tag anterior e make infra-deploy.
-app_registry: ghcr.io/yurythx/projeto-nova-v2
+app_registry: ghcr.io/yurythx/scap
 app_image_tag: ""
 
 # Domínio público: a única fonte das URLs que o navegador usa, definido em
@@ -64,7 +64,7 @@ keycloak_frontend_client_secret: ""
 # domingos. A cópia de fora só sai cifrada com a chave pública age; a
 # privada fica fora da VM (gere com age-keygen na máquina de quem opera).
 # backup_rclone_conf (o destino com credencial) vai em secrets.yml.
-backup_dir: /root/backups/nova
+backup_dir: /root/backups/scap
 backup_keep_days: 7
 backup_remote: ""            # ex.: "fora:/backups/projeto-nova"
 backup_age_recipient: ""     # ex.: "age1..."
