@@ -64,9 +64,11 @@ type Permission string
 // próprio Manifest (ver internal/platform/kernel); estas constantes
 // existem para que as checagens no código não espalhem strings literais.
 const (
-	PermUsersRead      Permission = "users:read"
-	PermUsersManage    Permission = "users:manage"
-	PermIAMManage      Permission = "iam:manage"
+	PermUsersRead   Permission = "users:read"
+	PermUsersManage Permission = "users:manage"
+	PermIAMManage   Permission = "iam:manage"
+	// PermChefiasManage: designar e encerrar chefias (ADR 090).
+	PermChefiasManage  Permission = "chefias:manage"
 	PermAuditRead      Permission = "audit:read"
 	PermAuditVerify    Permission = "audit:verify"
 	PermModulesManage  Permission = "modules:manage"

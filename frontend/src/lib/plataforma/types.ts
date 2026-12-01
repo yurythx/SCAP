@@ -115,6 +115,23 @@ export interface Departamento {
   ativo: boolean;
 }
 
+/** Designação de chefia (ADR 090): titular ou substituto, com vigência. */
+export interface Chefia {
+  id: UUID;
+  unidade_id?: UUID;
+  departamento_id?: UUID;
+  user_id: UUID;
+  nome: string;
+  papel: "titular" | "substituto";
+  ordem: number;
+  /** Dias no formato AAAA-MM-DD; sem fim, vale até ser encerrada. */
+  inicio: string;
+  fim?: string;
+  ato: string;
+  created_by: string;
+  encerrada_por?: string;
+}
+
 export interface OrgTree extends Entidade {
   unidades: (Unidade & { departamentos: Departamento[] })[];
 }

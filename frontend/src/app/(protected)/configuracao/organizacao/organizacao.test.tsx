@@ -208,6 +208,38 @@ describe("Configurações > Organização", () => {
     expect(await screen.findByText("departamento possui lotações vinculadas")).toBeInTheDocument();
   });
 
+  it("abre as chefias da unidade e do departamento (permissão própria)", async () => {
+    const api = mockBackend({
+      ...identityRoutes(),
+      "GET v1/iam/org-tree": { data: TREE },
+      "GET v1/iam/chefias": { data: [] },
+    });
+    renderApp(<OrganizacaoPage />);
+    expect(
+      await screen.findByRole("button", { name: "Chefia de Secretaria de Saúde" }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Chefia de Vigilância" }));
+    expect(await screen.findByRole("dialog", { name: "Chefia de Vigilância" })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.to("GET v1/iam/chefias")[0]?.query.get("departamento_id")).toBe("d1"),
+    );
+  });
+
+  it("sem chefias:manage, sem o botão de chefia", async () => {
+    mockBackend({
+      ...identityRoutes({
+        permissions: ["iam:manage"],
+        scopes: [{ perfil: "p", origem: "manual", permissions: ["iam:manage"] }],
+      }),
+      "GET v1/iam/org-tree": { data: TREE },
+    });
+    renderApp(<OrganizacaoPage />);
+    expect(
+      await screen.findByRole("button", { name: "Editar Secretaria de Saúde" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Chefia de/ })).toBeNull();
+  });
+
   it("vazio e erro", async () => {
     mockBackend({ ...identityRoutes(), "GET v1/iam/org-tree": { data: [] } });
     const { unmount } = renderApp(<OrganizacaoPage />);

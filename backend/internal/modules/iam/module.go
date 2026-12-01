@@ -42,6 +42,7 @@ func (m *Module) Manifest() kernel.Manifest {
 			{Key: "users:read", Description: "Consultar usuários e suas lotações"},
 			{Key: "users:manage", Description: "Criar contas locais, ativar/desativar, redefinir senha"},
 			{Key: "iam:manage", Description: "Estrutura organizacional, perfis, lotações e mapeamento de grupos do AD"},
+			{Key: "chefias:manage", Description: "Designar e encerrar as chefias (titular e substitutos) das unidades e departamentos"},
 			{Key: "modules:manage", Description: "Ativar e desativar módulos"},
 			{Key: "keycloak:manage", Description: "Configurar o provedor de identidade (Keycloak)"},
 			{Key: "ia:manage", Description: "Configurar as conexões de inteligência artificial (fornecedor, modelo, chave)"},

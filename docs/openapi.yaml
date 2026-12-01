@@ -5616,6 +5616,106 @@ components:
                 - scope_label
             type: object
             x-projeto-nova-generated: true
+        IamChefiaImediataResponse:
+            properties:
+                departamento_id:
+                    format: uuid
+                    type: string
+                em_exercicio:
+                    $ref: '#/components/schemas/IamChefiaResponse'
+                substituicao:
+                    type: boolean
+                titular:
+                    $ref: '#/components/schemas/IamChefiaResponse'
+                unidade_id:
+                    format: uuid
+                    type: string
+            required:
+                - em_exercicio
+                - substituicao
+            type: object
+            x-projeto-nova-generated: true
+        IamChefiaRequest:
+            properties:
+                ato:
+                    maxLength: 300
+                    type: string
+                departamento_id:
+                    format: uuid
+                    nullable: true
+                    type: string
+                fim:
+                    type: string
+                inicio:
+                    type: string
+                ordem:
+                    maximum: 99
+                    minimum: 0
+                    type: integer
+                papel:
+                    enum:
+                        - titular
+                        - substituto
+                    type: string
+                unidade_id:
+                    format: uuid
+                    nullable: true
+                    type: string
+                user_id:
+                    format: uuid
+                    type: string
+            required:
+                - inicio
+                - papel
+                - user_id
+            type: object
+            x-projeto-nova-generated: true
+        IamChefiaResponse:
+            properties:
+                ato:
+                    type: string
+                created_at:
+                    format: date-time
+                    type: string
+                created_by:
+                    type: string
+                departamento_id:
+                    format: uuid
+                    type: string
+                encerrada_por:
+                    type: string
+                fim:
+                    type: string
+                id:
+                    format: uuid
+                    type: string
+                inicio:
+                    type: string
+                nome:
+                    type: string
+                ordem:
+                    type: integer
+                papel:
+                    type: string
+                unidade_id:
+                    format: uuid
+                    type: string
+                user_id:
+                    format: uuid
+                    type: string
+            required:
+                - ato
+                - created_at
+                - created_by
+                - id
+                - inicio
+                - inicio
+                - nome
+                - ordem
+                - papel
+                - user_id
+            type: object
+            x-projeto-nova-generated: true
         IamCreateUserRequest:
             properties:
                 display_name:
@@ -5715,6 +5815,14 @@ components:
             required:
                 - nome
                 - unidade_id
+            type: object
+            x-projeto-nova-generated: true
+        IamEncerrarChefiaRequest:
+            properties:
+                fim:
+                    type: string
+            required:
+                - fim
             type: object
             x-projeto-nova-generated: true
         IamEntidade:
@@ -20563,6 +20671,167 @@ paths:
             summary: IAM & Usuários — Excluir /iam/ad-mappings/{id}
             tags:
                 - iam
+    /api/v1/iam/chefias:
+        get:
+            operationId: getIamChefias
+            parameters:
+                - in: query
+                  name: unidade_id
+                  required: false
+                  schema:
+                    format: uuid
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: departamento_id
+                  required: false
+                  schema:
+                    format: uuid
+                    type: string
+                  x-projeto-nova-generated: true
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            items:
+                                                $ref: '#/components/schemas/IamChefiaResponse'
+                                            type: array
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: IAM & Usuários — Listar/consultar /iam/chefias
+            tags:
+                - iam
+        post:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: postIamChefias
+            parameters:
+                - $ref: '#/components/parameters/IdempotencyKey'
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/IamChefiaRequest'
+                required: true
+                x-projeto-nova-generated: true
+            responses:
+                "201":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/IamChefiaResponse'
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: IAM & Usuários — Criar /iam/chefias
+            tags:
+                - iam
+    /api/v1/iam/chefias/{id}:
+        delete:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: deleteIamChefiasId
+            parameters:
+                - in: path
+                  name: id
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "204":
+                    description: Sem conteúdo.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: IAM & Usuários — Excluir /iam/chefias/{id}
+            tags:
+                - iam
+    /api/v1/iam/chefias/{id}/encerrar:
+        post:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: postIamChefiasIdEncerrar
+            parameters:
+                - in: path
+                  name: id
+                  required: true
+                  schema:
+                    type: string
+                - $ref: '#/components/parameters/IdempotencyKey'
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/IamEncerrarChefiaRequest'
+                required: true
+                x-projeto-nova-generated: true
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/IamChefiaResponse'
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: IAM & Usuários — Executar ação /iam/chefias/{id}/encerrar
+            tags:
+                - iam
     /api/v1/iam/departamentos:
         get:
             operationId: getIamDepartamentos
@@ -22328,6 +22597,35 @@ paths:
             summary: Obtém o usuário autenticado atual
             tags:
                 - users
+    /api/v1/me/chefia:
+        get:
+            operationId: getMeChefia
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/IamChefiaImediataResponse'
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: IAM & Usuários — Listar/consultar /me/chefia
+            tags:
+                - iam
     /api/v1/me/contato:
         get:
             description: O e-mail e o WhatsApp em que a própria pessoa recebe os avisos, se já respondeu e o e-mail que veio do login (quando é real).
@@ -29190,6 +29488,50 @@ paths:
             security:
                 - bearerAuth: []
             summary: IAM & Usuários — Alterar /users/{id}
+            tags:
+                - iam
+    /api/v1/users/{id}/chefia:
+        get:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: getUsersIdChefia
+            parameters:
+                - in: path
+                  name: id
+                  required: true
+                  schema:
+                    type: string
+                - in: query
+                  name: data
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/IamChefiaImediataResponse'
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: IAM & Usuários — Listar/consultar /users/{id}/chefia
             tags:
                 - iam
     /api/v1/users/{id}/lotacoes:

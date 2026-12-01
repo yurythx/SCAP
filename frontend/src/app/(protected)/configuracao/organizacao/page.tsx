@@ -1,8 +1,9 @@
 "use client";
 
-import { Building2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Building2, Pencil, Plus, Trash2, UserRound } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
+import { ChefiasPanel, type PosicaoChefia } from "@/components/iam/ChefiasPanel";
 import { ConfirmButton } from "@/components/plataforma/ConfirmButton";
 import { DataState } from "@/components/plataforma/DataState";
 import { useAction } from "@/components/plataforma/useAction";
@@ -14,7 +15,7 @@ import { Input } from "@/components/ui/Input";
 import { apiClient } from "@/lib/api/client";
 import { useApiQuery } from "@/lib/api/swr";
 import { usePlataforma } from "@/lib/plataforma/PlataformaProvider";
-import { hasPermission, unidadesGeridas } from "@/lib/plataforma/permissions";
+import { departamentosGeridos, hasPermission, unidadesGeridas } from "@/lib/plataforma/permissions";
 import type { Departamento, Entidade, OrgTree, Unidade } from "@/lib/plataforma/types";
 
 type Kind = "entidade" | "unidade" | "departamento";
@@ -162,6 +163,7 @@ function OrgForm({ editing, onDone }: { editing: Editing; onDone: () => void }) 
 export default function OrganizacaoPage() {
   const { data: tree, error, isLoading, mutate } = useApiQuery<OrgTree[]>("v1/iam/org-tree");
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [chefia, setChefia] = useState<(PosicaoChefia & { nome: string }) | null>(null);
   const { run } = useAction();
   const { me } = usePlataforma();
   // Administração delegada (ADR 013): a global faz tudo; a delegada, só o
@@ -177,6 +179,19 @@ export default function OrganizacaoPage() {
         hasPermission(s.permissions, "iam:manage"),
     );
   const naUnidade = (unidadeId?: string) => !!unidadeId && geridas.unidades.has(unidadeId);
+  // Chefias (ADR 090) têm permissão própria, também por área.
+  const chefiaUnidades = unidadesGeridas(me, tree, "chefias:manage");
+  const chefiaDeptos = departamentosGeridos(me, tree, "chefias:manage");
+  const botaoChefia = (posicao: PosicaoChefia, nome: string) => (
+    <Button
+      variant="ghost"
+      size="sm"
+      aria-label={`Chefia de ${nome}`}
+      onClick={() => setChefia({ ...posicao, nome })}
+    >
+      <UserRound size={14} aria-hidden="true" />
+    </Button>
+  );
 
   const remove = (kind: Kind, id: string) =>
     run(() => apiClient.delete(`${PATH[kind]}/${id}`), `${LABEL[kind]} removida`).then(() =>
@@ -289,6 +304,8 @@ export default function OrganizacaoPage() {
                             )}
                           </div>
                           <span className="flex items-center gap-1">
+                            {chefiaUnidades.unidades.has(un.id) &&
+                              botaoChefia({ unidade_id: un.id }, un.nome)}
                             {naUnidade(un.id) && (
                               <>
                                 <Button
@@ -338,10 +355,14 @@ export default function OrganizacaoPage() {
                                     </span>
                                   )}
                                 </span>
-                                {actions("departamento", d, {
-                                  editar: naUnidade(un.id),
-                                  excluir: naUnidade(un.id),
-                                })}
+                                <span className="flex items-center gap-1">
+                                  {chefiaDeptos.departamentos.has(d.id) &&
+                                    botaoChefia({ departamento_id: d.id }, d.nome)}
+                                  {actions("departamento", d, {
+                                    editar: naUnidade(un.id),
+                                    excluir: naUnidade(un.id),
+                                  })}
+                                </span>
                               </li>
                             ))}
                           </ul>
@@ -374,6 +395,20 @@ export default function OrganizacaoPage() {
               setEditing(null);
               void mutate();
             }}
+          />
+        )}
+      </Dialog>
+
+      <Dialog
+        open={chefia !== null}
+        onClose={() => setChefia(null)}
+        size="lg"
+        title={chefia ? `Chefia de ${chefia.nome}` : ""}
+      >
+        {chefia && (
+          <ChefiasPanel
+            key={chefia.unidade_id ?? chefia.departamento_id}
+            posicao={{ unidade_id: chefia.unidade_id, departamento_id: chefia.departamento_id }}
           />
         )}
       </Dialog>

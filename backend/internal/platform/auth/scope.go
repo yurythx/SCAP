@@ -31,7 +31,7 @@ var ScopedPermissions = []Permission{
 	PermCatalogManage, PermBlogManage, PermWikiManage,
 	PermCalendarManage, PermMercurioManage, PermDirectoryManage,
 	PermContactRead, PermContactManage, PermAuditRead, PermFilesManage,
-	PermIAMManage, PermUsersRead, PermUsersManage,
+	PermIAMManage, PermChefiasManage, PermUsersRead, PermUsersManage,
 	PermProdutosManage, PermAtendimentoManage, PermAtendimentoAbrir, PermAtendimentoAtender,
 	PermAtivosManage, PermAtivosReportar, PermProblemasRead, PermProblemasManage, PermMudancasManage, PermMudancasAprovar,
 	PermProjetosRead, PermProjetosManage, PermContratosManage,

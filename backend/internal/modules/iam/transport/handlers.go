@@ -58,6 +58,17 @@ func (h *Handlers) RegisterRoutes(r chi.Router) {
 	r.Get("/iam/departamentos", h.ListDepartamentos)
 	r.Get("/iam/perfis", h.ListPerfis)
 	r.Get("/iam/permissions", h.Permissions)
+	// Quem chefia o quê (ADR 090): público para quem está autenticado,
+	// como a estrutura.
+	r.Get("/iam/chefias", h.ListChefias)
+	r.Get("/me/chefia", h.MinhaChefia)
+
+	r.Group(func(adm chi.Router) {
+		adm.Use(auth.RequirePermission(h.logger, auth.PermChefiasManage))
+		adm.Post("/iam/chefias", h.DesignarChefia)
+		adm.Post("/iam/chefias/{id}/encerrar", h.EncerrarChefia)
+		adm.Delete("/iam/chefias/{id}", h.ExcluirChefia)
+	})
 
 	r.Group(func(adm chi.Router) {
 		adm.Use(auth.RequirePermission(h.logger, auth.PermIAMManage))
@@ -85,6 +96,7 @@ func (h *Handlers) RegisterRoutes(r chi.Router) {
 		read.Use(auth.RequirePermission(h.logger, auth.PermUsersRead))
 		read.Get("/users", h.ListUsers)
 		read.Get("/users/{id}", h.GetUser)
+		read.Get("/users/{id}/chefia", h.ChefiaDoUsuario)
 	})
 	r.Group(func(adm chi.Router) {
 		adm.Use(auth.RequirePermission(h.logger, auth.PermUsersManage))

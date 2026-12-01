@@ -37,6 +37,7 @@ escopo AS (
         'audit:read',
         'files:manage',
         'iam:manage',
+        'chefias:manage',
         'users:read',
         'users:manage',
         'produtos:manage',

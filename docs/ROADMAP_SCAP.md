@@ -108,13 +108,22 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
   - `cliente_id` e RLS **em modo estrito** em todas as tabelas de negócio, com o teste de vazamento no CI;
   - as rotinas de segundo plano por cliente;
   - a medição de conexões sem cliente;
-  - a ferramenta de clientes (provisionar, domínio, exportar, apagar).
+  - a ferramenta de clientes (provisionar, domínio, exportar, importar com conferência dos totais, apagar);
+  - o operador da plataforma (papel `scap-plataforma`) para SSO, SIEM e módulos;
+  - o realm por cliente na API;
+  - o CI rodando a suíte também com o papel da aplicação.
 - **Falta:**
-  - **Login por cliente:** vários realms ao mesmo tempo.
-  - **Telas da plataforma:** as de SSO e de envio para SIEM só para o operador, que precisa de definição de produto.
-  - **Reimportar um cliente exportado:** conferir os totais.
-  - **Job de CI com o papel da aplicação:** antes, ajustar cinco pacotes de teste.
+  - **Login por cliente no frontend:** cada domínio com o seu realm na tela de login, quando um segundo cliente tiver SSO próprio.
   - **`entidade_id` nas tabelas de negócio:** chega com a 0.2.
+
+**Andamento da 0.12 (2026-12-01).** Feito no backend e na tela de Organização (migração 000086):
+
+- **Designação:** titular e substitutos (com ordem) por unidade e por departamento, com início, fim e ato. O banco recusa dois titulares ao mesmo tempo e a mesma pessoa duas vezes na mesma posição.
+- **Histórico:** a designação que já valeu não se apaga, só se encerra; só a agendada se exclui. A auditoria guarda quem designou e quem encerrou.
+- **Chefia imediata:** `GET /me/chefia` e `GET /users/{id}/chefia?data=` resolvem pela lotação principal: departamento, unidade e unidades acima. A própria pessoa nunca é chefe de si mesma, e conta desativada não chefia.
+- **Substituição automática:** com o titular ausente, responde o primeiro substituto presente. A consulta de ausência é uma porta que a Fase 1 (férias e afastamentos) preenche; até lá, ninguém está ausente.
+- **Permissão própria:** `chefias:manage`, que vale na área em que foi concedida.
+- **Falta:** o ato emitido pelo documento eletrônico (0.6), por ora um texto, e o fuso de "hoje" por cliente (0.2), por ora o de Brasília.
 
 ## 6. Fases de produto
 

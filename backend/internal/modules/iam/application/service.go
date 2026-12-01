@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -32,6 +33,9 @@ type Service struct {
 	diretorio    DiretorioSSO
 	logger       *slog.Logger
 	sso          ssoEmCurso
+	chefias      domain.ChefiaRepository
+	ausencias    Ausencias
+	agora        func() time.Time
 }
 
 // NewService cria o serviço.
@@ -39,7 +43,10 @@ func NewService(pool *pgxpool.Pool, repo domain.Repository, invalidate func(cont
 	if invalidate == nil {
 		invalidate = func(context.Context) {}
 	}
-	return &Service{pool: pool, repo: repo, invalidate: invalidate, hash: passwords.Hash, logger: slog.Default()}
+	// O repositório do banco também guarda as chefias (ADR 090).
+	chefias, _ := repo.(domain.ChefiaRepository)
+	return &Service{pool: pool, repo: repo, invalidate: invalidate, hash: passwords.Hash, logger: slog.Default(),
+		chefias: chefias, ausencias: semAusencias{}, agora: time.Now}
 }
 
 // WithLoginLockoutReset conecta a limpeza do bloqueio progressivo de login
@@ -222,11 +229,15 @@ func MapError(err error) error {
 	case errors.Is(err, domain.ErrConflict):
 		return apperrors.Conflict("já existe um registro com esses dados (slug, grupo ou vínculo duplicado)")
 	case errors.Is(err, domain.ErrInUse):
-		return apperrors.Conflict("registro em uso: remova antes a estrutura abaixo, as lotações, os mapeamentos do AD e o público-alvo de conteúdos que o referenciam")
+		return apperrors.Conflict("registro em uso: remova antes a estrutura abaixo, as lotações, as chefias, os mapeamentos do AD e o público-alvo de conteúdos que o referenciam")
 	case errors.Is(err, domain.ErrSystemProfile):
 		return apperrors.Conflict("perfis de sistema não podem ser removidos")
 	case errors.Is(err, domain.ErrInvalidPermision):
 		return apperrors.Validation(err.Error())
+	case errors.Is(err, domain.ErrChefiaSobreposta):
+		return apperrors.Conflict("a vigência cruza a de outra designação: um titular por vez, e a mesma pessoa uma vez por posição")
+	case errors.Is(err, domain.ErrSemChefia):
+		return apperrors.NotFound("nenhuma chefia em exercício acima da pessoa")
 	case errors.Is(err, domain.ErrInvalidScope):
 		return apperrors.Validation("escopo organizacional inconsistente (unidade/departamento não pertencem ao nível acima)")
 	}
