@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"slices"
 	"testing"
 	"time"
 
@@ -69,6 +70,9 @@ func TestClienteUnicoAtendeQualquerHost(t *testing.T) {
 	if !ok || d.Cliente == uuid.Nil || d.Banco != "principal" || d.SomenteLeitura {
 		t.Fatalf("o cliente principal atende tudo: %+v %v", d, ok)
 	}
+	if c := r.Clientes(); len(c) != 1 || c[0] != d.Cliente {
+		t.Fatalf("clientes ativos: %v", c)
+	}
 }
 
 func TestVariosClientesPeloHost(t *testing.T) {
@@ -89,6 +93,9 @@ func TestVariosClientesPeloHost(t *testing.T) {
 	}
 	if _, ok := r.PorHost("desconhecido.scap.test"); ok {
 		t.Fatal("com dois clientes, host sem cadastro não entra em nenhum")
+	}
+	if c := r.Clientes(); len(c) != 2 || !slices.Contains(c, outro) {
+		t.Fatalf("clientes ativos: %v", c)
 	}
 }
 

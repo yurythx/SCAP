@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -39,6 +40,7 @@ type Resolver struct {
 	mu      sync.RWMutex
 	porHost map[string]Destino
 	unico   *Destino
+	todos   []uuid.UUID
 }
 
 // NovoResolver cria o resolvedor. Carregar precisa rodar antes do primeiro uso.
@@ -77,7 +79,9 @@ func (r *Resolver) Carregar(ctx context.Context) error {
 		return err
 	}
 	porHost := map[string]Destino{}
+	todos := make([]uuid.UUID, 0, len(linhas))
 	for _, l := range linhas {
+		todos = append(todos, l.Cliente)
 		for _, h := range l.Hosts {
 			porHost[h] = l.Destino
 		}
@@ -89,9 +93,18 @@ func (r *Resolver) Carregar(ctx context.Context) error {
 		unico = &linhas[0].Destino
 	}
 	r.mu.Lock()
-	r.porHost, r.unico = porHost, unico
+	r.porHost, r.unico, r.todos = porHost, unico, todos
 	r.mu.Unlock()
 	return nil
+}
+
+// Clientes devolve os clientes ativos: as rotinas da plataforma que
+// trabalham para todos (a carga do índice da busca, as recorrências)
+// rodam uma vez para cada um, com o contexto dele.
+func (r *Resolver) Clientes() []uuid.UUID {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return slices.Clone(r.todos)
 }
 
 // PorHost devolve o destino do host (sem porta, sem diferença de caixa).

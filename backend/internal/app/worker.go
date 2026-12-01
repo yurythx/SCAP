@@ -45,6 +45,12 @@ func NewWorker(d *Dependencies) *Worker {
 			supervised("audit_worm_export", d.Logger, audit.WORMExporter(d.DB, d.Storage, d.Config.AuditWORM.Bucket, d.Config.AuditWORM.RetentionDays, d.Logger)),
 			// Estado dos módulos: LISTEN/NOTIFY + polling.
 			supervised("kernel_watch", d.Logger, d.Kernel.Watch),
+			// Mapa dos clientes (schema controle) em dia: as rotinas que
+			// rodam para cada cliente veem os que entram e saem.
+			supervised("tenancy_watch", d.Logger, func(ctx context.Context) error {
+				d.Clientes.Escutar(ctx)
+				return nil
+			}),
 			// Workers e consumidores dos plugins (param ao desativar).
 			supervised("kernel_supervisor", d.Logger, func(ctx context.Context) error {
 				return d.Kernel.Supervise(ctx, kernel.ProcessWorker, d.consume, d.DB)

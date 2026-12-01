@@ -66,10 +66,10 @@ func (s *Service) LinkArquivo(ctx context.Context, pedido uuid.UUID, campo strin
 		return "", err
 	}
 	chave, ok := textoResposta(ficha.Pedido.Respostas, campo)
-	if ok && strings.HasPrefix(chave, prefixoArquivo(ficha.Pedido.ServicoID)+"/") {
+	if ok && modkit.DoPrefixo(ctx, chave, prefixoArquivo(ficha.Pedido.ServicoID)) {
 		return s.assinar(ctx, chave)
 	}
-	if anexoDaFicha(ficha, campo) {
+	if anexoDaFicha(ctx, ficha, campo) {
 		return s.assinar(ctx, campo)
 	}
 	return "", domain.ErrInvalido
@@ -135,7 +135,7 @@ func (s *Service) confirmarAnexos(ctx context.Context, prefixo string, arquivos 
 		if chave == "" {
 			continue
 		}
-		if s.arquivos.Store == nil || !strings.HasPrefix(chave, prefixo+"/") {
+		if s.arquivos.Store == nil || !modkit.DoPrefixo(ctx, chave, prefixo) {
 			return nil, domain.ErrInvalido
 		}
 		if _, err := modkit.ConfirmUpload(ctx, s.arquivos.Store, s.arquivos.Bucket, chave, prefixo, s.arquivos.MaxBytes, modkit.DocumentTypes); err != nil {
@@ -177,8 +177,8 @@ func prefixoMesa(pedido uuid.UUID) string {
 	return "protocolos/mesa/" + pedido.String()
 }
 
-func anexoDaFicha(ficha Ficha, chave string) bool {
-	if !strings.HasPrefix(chave, prefixoComplemento(ficha.Pedido.ID)+"/") && !strings.HasPrefix(chave, prefixoMesa(ficha.Pedido.ID)+"/") {
+func anexoDaFicha(ctx context.Context, ficha Ficha, chave string) bool {
+	if !modkit.DoPrefixo(ctx, chave, prefixoComplemento(ficha.Pedido.ID)) && !modkit.DoPrefixo(ctx, chave, prefixoMesa(ficha.Pedido.ID)) {
 		return false
 	}
 	for _, item := range ficha.Historico {

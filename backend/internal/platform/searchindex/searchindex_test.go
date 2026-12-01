@@ -10,11 +10,19 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/yurythx/scap/internal/domain/events"
 	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/search"
+	"github.com/yurythx/scap/internal/platform/tenancy"
 	"github.com/yurythx/scap/internal/platform/typesense"
 )
+
+// cli é o cliente único dos testes que não tratam de vários clientes.
+var cli = uuid.MustParse("01a22ea3-d6ed-7d3a-9b71-d6a4ebc0d093")
+
+const filtroCli = "cliente:=`01a22ea3-d6ed-7d3a-9b71-d6a4ebc0d093`"
 
 // backend é um Typesense em memória: guarda os lotes, os filtros de
 // limpeza e responde a busca com hits fixos.
@@ -67,13 +75,18 @@ type indexer struct {
 	module string
 	docs   int
 	err    error
+	vistos *[]uuid.UUID // clientes do contexto de cada carga
 }
 
 func (i indexer) Module() string { return i.module }
 func (i indexer) Search(context.Context, auth.Identity, string, int) ([]search.Result, error) {
 	return nil, nil
 }
-func (i indexer) Documents(_ context.Context, emit func(search.Document) error) error {
+func (i indexer) Documents(ctx context.Context, emit func(search.Document) error) error {
+	if i.vistos != nil {
+		c, _ := tenancy.Cliente(ctx)
+		*i.vistos = append(*i.vistos, c)
+	}
 	now := time.Unix(1700000000, 0)
 	for n := range i.docs {
 		d := search.Document{Type: "t", ID: strings.Repeat("x", n+1), Title: "T", Body: "corpo", URL: "/u"}
@@ -98,14 +111,14 @@ func (plain) Search(context.Context, auth.Identity, string, int) ([]search.Resul
 func logger() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
 
 func engine(b *backend, sources ...search.Indexer) *Engine {
-	e := New(b, "col", time.Hour, logger(), func() []search.Indexer { return sources })
+	e := New(b, "col", time.Hour, logger(), func() []search.Indexer { return sources }, func() []uuid.UUID { return []uuid.UUID{cli} })
 	e.now = func() time.Time { return time.Unix(0, 42) }
 	return e
 }
 
 func TestSchemaIndexersEQueue(t *testing.T) {
 	s := engine(&backend{}).Schema()
-	if s.Name != "col" || len(s.Fields) != 8 {
+	if s.Name != "col" || len(s.Fields) != 9 {
 		t.Fatalf("schema: %+v", s)
 	}
 	idx := Indexers([]search.Provider{plain{}, indexer{module: "wiki"}})
@@ -128,14 +141,42 @@ func TestSyncGravaEmLotesEApagaGeracaoAnterior(t *testing.T) {
 		t.Fatalf("esperado um lote cheio e um resto, veio %d lotes", len(b.imported))
 	}
 	first := b.imported[0][0]
-	if first["id"] != "wiki:t:x" || first["geracao"] != int64(42) || first["updated_at"] != int64(1700000000) {
+	if first["id"] != cli.String()+":wiki:t:x" || first["cliente"] != cli.String() || first["geracao"] != int64(42) || first["updated_at"] != int64(1700000000) {
 		t.Fatalf("documento: %+v", first)
 	}
 	if _, ok := b.imported[0][1]["updated_at"]; ok {
 		t.Fatal("sem UpdatedAt o campo não vai")
 	}
-	if len(b.deleted) != 1 || b.deleted[0] != "module:=`wiki` && geracao:<42" {
+	if len(b.deleted) != 1 || b.deleted[0] != filtroCli+" && module:=`wiki` && geracao:<42" {
 		t.Fatalf("limpeza: %v", b.deleted)
+	}
+}
+
+// Uma carga por cliente, cada uma com o contexto do cliente; a falha de
+// um não impede o outro.
+func TestSyncPorCliente(t *testing.T) {
+	a, b2 := uuid.New(), uuid.New()
+	b := &backend{}
+	e := engine(b)
+	e.clientes = func() []uuid.UUID { return []uuid.UUID{a, b2} }
+	var vistos []uuid.UUID
+	n, err := e.Sync(context.Background(), indexer{module: "wiki", docs: 2, vistos: &vistos})
+	if err != nil || n != 4 || len(vistos) != 2 || vistos[0] != a || vistos[1] != b2 {
+		t.Fatalf("n=%d err=%v vistos=%v", n, err, vistos)
+	}
+	if b.imported[0][0]["cliente"] != a.String() || b.imported[1][0]["cliente"] != b2.String() ||
+		b.imported[0][0]["id"] == b.imported[1][0]["id"] {
+		t.Fatalf("documentos por cliente: %v / %v", b.imported[0][0], b.imported[1][0])
+	}
+	if len(b.deleted) != 2 || !strings.HasPrefix(b.deleted[1], "cliente:=`"+b2.String()+"`") {
+		t.Fatalf("limpeza só do cliente: %v", b.deleted)
+	}
+
+	b = &backend{deleteErr: errors.New("delete")}
+	e = engine(b)
+	e.clientes = func() []uuid.UUID { return []uuid.UUID{a, b2} }
+	if _, err := e.Sync(context.Background(), indexer{module: "wiki", docs: 1}); err == nil || len(b.imported) != 2 {
+		t.Fatalf("o segundo cliente carrega mesmo com a falha do primeiro: %v %d", err, len(b.imported))
 	}
 }
 
@@ -233,11 +274,15 @@ func TestSearch(t *testing.T) {
 		{TextMatch: 50, Document: map[string]any{"module": "wiki", "type": "pagina", "ref": "01.03", "title": "Página", "body": strings.Repeat("a ", 200), "url": "/wiki/01.03", "updated_at": float64(1700000000)}},
 		{TextMatch: 100, Document: map[string]any{"module": "wiki", "type": "modelo", "ref": "m1", "title": "Modelo"}},
 	}}
+	if _, err := engine(b).Search(ctx, "página", []string{"wiki"}, 5); !errors.Is(err, ErrSemCliente) {
+		t.Fatalf("sem cliente não se consulta o índice: %v", err)
+	}
+	ctx = tenancy.ComCliente(ctx, cli)
 	res, err := engine(b).Search(ctx, "página", []string{"wiki"}, 5)
 	if err != nil || len(res) != 2 {
 		t.Fatalf("res=%v err=%v", res, err)
 	}
-	if b.search.FilterBy != "module:[`wiki`]" || b.search.PerPage != 5 || b.search.QueryBy != "title,body" {
+	if b.search.FilterBy != filtroCli+" && module:[`wiki`]" || b.search.PerPage != 5 || b.search.QueryBy != "title,body" {
 		t.Fatalf("parâmetros: %+v", b.search)
 	}
 	if res[0].Score != 0.5 || res[1].Score != 1 || res[0].ID != "01.03" || res[0].URL != "/wiki/01.03" {

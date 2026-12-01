@@ -211,7 +211,7 @@ func build(ctx context.Context, cfg *config.Config, component string) (*Dependen
 
 	if ts := cfg.Typesense; ts.Enabled() {
 		d.SearchIndex = searchindex.New(typesense.New(ts.URL, ts.APIKey, ts.Timeout), ts.Collection, ts.SyncInterval, logger,
-			func() []search.Indexer { return searchindex.Indexers(d.Kernel.SearchProviders()) })
+			func() []search.Indexer { return searchindex.Indexers(d.Kernel.SearchProviders()) }, d.Clientes.Clientes)
 	}
 
 	// ---- Kernel: registro dos plugins, estado e topologia ----

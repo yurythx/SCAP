@@ -75,9 +75,17 @@ Este é o trabalho que sai caro se for deixado para depois.
 ## Notas de implementação
 
 - **Variável gravada na entrega da conexão (2026-11-30).** O cliente vai para a conexão pelo gancho `PrepareConn` do pgxpool (`tenancy.PrepararPool`), regravado a cada entrega com o contexto de quem pediu (vazio sem cliente). Isso cobre as transações e as leituras fora de transação de todos os módulos sem reescrevê-los. Quando o PgBouncer entrar, vira `SET LOCAL` na abertura da transação.
-- **Host do navegador.** O frontend chama a API por dentro (`api:8080`), então o cliente vem do `X-Forwarded-Host`. Com um cliente só, qualquer host cai nele. Antes do segundo cliente, o BFF do Next.js passa a repassar o host do navegador. O cabeçalho pode ser forjado e isso é aceito: nas rotas autenticadas, o token tem de ser do mesmo cliente.
+- **Host do navegador.** O frontend chama a API por dentro (`api:8080`), então o cliente vem do `X-Forwarded-Host`. Com um cliente só, qualquer host cai nele. Desde 2026-11-30 o BFF do Next.js repassa o host do navegador (`forwardedHost`) no proxy autenticado, no proxy público, no login e nos Server Components autenticados. Ficam sem ele, até o segundo cliente: as buscas públicas em Server Component, que usam cache ISR e precisam de cache por host, e o refresh da sessão, que roda sem a requisição. O cabeçalho pode ser forjado e isso é aceito: nas rotas autenticadas, o token tem de ser do mesmo cliente.
 
 - **Sessão amarrada ao cliente (2026-11-30).** O token local leva o cliente (claim `cli`), e o middleware o recusa em outro cliente. O token do Keycloak vale se o emissor é o `controle.clientes.emissor_sso` do cliente; vazio = o emissor da instalação. Sessões locais anteriores (sem `cli`) deixam de valer no deploy. Aceitar vários realms ao mesmo tempo (o verificador por emissor e o login do frontend por cliente) entra com o segundo cliente que tiver SSO próprio. A credencial de máquina (agente de inventário) ganha cliente com a etapa das tabelas.
+
+- **Eventos e WebSocket (2026-11-30).** A linha do outbox e o envelope do evento levam o cliente; o consumidor põe o cliente do evento no contexto do handler, e a difusão em tempo real vai para o tópico `broadcast:<cliente>`.
+
+- **Arquivos (2026-11-30).** Objeto novo vai para `c/<cliente>/<prefixo do módulo>/AAAA/MM/<uuid>.<ext>` (`modkit.PrefixoDoCliente`), e a confirmação do envio exige o prefixo do cliente da requisição. A chave sem cliente continua aceita: são os objetos de antes do multicliente, todos do primeiro cliente, ainda referenciados no banco, com nome aleatório que não se adivinha. A ferramenta de exportar ou mover um cliente leva esses objetos para a pasta dele.
+
+- **Busca (2026-11-30).** Cada documento do Typesense leva o cliente (coleção `scap_busca_v2`). A carga roda uma vez por cliente ativo, com o contexto dele, e a limpeza da geração antiga fica restrita ao cliente. A consulta filtra pelo cliente da requisição; sem cliente, o índice não é consultado e a busca volta ao Postgres.
+
+- **Rotinas periódicas.** As rotinas dos módulos que não vêm de fila passam a rodar por cliente junto com o RLS, decididas uma a uma: as que consomem fila já recebem o cliente no evento e não podem ser duplicadas.
 
 ## Consequências
 

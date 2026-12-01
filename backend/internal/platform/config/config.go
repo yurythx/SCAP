@@ -524,7 +524,7 @@ func Load() (*Config, error) {
 		Typesense: TypesenseConfig{
 			URL:          l.str("TYPESENSE_URL", false, ""),
 			APIKey:       l.secret("TYPESENSE_API_KEY", false, ""),
-			Collection:   l.str("TYPESENSE_COLLECTION", false, "scap_busca_v1"),
+			Collection:   l.str("TYPESENSE_COLLECTION", false, "scap_busca_v2"),
 			Timeout:      l.durationVal("TYPESENSE_TIMEOUT", 2*time.Second),
 			SyncInterval: l.durationVal("TYPESENSE_SYNC_INTERVAL", 10*time.Minute),
 		},

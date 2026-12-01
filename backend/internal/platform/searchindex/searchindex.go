@@ -10,22 +10,34 @@
 //
 // A API só consulta (Search). Se o Typesense falhar, a Busca Global volta
 // à busca do Postgres de cada módulo.
+//
+// Multicliente (ADR 093): cada documento leva o cliente; a carga roda uma
+// vez por cliente ativo, com o contexto dele (o banco devolve só os dados
+// dele), e a consulta filtra pelo cliente da requisição.
 package searchindex
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/yurythx/scap/internal/domain/events"
 	"github.com/yurythx/scap/internal/platform/messaging"
 	"github.com/yurythx/scap/internal/platform/modkit"
 	"github.com/yurythx/scap/internal/platform/search"
+	"github.com/yurythx/scap/internal/platform/tenancy"
 	"github.com/yurythx/scap/internal/platform/typesense"
 )
+
+// ErrSemCliente: consulta sem cliente no contexto. Não se consulta o
+// índice de todos; a Busca Global volta ao Postgres.
+var ErrSemCliente = errors.New("searchindex: consulta sem cliente")
 
 // batchSize é o tamanho de cada lote do import.
 const batchSize = 500
@@ -44,16 +56,18 @@ type Engine struct {
 	collection string
 	logger     *slog.Logger
 	sources    func() []search.Indexer
+	clientes   func() []uuid.UUID
 	interval   time.Duration
 	debounce   time.Duration
 	dirty      chan string
 	now        func() time.Time
 }
 
-// New cria o Engine. sources devolve os Indexers dos módulos ATIVOS.
-func New(ts Backend, collection string, interval time.Duration, logger *slog.Logger, sources func() []search.Indexer) *Engine {
+// New cria o Engine. sources devolve os Indexers dos módulos ATIVOS;
+// clientes, os clientes ativos.
+func New(ts Backend, collection string, interval time.Duration, logger *slog.Logger, sources func() []search.Indexer, clientes func() []uuid.UUID) *Engine {
 	return &Engine{
-		ts: ts, collection: collection, logger: logger, sources: sources,
+		ts: ts, collection: collection, logger: logger, sources: sources, clientes: clientes,
 		interval: interval, debounce: 2 * time.Second, dirty: make(chan string, 64), now: time.Now,
 	}
 }
@@ -64,6 +78,7 @@ func New(ts Backend, collection string, interval time.Duration, logger *slog.Log
 func (e *Engine) Schema() typesense.Schema {
 	noIndex := false
 	return typesense.Schema{Name: e.collection, Fields: []typesense.Field{
+		{Name: "cliente", Type: "string", Facet: true},
 		{Name: "module", Type: "string", Facet: true},
 		{Name: "type", Type: "string", Facet: true},
 		{Name: "ref", Type: "string"},
@@ -173,9 +188,22 @@ func (e *Engine) syncLogged(ctx context.Context, idx search.Indexer) {
 	e.logger.Info("searchindex: módulo indexado", slog.String("module", idx.Module()), slog.Int("documentos", n), slog.Duration("duracao", time.Since(start)))
 }
 
-// Sync grava todo o conteúdo de um módulo numa geração nova e apaga o que
-// sobrou da anterior. Devolve quantos documentos foram gravados.
+// Sync recarrega o módulo para cada cliente ativo. A falha de um cliente
+// não impede os demais. Devolve quantos documentos foram gravados.
 func (e *Engine) Sync(ctx context.Context, idx search.Indexer) (int, error) {
+	total := 0
+	var errs []error
+	for _, c := range e.clientes() {
+		n, err := e.syncCliente(tenancy.ComCliente(ctx, c), c, idx)
+		total += n
+		errs = append(errs, err)
+	}
+	return total, errors.Join(errs...)
+}
+
+// syncCliente grava todo o conteúdo do módulo para um cliente numa
+// geração nova e apaga o que sobrou da anterior desse cliente.
+func (e *Engine) syncCliente(ctx context.Context, cliente uuid.UUID, idx search.Indexer) (int, error) {
 	module := idx.Module()
 	gen := e.now().UnixNano()
 	batch := make([]map[string]any, 0, batchSize)
@@ -186,7 +214,7 @@ func (e *Engine) Sync(ctx context.Context, idx search.Indexer) (int, error) {
 	}
 	n := 0
 	err := idx.Documents(ctx, func(d search.Document) error {
-		batch = append(batch, document(module, d, gen))
+		batch = append(batch, document(cliente, module, d, gen))
 		n++
 		if len(batch) == batchSize {
 			return flush()
@@ -199,18 +227,19 @@ func (e *Engine) Sync(ctx context.Context, idx search.Indexer) (int, error) {
 	if err != nil {
 		// Sem apagar nada: o índice fica com a carga anterior (mais o que
 		// já entrou desta) até a próxima.
-		return n, fmt.Errorf("searchindex: carga de %s: %w", module, err)
+		return n, fmt.Errorf("searchindex: carga de %s (cliente %s): %w", module, cliente, err)
 	}
-	filter := "module:=" + typesense.Quote(module) + " && geracao:<" + strconv.FormatInt(gen, 10)
+	filter := "cliente:=" + typesense.Quote(cliente.String()) + " && module:=" + typesense.Quote(module) +
+		" && geracao:<" + strconv.FormatInt(gen, 10)
 	if _, err := e.ts.DeleteByFilter(ctx, e.collection, filter); err != nil {
-		return n, fmt.Errorf("searchindex: limpeza de %s: %w", module, err)
+		return n, fmt.Errorf("searchindex: limpeza de %s (cliente %s): %w", module, cliente, err)
 	}
 	return n, nil
 }
 
-func document(module string, d search.Document, gen int64) map[string]any {
+func document(cliente uuid.UUID, module string, d search.Document, gen int64) map[string]any {
 	doc := map[string]any{
-		"id": module + ":" + d.Type + ":" + d.ID, "module": module, "type": d.Type, "ref": d.ID,
+		"id": cliente.String() + ":" + module + ":" + d.Type + ":" + d.ID, "cliente": cliente.String(), "module": module, "type": d.Type, "ref": d.ID,
 		"title": d.Title, "body": d.Body, "url": d.URL, "geracao": gen,
 	}
 	if d.UpdatedAt != nil {
@@ -219,11 +248,17 @@ func document(module string, d search.Document, gen int64) map[string]any {
 	return doc
 }
 
-// Search consulta o índice nos módulos informados. A pontuação é a do
-// Typesense normalizada para 0..1 (1 = melhor resultado da consulta).
+// Search consulta o índice nos módulos informados, só nos documentos do
+// cliente da requisição. A pontuação é a do Typesense normalizada para
+// 0..1 (1 = melhor resultado da consulta).
 func (e *Engine) Search(ctx context.Context, q string, modules []string, limit int) ([]search.Result, error) {
+	cliente, ok := tenancy.Cliente(ctx)
+	if !ok {
+		return nil, ErrSemCliente
+	}
 	res, err := e.ts.Search(ctx, e.collection, typesense.SearchParams{
-		Q: q, QueryBy: "title,body", Weights: "3,1", FilterBy: typesense.In("module", modules), PerPage: limit,
+		Q: q, QueryBy: "title,body", Weights: "3,1", PerPage: limit,
+		FilterBy: "cliente:=" + typesense.Quote(cliente.String()) + " && " + typesense.In("module", modules),
 	})
 	if err != nil {
 		return nil, err

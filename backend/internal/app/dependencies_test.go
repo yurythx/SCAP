@@ -259,7 +259,7 @@ func TestWorkerRunsAllProcessorsUntilCancelled(t *testing.T) {
 	}
 	t.Cleanup(d.Close)
 	w := NewWorker(d)
-	if len(w.processors) != 7 {
+	if len(w.processors) != 8 {
 		t.Fatalf("processors = %d", len(w.processors))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
@@ -495,7 +495,7 @@ func TestBuildComIndiceDaBusca(t *testing.T) {
 		t.Fatalf("índice sem módulo público: %v %v", d.SearchIndex, d.indexedModules())
 	}
 	w := NewWorker(d)
-	if len(w.processors) != 9 {
+	if len(w.processors) != 10 {
 		t.Fatalf("processors = %d", len(w.processors))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
