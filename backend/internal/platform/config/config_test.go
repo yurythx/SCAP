@@ -193,14 +193,15 @@ func TestLoad_ProductionRejectsExampleDBPassword(t *testing.T) {
 	t.Setenv("APP_ENV", "production")
 	t.Setenv("MINIO_ACCESS_KEY", "nova-prod-access")
 	t.Setenv("MINIO_SECRET_KEY", "nova-prod-secret-strong-value")
-	t.Setenv("DB_PASSWORD", exampleDBPassword)
-
-	_, err := Load()
-	if err == nil {
-		t.Fatal("Load() deveria recusar produção com DB_PASSWORD igual ao valor de .env.example")
-	}
-	if !contains(err.Error(), "DB_PASSWORD") {
-		t.Errorf("erro deveria citar DB_PASSWORD: %v", err)
+	for _, senha := range []string{exampleDBPassword, exampleAppDBPassword} {
+		t.Setenv("DB_PASSWORD", senha)
+		_, err := Load()
+		if err == nil {
+			t.Fatalf("Load() deveria recusar produção com DB_PASSWORD=%s (valor de .env.example)", senha)
+		}
+		if !contains(err.Error(), "DB_PASSWORD") {
+			t.Errorf("erro deveria citar DB_PASSWORD: %v", err)
+		}
 	}
 }
 

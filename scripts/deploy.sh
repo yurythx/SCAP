@@ -97,6 +97,15 @@ fi
 # O valor do .env.example é público e a API recusa subir com ele. Só troca
 # o que nunca serviu em produção: uma chave real já embrulha as senhas do
 # cofre e não pode mudar.
+# Papel da API e do worker no Postgres, sem superusuário (RLS, ADR 093). O
+# migrate cria o papel com esta senha; trocar a senha só exige novo deploy.
+if ! grep -q '^DB_APP_USER=.' .env; then
+  set_kv DB_APP_USER scap_app
+fi
+if ! grep -q '^DB_APP_PASSWORD=.' .env || grep -q '^DB_APP_PASSWORD=dev-change-this' .env; then
+  log "Gerando DB_APP_PASSWORD (papel da aplicação no Postgres)"
+  set_kv DB_APP_PASSWORD "$(openssl rand -hex 32)"
+fi
 # Token do Alertmanager na entrada de eventos do atendimento (ADR 067).
 if ! grep -q '^ATENDIMENTO_EVENTOS_TOKEN=.' .env; then
   log "Gerando ATENDIMENTO_EVENTOS_TOKEN (alertas do monitoramento)"

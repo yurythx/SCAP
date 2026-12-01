@@ -2,8 +2,11 @@
 //
 //	migrate up | down | down-to <versão> | status | redo | version| down | status | redo | version
 //
-// Usa as mesmas variáveis DB_* da API (config.LoadDatabase). No
-// docker-compose roda como serviço one-shot antes da API e do worker.
+// Usa as mesmas variáveis DB_* da API (config.LoadDatabase), com o dono
+// das tabelas. No docker-compose roda como serviço one-shot antes da API e
+// do worker. Com DB_APP_USER e DB_APP_PASSWORD, depois de migrar garante o
+// papel com que a API e o worker conectam (sem superusuário, sujeito ao
+// RLS — ADR 093).
 package main
 
 import (
@@ -11,12 +14,14 @@ import (
 	"database/sql"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
 	"github.com/yurythx/scap/internal/platform/config"
+	"github.com/yurythx/scap/internal/platform/database"
 	"github.com/yurythx/scap/migrations"
 )
 
@@ -61,5 +66,16 @@ func run(cmd string, args []string) error {
 	if err := goose.SetDialect("postgres"); err != nil {
 		return err
 	}
-	return goose.RunContext(context.Background(), cmd, db, ".", args...)
+	if err := goose.RunContext(context.Background(), cmd, db, ".", args...); err != nil {
+		return err
+	}
+	papel, senha := os.Getenv("DB_APP_USER"), os.Getenv("DB_APP_PASSWORD")
+	if papel == "" || senha == "" || !(strings.HasPrefix(cmd, "up") || cmd == "redo") {
+		return nil
+	}
+	if err := database.GarantirPapelDaAplicacao(context.Background(), db, papel, senha); err != nil {
+		return err
+	}
+	fmt.Println("migrate: papel da aplicação", papel, "em dia")
+	return nil
 }

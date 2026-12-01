@@ -192,6 +192,10 @@ services:
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3002}
       DB_PORT: 5432
       DB_HOST: postgres
+      # Papel da aplicação (sem superusuário, sujeito ao RLS — ADR 093);
+      # o dono das tabelas fica só com o migrate.
+      DB_USER: ${DB_APP_USER:-scap_app}
+      DB_PASSWORD: ${DB_APP_PASSWORD:?DB_APP_PASSWORD must be set}
       RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-scap}:${RABBITMQ_DEFAULT_PASS}@rabbitmq:5672/${RABBITMQ_DEFAULT_VHOST:-scap}
       REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD must be set}@redis:6379/0
       MINIO_ENDPOINT: minio:9000
@@ -246,6 +250,8 @@ services:
       WORKER_METRICS_PORT: ${WORKER_METRICS_PORT:-9102}
       DB_PORT: 5432
       DB_HOST: postgres
+      DB_USER: ${DB_APP_USER:-scap_app}
+      DB_PASSWORD: ${DB_APP_PASSWORD:?DB_APP_PASSWORD must be set}
       RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-scap}:${RABBITMQ_DEFAULT_PASS}@rabbitmq:5672/${RABBITMQ_DEFAULT_VHOST:-scap}
       REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD must be set}@redis:6379/0
       MINIO_ENDPOINT: minio:9000

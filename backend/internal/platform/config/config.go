@@ -631,7 +631,9 @@ func Load() (*Config, error) {
 		if cfg.MinIO.SecretKey == insecureMinioSecretKey {
 			weak = append(weak, "MINIO_SECRET_KEY")
 		}
-		if cfg.Database.Password == exampleDBPassword {
+		// No compose, a API e o worker recebem em DB_PASSWORD a senha do
+		// papel da aplicação (DB_APP_PASSWORD).
+		if cfg.Database.Password == exampleDBPassword || cfg.Database.Password == exampleAppDBPassword {
 			weak = append(weak, "DB_PASSWORD")
 		}
 		if strings.Contains(cfg.RabbitMQ.URL, exampleRabbitMQPassword) {
@@ -677,6 +679,7 @@ const (
 	// público, então valem a mesma checagem de produção que os defaults do
 	// MinIO acima. Ver o comentário em Load().
 	exampleDBPassword       = "dev-change-this-db-password"
+	exampleAppDBPassword    = "dev-change-this-app-db-password"
 	exampleRabbitMQPassword = "dev-change-this-rabbitmq-password"
 	exampleRedisPassword    = "dev-change-this-redis-password"
 	exampleTypesenseKey     = "dev-change-this-typesense-key"
