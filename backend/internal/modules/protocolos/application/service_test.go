@@ -510,7 +510,7 @@ func TestRamosRestantes(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.agenda = nil
-	if _, err := s.Abrir(ctx, Abertura{ServicoID: serv.ID, Nome: "Maria Souza", CPF: "12345678900", Data: "2026-11-15", Hora: "08:00"}, false); err == nil {
+	if _, err := s.Abrir(ctx, Abertura{ServicoID: serv.ID, Nome: "Maria Souza", CPF: "12345678900", Data: "2026-11-08", Hora: "08:00"}, false); err == nil {
 		t.Fatal("dia")
 	}
 	m.faltas, m.ultima = 2, time.Date(2026, 11, 16, 0, 0, 0, 0, domain.Fuso())
@@ -711,7 +711,7 @@ func TestFechaRamos(t *testing.T) {
 		t.Fatal("busca")
 	}
 	m.falha = ""
-	if _, err := s.Abrir(ctx, Abertura{ServicoID: serv.ID, Nome: "Maria Souza", CPF: "12345678900", Data: "2026-11-15", Hora: "08:00"}, false); err == nil {
+	if _, err := s.Abrir(ctx, Abertura{ServicoID: serv.ID, Nome: "Maria Souza", CPF: "12345678900", Data: "2026-11-08", Hora: "08:00"}, false); err == nil {
 		t.Fatal("passado")
 	}
 	marcado.Agenda.Dias = []int{2}
