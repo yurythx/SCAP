@@ -31,3 +31,20 @@ export function forwardedFor(h: HeaderSource): Record<string, string> {
   const xff = read(h, "x-forwarded-for")?.trim();
   return xff ? { "X-Forwarded-For": xff } : {};
 }
+
+/**
+ * Cabeçalho X-Forwarded-Host para repassar à API: o host que o navegador
+ * pediu. A API descobre por ele de qual cliente (órgão) é a requisição
+ * (ADR 093). Atrás do proxy de borda confiável vale o X-Forwarded-Host
+ * dele (o primeiro da lista); sem proxy, o Host da requisição. Forjar o
+ * host não dá acesso a nada: nas rotas autenticadas o token tem de ser do
+ * mesmo cliente.
+ */
+export function forwardedHost(h: HeaderSource): Record<string, string> {
+  const fwd =
+    process.env.TRUST_PROXY_HEADERS === "true"
+      ? read(h, "x-forwarded-host")?.split(",")[0]?.trim()
+      : undefined;
+  const host = fwd || read(h, "host")?.trim();
+  return host ? { "X-Forwarded-Host": host } : {};
+}

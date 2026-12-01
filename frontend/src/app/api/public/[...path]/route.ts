@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { BACKEND_INTERNAL_URL } from "@/lib/api/backendUrl";
-import { forwardedFor } from "@/lib/api/clientIp";
+import { forwardedFor, forwardedHost } from "@/lib/api/clientIp";
 
 // Proxy BFF ANÔNIMO — só para as rotas públicas do backend, numa
 // allowlist explícita (método + prefixo). Qualquer outra rota responde
@@ -46,6 +46,7 @@ async function forward(req: NextRequest, path: string[]): Promise<NextResponse> 
     "Content-Type": req.headers.get("content-type") ?? "application/json",
     "X-Request-ID": req.headers.get("x-request-id") ?? crypto.randomUUID(),
     ...forwardedFor(req.headers),
+    ...forwardedHost(req.headers),
   };
   // O documento liberado (ADR 038) abre em fluxo: o pdf.js pede trechos.
   const range = req.headers.get("range");

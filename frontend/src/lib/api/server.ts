@@ -1,6 +1,9 @@
 import "server-only";
 
+import { headers } from "next/headers";
 import type { ZodType } from "zod";
+
+import { forwardedHost } from "@/lib/api/clientIp";
 
 import { getServerToken } from "@/lib/auth/serverToken";
 import { accessTokenUsable } from "@/lib/auth/tokenState";
@@ -30,6 +33,16 @@ interface Envelope<T> {
   meta?: unknown;
 }
 
+// Host do navegador para a API resolver o cliente (ADR 093). Fora de uma
+// requisição (testes, build), não há cabeçalhos: vai sem ele.
+async function hostDoNavegador(): Promise<Record<string, string>> {
+  try {
+    return forwardedHost(await headers());
+  } catch {
+    return {};
+  }
+}
+
 export async function serverApiGet<T>(
   path: string,
   schema?: ZodType<T>,
@@ -47,7 +60,7 @@ export async function serverApiGet<T>(
   let res: Response;
   try {
     res = await fetch(targetUrl, {
-      headers: { Authorization: `Bearer ${token.accessToken}` },
+      headers: { Authorization: `Bearer ${token.accessToken}`, ...(await hostDoNavegador()) },
       // Cada página decide sua própria estratégia de cache via
       // fetch/revalidate se precisar — o padrão aqui é sempre buscar
       // dados frescos, consistente com o que useEffect+fetch já fazia

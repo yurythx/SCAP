@@ -3,7 +3,7 @@ import type { JWT } from "next-auth/jwt";
 import CredentialsProvider from "next-auth/providers/credentials";
 import KeycloakProvider from "next-auth/providers/keycloak";
 
-import { forwardedFor } from "@/lib/api/clientIp";
+import { forwardedFor, forwardedHost } from "@/lib/api/clientIp";
 import { RENEW_WINDOW_MS } from "@/lib/auth/sessionTiming";
 import { BACKEND_INTERNAL_URL } from "@/lib/env";
 
@@ -175,7 +175,11 @@ export const authOptions: NextAuthOptions = {
             // Sem o IP do visitante, a API via este servidor como a origem de
             // TODOS os logins: o limite (10/min) e o bloqueio por IP viravam
             // um balde só para a organização inteira.
-            headers: { "Content-Type": "application/json", ...forwardedFor(req?.headers) },
+            headers: {
+              "Content-Type": "application/json",
+              ...forwardedFor(req?.headers),
+              ...forwardedHost(req?.headers),
+            },
             body: JSON.stringify({
               username: credentials.username,
               password: credentials.password,
