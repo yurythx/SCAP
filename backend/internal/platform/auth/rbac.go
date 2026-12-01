@@ -11,6 +11,10 @@ import "strings"
 const (
 	RoleAdmin RoleName = "nova-admin"
 	RoleUser  RoleName = "nova-user"
+	// RoleOperador opera a plataforma (SSO, envio para SIEM, módulos) numa
+	// instalação com vários clientes; com um cliente só, o administrador
+	// dele já opera (ADR 093).
+	RoleOperador RoleName = "scap-plataforma"
 )
 
 type RoleName = string

@@ -35,6 +35,7 @@ func Middleware(resolver *Resolver, logger *slog.Logger) func(http.Handler) http
 				return
 			}
 			ctx := ComEmissor(ComCliente(r.Context(), destino.Cliente), destino.EmissorSSO)
+			ctx = ComInstalacaoDeUmCliente(ctx, destino.Unico)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}

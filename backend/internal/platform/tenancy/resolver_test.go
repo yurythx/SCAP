@@ -30,6 +30,7 @@ func resolverDeTeste(t *testing.T) (*Resolver, *pgxpool.Pool) {
 // clienteExtra cria um cliente com os hosts dados e o apaga no fim.
 func clienteExtra(t *testing.T, pool *pgxpool.Pool, hosts ...string) uuid.UUID {
 	t.Helper()
+	dbtest.ExigeDono(t)
 	ctx := context.Background()
 	var id uuid.UUID
 	if err := pool.QueryRow(ctx, `INSERT INTO controle.clientes (nome) VALUES ('Órgão de teste') RETURNING id`).Scan(&id); err != nil {
@@ -59,7 +60,7 @@ func esperar(t *testing.T, cond func() bool) {
 }
 
 func TestClienteUnicoAtendeQualquerHost(t *testing.T) {
-	r, _ := resolverDeTeste(t)
+	r, pool := resolverDeTeste(t)
 	if _, ok := r.PorHost("qualquer.coisa"); ok {
 		t.Fatal("antes de carregar, ninguém")
 	}
@@ -67,11 +68,26 @@ func TestClienteUnicoAtendeQualquerHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	d, ok := r.PorHost("scap.exemplo.gov.br")
-	if !ok || d.Cliente == uuid.Nil || d.Banco != "principal" || d.SomenteLeitura {
+	if !ok || d.Cliente == uuid.Nil || d.Banco != "principal" || d.SomenteLeitura || !d.Unico {
 		t.Fatalf("o cliente principal atende tudo: %+v %v", d, ok)
 	}
 	if c := r.Clientes(); len(c) != 1 || c[0] != d.Cliente {
 		t.Fatalf("clientes ativos: %v", c)
+	}
+	// Com o domínio cadastrado (como em produção), o host dele também vem
+	// marcado como instalação de um cliente só.
+	dbtest.ExigeDono(t) // cadastra domínio no controle
+	if _, err := pool.Exec(context.Background(), `INSERT INTO controle.dominios (host, cliente_id) VALUES ('unico.scap.test', $1)`, d.Cliente); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM controle.dominios WHERE host = 'unico.scap.test'`)
+	})
+	if err := r.Carregar(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if d, ok := r.PorHost("unico.scap.test"); !ok || !d.Unico {
+		t.Fatalf("domínio do cliente único: %+v %v", d, ok)
 	}
 }
 
@@ -88,7 +104,7 @@ func TestVariosClientesPeloHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	d, ok := r.PorHost(" ORGAO-B.scap.test:443 ")
-	if !ok || d.Cliente != outro || !d.SomenteLeitura || d.EmissorSSO != "https://sso.b.test/realms/b" {
+	if !ok || d.Cliente != outro || !d.SomenteLeitura || d.EmissorSSO != "https://sso.b.test/realms/b" || d.Unico {
 		t.Fatalf("host com porta e maiúsculas: %+v %v", d, ok)
 	}
 	if _, ok := r.PorHost("desconhecido.scap.test"); ok {

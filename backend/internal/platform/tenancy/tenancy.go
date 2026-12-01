@@ -17,6 +17,7 @@ const (
 	clienteKey ctxKey = iota
 	sistemaKey
 	emissorKey
+	unicoKey
 )
 
 // ComCliente devolve um contexto da requisição de um cliente: as conexões
@@ -41,6 +42,19 @@ func ComEmissor(ctx context.Context, emissor string) context.Context {
 func Emissor(ctx context.Context) string {
 	e, _ := ctx.Value(emissorKey).(string)
 	return e
+}
+
+// ComInstalacaoDeUmCliente marca a requisição de uma instalação com um
+// cliente só (o middleware põe; ver Destino.Unico).
+func ComInstalacaoDeUmCliente(ctx context.Context, unico bool) context.Context {
+	return context.WithValue(ctx, unicoKey, unico)
+}
+
+// InstalacaoDeUmCliente informa se a requisição é de uma instalação com um
+// cliente só: nela, o administrador do cliente opera a plataforma.
+func InstalacaoDeUmCliente(ctx context.Context) bool {
+	u, _ := ctx.Value(unicoKey).(bool)
+	return u
 }
 
 // ComoSistema marca o contexto de uma rotina da plataforma que atravessa

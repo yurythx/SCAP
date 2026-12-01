@@ -4,6 +4,7 @@
 //	clientes criar   -nome "Prefeitura de X" -host x.scap.gov.br [-host ...] [-emissor https://sso/realms/x]
 //	clientes dominio -id <uuid> -host outro.scap.gov.br
 //	clientes exportar -id <uuid> -dir /caminho
+//	clientes importar -dir /caminho   (recria o cliente exportado; confere os totais)
 //	clientes apagar  -id <uuid> -confirmar "<nome exato>"
 //
 // Precisa do dono das tabelas (as variáveis DB_* do migrate): o papel da
@@ -118,6 +119,25 @@ func run(args []string) error {
 			return err
 		}
 		fmt.Printf("exportado: %d tabelas com linhas em %s\n", n, *dir)
+		return nil
+
+	case "importar":
+		dir := fs.String("dir", "", "pasta com a exportação (cliente.json e os CSV)")
+		if err := fs.Parse(resto); err != nil {
+			return err
+		}
+		if *dir == "" {
+			return errors.New("importar precisa de -dir <pasta>")
+		}
+		totais, err := tenancy.ImportarCliente(ctx, pool, *dir)
+		if err != nil {
+			return err
+		}
+		var linhas int64
+		for _, n := range totais {
+			linhas += n
+		}
+		fmt.Printf("importado: %d tabelas, %d linhas, totais conferidos\n", len(totais), linhas)
 		return nil
 
 	case "apagar":

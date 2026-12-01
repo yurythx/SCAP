@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
@@ -157,6 +158,24 @@ func RequirePermission(logger *slog.Logger, permission Permission) func(http.Han
 			}
 			if !HasPermission(identity, permission) {
 				httputil.WriteError(w, r, logger, apperrors.Forbidden("insufficient permission: "+string(permission)))
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+// RequireOperador protege a configuração da plataforma, comum a todos os
+// clientes (SSO, envio para SIEM, módulos): vem depois de RequirePermission
+// e só deixa passar a instalação de um cliente só (o administrador dele
+// opera) ou quem tem o papel RoleOperador (ADR 093).
+func RequireOperador(logger *slog.Logger) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			identity, _ := IdentityFromContext(r.Context())
+			if !tenancy.InstalacaoDeUmCliente(r.Context()) && !slices.Contains(identity.Roles, RoleOperador) {
+				httputil.WriteError(w, r, logger, apperrors.Forbidden(
+					"esta configuração vale para todos os órgãos da instalação: só o operador da plataforma a altera"))
 				return
 			}
 			next.ServeHTTP(w, r)

@@ -486,6 +486,39 @@ memória e a geração caiu a 0,3 palavra/s — use ≥ 8 GB, uma máquina
 dedicada (a conexão "IA local" aceita qualquer endereço da rede, ex.
 `http://<servidor-ia>:11434`) ou um fornecedor externo.
 
+## Clientes (órgãos) na mesma instalação
+
+Cada órgão atendido é um **cliente** (ADR 089 e ADR 093). Os dados de um
+nunca aparecem para outro: o banco aplica RLS em modo estrito, e a API e o
+worker conectam com o papel `scap_app`, que não pode contornar a regra. O
+`migrate` cria esse papel com a senha `DB_APP_PASSWORD`, que o `deploy.sh`
+gera.
+
+```bash
+make prod-clientes ARGS="listar"
+make prod-clientes ARGS='criar -nome "Câmara de X" -host camara.x.gov.br'
+make prod-clientes ARGS="dominio -id <uuid> -host outro.x.gov.br"
+make prod-clientes ARGS="exportar -id <uuid> -dir /tmp/export-x"
+make prod-clientes ARGS="importar -dir /tmp/export-x"
+make prod-clientes ARGS='apagar -id <uuid> -confirmar "Câmara de X"'
+```
+
+- **Antes do segundo cliente,** cadastre o domínio do primeiro. Com um
+  cliente só, qualquer endereço cai nele; com dois, um endereço sem
+  cadastro responde 404. O `criar` avisa quando isso acontece.
+- **`criar`** copia do primeiro cliente só os dados de produto: perfis de
+  sistema, quadros, tipos de processo, SLAs gerais, a oferta do
+  monitoramento, a sala Geral e os usuários técnicos. A identidade visual
+  começa com o padrão.
+- **`exportar`** grava um CSV por tabela e a ficha do cliente.
+- **`importar`** recria o cliente (no mesmo banco, depois de apagado, ou em
+  outro) e confere, tabela a tabela, que entraram todas as linhas.
+- **`apagar`** exige o nome exato do cliente e não apaga o único.
+- **Operador da plataforma.** Com vários clientes, só quem tem o papel
+  `scap-plataforma` no token altera o que vale para todos: SSO, destinos
+  de envio para SIEM e liga e desliga de módulos. Com um cliente só, o
+  administrador dele continua fazendo isso.
+
 ## Modelar a organização
 
 **Estrutura real a partir do AD.** `deploy/estrutura/` traz a estrutura da
@@ -654,7 +687,8 @@ primeiro login certo.
 |---|---|
 | `make deploy` | git pull + rebuild + restart, esperando `healthy` |
 | `make prod-ps` / `make prod-logs` | estado e logs dos serviços |
-| `make prod-seed-admin` | cria/reseta o admin local |
+| `make prod-seed-admin` | cria/reseta o admin local (com vários clientes: `ARGS="-cliente <uuid>"`) |
+| `make prod-clientes ARGS="listar"` | administra os clientes (órgãos): `criar`, `dominio`, `exportar`, `importar`, `apagar` |
 | `make prod-down` | para a stack (mantém os volumes) |
 | `make demo-keycloak` | liga o Keycloak de teste e carrega a estrutura fictícia |
 | `make demo-generate` / `make demo-seed` | regera / reaplica os dados fictícios |

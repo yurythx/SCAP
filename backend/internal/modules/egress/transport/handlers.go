@@ -29,6 +29,8 @@ func NewHandlers(svc *application.Service, logger *slog.Logger, maxPageSize int)
 func (h *Handlers) RegisterRoutes(r chi.Router) {
 	r.Group(func(m chi.Router) {
 		m.Use(auth.RequirePermission(h.logger, auth.PermEgressManage))
+		// Os destinos recebem os eventos de todos os órgãos (ADR 093).
+		m.Use(auth.RequireOperador(h.logger))
 		m.Get("/egress/targets", h.Targets)
 		m.Post("/egress/targets", h.Save)
 		m.Put("/egress/targets/{id}", h.Save)

@@ -70,7 +70,8 @@ func (h *Handlers) RegisterAnonymousRoutes(r chi.Router) {
 // RegisterRoutes monta as rotas autenticadas.
 func (h *Handlers) RegisterRoutes(r chi.Router) {
 	r.Get("/system/modules", h.List)
-	r.With(auth.RequirePermission(h.logger, auth.PermModulesManage)).
+	// Ligar um módulo vale para todos os órgãos (ADR 093; por cliente, ADR 088).
+	r.With(auth.RequirePermission(h.logger, auth.PermModulesManage), auth.RequireOperador(h.logger)).
 		Patch("/admin/modules/{key}", h.Toggle)
 }
 

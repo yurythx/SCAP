@@ -114,3 +114,28 @@ func TestVerifierPreencheOEmissor(t *testing.T) {
 		t.Fatalf("emissor: %q %v", id.Emissor, err)
 	}
 }
+
+// A configuração da plataforma: com um cliente só, o administrador dele
+// opera; com vários, só o papel de operador (ADR 093).
+func TestRequireOperador(t *testing.T) {
+	h := RequireOperador(slog.Default())(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	pedir := func(unico bool, roles ...string) int {
+		req := httptest.NewRequest(http.MethodPut, "/admin/keycloak", nil)
+		ctx := tenancy.ComInstalacaoDeUmCliente(req.Context(), unico)
+		ctx = WithIdentity(ctx, Identity{Subject: "s", Roles: roles})
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req.WithContext(ctx))
+		return rec.Code
+	}
+	if c := pedir(true, RoleAdmin); c != http.StatusNoContent {
+		t.Fatalf("um cliente só, administrador: %d", c)
+	}
+	if c := pedir(false, RoleAdmin); c != http.StatusForbidden {
+		t.Fatalf("vários clientes, administrador de órgão: %d", c)
+	}
+	if c := pedir(false, RoleOperador); c != http.StatusNoContent {
+		t.Fatalf("vários clientes, operador: %d", c)
+	}
+}

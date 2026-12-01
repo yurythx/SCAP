@@ -23,6 +23,9 @@ func TestContextoDoCliente(t *testing.T) {
 	if Emissor(ctx) != "" || Emissor(ComEmissor(ctx, "https://sso/realms/a")) != "https://sso/realms/a" {
 		t.Fatal("emissor do SSO no contexto")
 	}
+	if InstalacaoDeUmCliente(ctx) || !InstalacaoDeUmCliente(ComInstalacaoDeUmCliente(ctx, true)) {
+		t.Fatal("instalação de um cliente só quando marcada")
+	}
 	if Sistema(ctx) || !Sistema(ComoSistema(ctx)) {
 		t.Fatal("modo sistema só quando pedido")
 	}

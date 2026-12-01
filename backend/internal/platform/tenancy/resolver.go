@@ -24,6 +24,9 @@ type Destino struct {
 	SomenteLeitura bool
 	// EmissorSSO é o realm do Keycloak do cliente; vazio = o da instalação.
 	EmissorSSO string
+	// Unico: a instalação tem um cliente só (órgão único ou implantação
+	// própria); o administrador dele é também o operador da plataforma.
+	Unico bool
 }
 
 // Resolver guarda em memória o mapa do schema controle (host → cliente →
@@ -90,7 +93,11 @@ func (r *Resolver) Carregar(ctx context.Context) error {
 	// órgão (ou o começo do SaaS), que não precisa cadastrar domínio.
 	var unico *Destino
 	if len(linhas) == 1 {
+		linhas[0].Unico = true
 		unico = &linhas[0].Destino
+		for h := range porHost {
+			porHost[h] = linhas[0].Destino
+		}
 	}
 	r.mu.Lock()
 	r.porHost, r.unico, r.todos = porHost, unico, todos

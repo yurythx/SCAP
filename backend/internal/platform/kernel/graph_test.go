@@ -15,6 +15,7 @@ import (
 
 	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/search"
+	"github.com/yurythx/scap/internal/platform/tenancy"
 )
 
 // chain monta a -> b -> c (a depende de b, b depende de c) + um núcleo.
@@ -223,7 +224,7 @@ func TestModuleHandlers(t *testing.T) {
 		return func(next http.Handler) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				id := auth.Identity{Username: "tester", Permissions: perms}
-				next.ServeHTTP(w, r.WithContext(auth.WithIdentity(r.Context(), id)))
+				next.ServeHTTP(w, r.WithContext(auth.WithIdentity(tenancy.ComInstalacaoDeUmCliente(r.Context(), true), id)))
 			})
 		}
 	}

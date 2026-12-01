@@ -23,6 +23,7 @@ import (
 	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/database/dbtest"
 	"github.com/yurythx/scap/internal/platform/messaging"
+	"github.com/yurythx/scap/internal/platform/tenancy"
 )
 
 var errStore = errors.New("store fora do ar")
@@ -494,7 +495,7 @@ func TestToggleHandlerErrors(t *testing.T) {
 	r := chi.NewRouter()
 	r.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-			next.ServeHTTP(w, req.WithContext(auth.WithIdentity(req.Context(), auth.Identity{Permissions: []string{"*"}})))
+			next.ServeHTTP(w, req.WithContext(auth.WithIdentity(tenancy.ComInstalacaoDeUmCliente(req.Context(), true), auth.Identity{Permissions: []string{"*"}})))
 		})
 	})
 	NewHandlers(k, quiet()).RegisterRoutes(r)

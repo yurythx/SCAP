@@ -1,11 +1,13 @@
 package tenancy
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -158,4 +160,89 @@ func ApagarCliente(ctx context.Context, db *pgxpool.Pool, cliente uuid.UUID, con
 		return 0, fmt.Errorf("apagar o cliente: %w", err)
 	}
 	return n, nil
+}
+
+// ImportarCliente recria num banco (o mesmo, depois de apagado, ou outro,
+// para um silo) o cliente exportado em dir por ExportarCliente: a ficha no
+// controle (mesmo id, roteamento e domínios) e as linhas de cada tabela,
+// pelas colunas do cabeçalho do CSV. Tudo numa transação, com gatilhos e
+// chaves estrangeiras suspensos só nela (a trilha volta com os hashes
+// originais); antes de confirmar, confere que cada tabela tem do cliente
+// exatamente as linhas do arquivo. Recusa cliente que já existe. Exige o
+// dono das tabelas como superusuário (session_replication_role).
+func ImportarCliente(ctx context.Context, db *pgxpool.Pool, dir string) (map[string]int64, error) {
+	ctx = ComoSistema(ctx)
+	// #nosec G304 -- dir é a pasta que o operador passou em -dir
+	ficha, err := os.ReadFile(filepath.Join(filepath.Clean(dir), "cliente.json"))
+	if err != nil {
+		return nil, fmt.Errorf("importar: %w", err)
+	}
+	var c ClienteCadastrado
+	if err := json.Unmarshal(ficha, &c); err != nil || c.ID == uuid.Nil || c.Nome == "" {
+		return nil, fmt.Errorf("importar: cliente.json inválido (%v)", err)
+	}
+	arquivos, err := filepath.Glob(filepath.Join(filepath.Clean(dir), "*.csv"))
+	if err != nil {
+		return nil, fmt.Errorf("importar: %w", err)
+	}
+	totais := map[string]int64{}
+	err = pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SET LOCAL session_replication_role = replica`); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `WITH novo AS (
+				INSERT INTO controle.clientes (id, nome, ativo, emissor_sso) VALUES ($1, $2, $3, nullif($4, '')) RETURNING id)
+			INSERT INTO controle.roteamento (cliente_id) SELECT id FROM novo`,
+			c.ID, c.Nome, c.Ativo, c.EmissorSSO); err != nil {
+			return fmt.Errorf("o cliente %s: %w", c.ID, err)
+		}
+		for _, h := range c.Hosts {
+			if _, err := tx.Exec(ctx, `INSERT INTO controle.dominios (host, cliente_id) VALUES ($1, $2)`, h, c.ID); err != nil {
+				return fmt.Errorf("o domínio %s: %w", h, err)
+			}
+		}
+		for _, arquivo := range arquivos {
+			tabela := strings.TrimSuffix(filepath.Base(arquivo), ".csv")
+			n, err := carregarTabela(ctx, tx, tabela, arquivo)
+			if err != nil {
+				return fmt.Errorf("%s: %w", tabela, err)
+			}
+			var naTabela int64
+			sql := fmt.Sprintf(`SELECT count(*) FROM %s WHERE cliente_id = $1`, pgx.Identifier{tabela}.Sanitize())
+			if err := tx.QueryRow(ctx, sql, c.ID).Scan(&naTabela); err != nil || naTabela != n {
+				return fmt.Errorf("%s: o arquivo tem %d linhas do cliente e a tabela ficou com %d (%v)", tabela, n, naTabela, err)
+			}
+			totais[tabela] = n
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("importar: %w", err)
+	}
+	return totais, nil
+}
+
+// carregarTabela copia um CSV (com cabeçalho) para a tabela, pelas colunas
+// do cabeçalho, e devolve quantas linhas entraram.
+func carregarTabela(ctx context.Context, tx pgx.Tx, tabela, arquivo string) (int64, error) {
+	f, err := os.Open(filepath.Clean(arquivo)) // #nosec G304 -- arquivo da pasta que o operador passou em -dir
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = f.Close() }()
+	leitor := bufio.NewReader(f)
+	cabecalho, err := leitor.ReadString('\n')
+	if err != nil {
+		return 0, fmt.Errorf("cabeçalho: %w", err)
+	}
+	colunas := strings.Split(strings.TrimRight(cabecalho, "\r\n"), ",")
+	for i, col := range colunas {
+		colunas[i] = pgx.Identifier{strings.Trim(col, `"`)}.Sanitize()
+	}
+	sql := fmt.Sprintf(`COPY %s (%s) FROM STDIN WITH (FORMAT csv)`, pgx.Identifier{tabela}.Sanitize(), strings.Join(colunas, ", "))
+	tag, err := tx.Conn().PgConn().CopyFrom(ctx, leitor, sql)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
 }

@@ -31,6 +31,7 @@ import (
 	"github.com/yurythx/scap/internal/platform/modkit"
 	"github.com/yurythx/scap/internal/platform/netguard"
 	"github.com/yurythx/scap/internal/platform/secretcrypto"
+	"github.com/yurythx/scap/internal/platform/tenancy"
 )
 
 // fakeDeliverer responde com o status configurado por destino.
@@ -460,7 +461,7 @@ func TestHandlersReportServiceFailures(t *testing.T) {
 	r := chi.NewRouter()
 	r.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-			next.ServeHTTP(w, req.WithContext(auth.WithIdentity(req.Context(), auth.Identity{Permissions: []string{"*"}})))
+			next.ServeHTTP(w, req.WithContext(auth.WithIdentity(tenancy.ComInstalacaoDeUmCliente(req.Context(), true), auth.Identity{Permissions: []string{"*"}})))
 		})
 	})
 	h.RegisterRoutes(r)

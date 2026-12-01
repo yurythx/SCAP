@@ -10,10 +10,12 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/yurythx/scap/internal/platform/database/dbtest"
 )
 
 // Provisionar, listar, exportar e apagar um cliente (ADR 093).
 func TestCicloDeVidaDoCliente(t *testing.T) {
+	dbtest.ExigeDono(t)
 	_, pool := resolverDeTeste(t)
 	ctx := context.Background()
 	const nome = "Prefeitura do teste de provisionamento"
@@ -81,6 +83,86 @@ func TestCicloDeVidaDoCliente(t *testing.T) {
 	apagado = true
 	if lista, _ := ListarClientes(ctx, pool); slices.ContainsFunc(lista, func(c ClienteCadastrado) bool { return c.ID == id }) {
 		t.Fatal("o cliente apagado sai da lista")
+	}
+
+	// Reimportar o que foi exportado: o mesmo cliente, as mesmas linhas.
+	totais, err := ImportarCliente(ctx, pool, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	apagado = false
+	if totais["calendar_rooms"] != 1 || totais["perfis"] != int64(perfis) {
+		t.Fatalf("totais reimportados: %v", totais)
+	}
+	var sala string
+	if err := pool.QueryRow(ComCliente(ctx, id), `SELECT name FROM calendar_rooms WHERE cliente_id = $1`, id).Scan(&sala); err != nil || sala != "sala do provisionamento" {
+		t.Fatalf("a sala voltou: %q %v", sala, err)
+	}
+	lista, _ = ListarClientes(ctx, pool)
+	if i := slices.IndexFunc(lista, func(c ClienteCadastrado) bool { return c.ID == id }); i < 0 || len(lista[i].Hosts) != 2 {
+		t.Fatalf("a ficha voltou com os domínios: %+v", lista)
+	}
+	if _, err := ImportarCliente(ctx, pool, dir); err == nil {
+		t.Fatal("cliente que já existe não se importa de novo")
+	}
+}
+
+func TestImportarClienteFalhas(t *testing.T) {
+	dbtest.ExigeDono(t)
+	_, pool := resolverDeTeste(t)
+	ctx := context.Background()
+	ficha := func(dir, json string) string {
+		_ = os.MkdirAll(dir, 0o700)
+		_ = os.WriteFile(filepath.Join(dir, "cliente.json"), []byte(json), 0o600)
+		return dir
+	}
+	nova := func() string {
+		return `{"id":"` + uuid.NewString() + `","nome":"Importação de teste","ativo":true,"hosts":[]}`
+	}
+	contar := func() int {
+		var n int
+		_ = pool.QueryRow(ctx, `SELECT count(*) FROM controle.clientes WHERE nome = 'Importação de teste'`).Scan(&n)
+		return n
+	}
+
+	if _, err := ImportarCliente(ctx, pool, t.TempDir()); err == nil {
+		t.Fatal("sem cliente.json")
+	}
+	if _, err := ImportarCliente(ctx, pool, ficha(t.TempDir(), `{"nome":""}`)); err == nil {
+		t.Fatal("ficha inválida")
+	}
+	if _, err := ImportarCliente(ctx, pool, ficha(filepath.Join(t.TempDir(), "x["), nova())); err == nil {
+		t.Fatal("pasta com nome que quebra o padrão")
+	}
+	// Domínio de outro cliente: nada fica.
+	lista, _ := ListarClientes(ctx, pool)
+	_ = AdicionarDominio(ctx, pool, lista[0].ID, "ja.usado.scap.test")
+	t.Cleanup(func() { _, _ = pool.Exec(ctx, `DELETE FROM controle.dominios WHERE host = 'ja.usado.scap.test'`) })
+	comHost := `{"id":"` + uuid.NewString() + `","nome":"Importação de teste","ativo":true,"hosts":["ja.usado.scap.test"]}`
+	if _, err := ImportarCliente(ctx, pool, ficha(t.TempDir(), comHost)); err == nil || contar() != 0 {
+		t.Fatalf("domínio repetido desfaz tudo: %v", err)
+	}
+	// CSV vazio (sem cabeçalho), coluna que não existe e linhas de outro cliente.
+	for nome, csv := range map[string]string{
+		"vazio":         "",
+		"coluna":        "nao_existe\nx\n",
+		"outro cliente": "id,name,cliente_id\n" + uuid.NewString() + ",sala alheia," + lista[0].ID.String() + "\n",
+	} {
+		dir := ficha(t.TempDir(), nova())
+		_ = os.WriteFile(filepath.Join(dir, "calendar_rooms.csv"), []byte(csv), 0o600)
+		if _, err := ImportarCliente(ctx, pool, dir); err == nil || contar() != 0 {
+			t.Errorf("%s: %v", nome, err)
+		}
+	}
+	// Um CSV que não abre (link quebrado).
+	dir := ficha(t.TempDir(), nova())
+	_ = os.Symlink(filepath.Join(dir, "nao-existe"), filepath.Join(dir, "calendar_rooms.csv"))
+	if _, err := ImportarCliente(ctx, pool, dir); err == nil || contar() != 0 {
+		t.Fatalf("CSV que não abre: %v", err)
+	}
+	// Sem superusuário (o papel da aplicação) não se suspende a integridade.
+	if _, err := ImportarCliente(ctx, poolDoPapel(t), ficha(t.TempDir(), nova())); err == nil || contar() != 0 {
+		t.Fatalf("papel da aplicação: %v", err)
 	}
 }
 

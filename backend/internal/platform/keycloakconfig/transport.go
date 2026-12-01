@@ -283,6 +283,8 @@ func (h *Handlers) Save(w http.ResponseWriter, r *http.Request) {
 func RegisterRoutes(r chi.Router, h *Handlers, logger *slog.Logger) {
 	r.Route("/admin/keycloak", func(admin chi.Router) {
 		admin.Use(auth.RequirePermission(logger, auth.PermKeycloakManage))
+		// O SSO da instalação vale para todos os órgãos (ADR 093).
+		admin.Use(auth.RequireOperador(logger))
 		admin.Get("/", h.Status)
 		admin.Post("/test", h.Test)
 		admin.Put("/", h.Save)
