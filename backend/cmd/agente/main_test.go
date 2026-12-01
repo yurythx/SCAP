@@ -27,3 +27,15 @@ func TestEnderecoDaAPISoComHTTPSForaDaMaquina(t *testing.T) {
 		}
 	}
 }
+
+// SCAP_* é o nome novo; NOVA_* segue valendo nos agentes já instalados.
+func TestVariavelComNomeAntigo(t *testing.T) {
+	t.Setenv("NOVA_API", "https://antigo")
+	if got := variavel("API"); got != "https://antigo" {
+		t.Fatalf("nome antigo: %q", got)
+	}
+	t.Setenv("SCAP_API", "https://novo")
+	if got := variavel("API"); got != "https://novo" {
+		t.Fatalf("o nome novo vence: %q", got)
+	}
+}

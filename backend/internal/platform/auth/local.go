@@ -227,7 +227,7 @@ func (s *LocalSigner) verifyToken(rawToken string) (Identity, error) {
 		Username: claims.PreferredUsername,
 		Email:    claims.Email,
 		Name:     claims.Name,
-		Roles:    claims.Roles,
+		Roles:    ComSinonimos(claims.Roles),
 		Groups:   claims.Groups,
 		Source:   SourceLocal,
 		AuthTime: numericTime(authTime),

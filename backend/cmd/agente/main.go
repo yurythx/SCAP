@@ -3,7 +3,10 @@
 // compartilhamento e não lê arquivo de outra pessoa. O token é o mesmo
 // Bearer da API, de uma conta com ativos:reportar na unidade.
 //
-//	NOVA_API=https://exemplo NOVA_TOKEN=... NOVA_UNIDADE_ID=... agente
+//	SCAP_API=https://exemplo SCAP_TOKEN=... SCAP_UNIDADE_ID=... agente
+//
+// Os nomes antigos (NOVA_API, NOVA_TOKEN, NOVA_UNIDADE_ID, NOVA_AGENTE_ID)
+// seguem valendo: os agentes já instalados continuam funcionando.
 package main
 
 import (
@@ -25,13 +28,21 @@ func main() {
 	}
 }
 
-func run() error {
-	token := os.Getenv("NOVA_TOKEN")
-	unidade := os.Getenv("NOVA_UNIDADE_ID")
-	if os.Getenv("NOVA_API") == "" || token == "" || unidade == "" {
-		return fmt.Errorf("defina NOVA_API, NOVA_TOKEN e NOVA_UNIDADE_ID")
+// variavel lê SCAP_<nome> e, sem ela, o nome antigo NOVA_<nome>.
+func variavel(nome string) string {
+	if v := os.Getenv("SCAP_" + nome); v != "" {
+		return v
 	}
-	api, err := enderecoDaAPI(os.Getenv("NOVA_API"))
+	return os.Getenv("NOVA_" + nome)
+}
+
+func run() error {
+	token := variavel("TOKEN")
+	unidade := variavel("UNIDADE_ID")
+	if variavel("API") == "" || token == "" || unidade == "" {
+		return fmt.Errorf("defina SCAP_API, SCAP_TOKEN e SCAP_UNIDADE_ID")
+	}
+	api, err := enderecoDaAPI(variavel("API"))
 	if err != nil {
 		return err
 	}
@@ -39,7 +50,7 @@ func run() error {
 	if err != nil || strings.TrimSpace(nome) == "" {
 		return fmt.Errorf("sem nome de máquina")
 	}
-	id := os.Getenv("NOVA_AGENTE_ID")
+	id := variavel("AGENTE_ID")
 	if id == "" {
 		id = nome
 	}
@@ -91,16 +102,16 @@ func run() error {
 	return nil
 }
 
-// enderecoDaAPI confere NOVA_API. O token vai no cabeçalho: fora da
+// enderecoDaAPI confere SCAP_API. O token vai no cabeçalho: fora da
 // própria máquina, só por HTTPS.
 func enderecoDaAPI(bruto string) (string, error) {
 	u, err := url.Parse(strings.TrimSpace(bruto))
 	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
-		return "", fmt.Errorf("NOVA_API precisa ser um endereço como https://api.exemplo")
+		return "", fmt.Errorf("SCAP_API precisa ser um endereço como https://api.exemplo")
 	}
 	local := u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1" || u.Hostname() == "::1"
 	if u.Scheme != "https" && !(u.Scheme == "http" && local) {
-		return "", fmt.Errorf("NOVA_API precisa usar https (http só para localhost)")
+		return "", fmt.Errorf("SCAP_API precisa usar https (http só para localhost)")
 	}
 	return strings.TrimRight(u.String(), "/"), nil
 }

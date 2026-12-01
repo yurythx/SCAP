@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
@@ -213,5 +214,21 @@ func TestRequireAuthenticationRecusaSessaoDeOutroCliente(t *testing.T) {
 	}
 	if c := pedir(a); c != http.StatusUnauthorized {
 		t.Fatalf("em outro cliente: %d", c)
+	}
+}
+
+// Os roles herdados do Nova seguem valendo como sinônimos (M3b).
+func TestSinonimosDosRoles(t *testing.T) {
+	got := ComSinonimos([]string{"nova-admin", "outro", "scap-admin", "scap-user"})
+	want := []string{"nova-admin", "scap-admin", "outro", "scap-user", "nova-user"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("sinônimos: %v", got)
+	}
+	if !ContemRole([]string{"nova-admin"}, RoleAdmin) || !ContemRole([]string{"scap-user"}, "nova-user") || ContemRole([]string{"outro"}, RoleAdmin) {
+		t.Fatal("ContemRole por qualquer dos nomes")
+	}
+	legado := Identity{Roles: ComSinonimos([]string{"nova-admin"})}
+	if !legado.IsAdmin() || !legado.HasRole("nova-admin") {
+		t.Fatal("conta com o nome herdado continua administradora")
 	}
 }

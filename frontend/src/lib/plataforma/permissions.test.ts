@@ -4,6 +4,7 @@ import type { OrgTree, Scope } from "@/lib/plataforma/types";
 
 import {
   departamentosGeridos,
+  ehAdministrador,
   hasPermission,
   unidadesGeridas,
   unidadesLotadas,
@@ -131,5 +132,14 @@ describe("unidadesLotadas (ADR 013)", () => {
     ]);
     expect(r([scope({ departamento_id: "inexistente" }), scope({})])).toEqual([]);
     expect([...unidadesLotadas(undefined, undefined)]).toEqual([]);
+  });
+});
+
+describe("ehAdministrador", () => {
+  it("aceita o papel novo e o nome herdado", () => {
+    expect(ehAdministrador(["scap-admin"])).toBe(true);
+    expect(ehAdministrador(["nova-admin"])).toBe(true);
+    expect(ehAdministrador(["scap-user"])).toBe(false);
+    expect(ehAdministrador(undefined)).toBe(false);
   });
 });

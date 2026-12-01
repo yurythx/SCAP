@@ -11,6 +11,7 @@ import (
 
 	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/iam/domain"
+	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/database"
 )
 
@@ -514,7 +515,7 @@ func (r *Repository) GetUser(ctx context.Context, db database.DBTX, id uuid.UUID
 
 // UserPermissions aplica a mesma regra do resolvedor (platform/iam): perfis
 // ativos das lotações, perfis ativos dos grupos do AD da conta e "*" para
-// o papel nova-admin.
+// o papel de administrador (scap-admin ou o nome herdado nova-admin).
 func (r *Repository) UserPermissions(ctx context.Context, db database.DBTX, id uuid.UUID) ([]string, error) {
 	var perms []string
 	err := db.QueryRow(ctx, `
@@ -527,9 +528,9 @@ func (r *Repository) UserPermissions(ctx context.Context, db database.DBTX, id u
 			 WHERE lower(m.ad_group) = ANY (SELECT lower(g) FROM unnest(u.groups) g)
 			   AND nova_scope_active(m.entidade_id, m.unidade_id, m.departamento_id)
 			UNION
-			SELECT '*' FROM u WHERE $2 = ANY (u.roles)
+			SELECT '*' FROM u WHERE u.roles && $2::text[]
 		)
-		SELECT COALESCE(array_agg(perm ORDER BY perm), '{}') FROM grants`, id, "nova-admin").Scan(&perms)
+		SELECT COALESCE(array_agg(perm ORDER BY perm), '{}') FROM grants`, id, auth.ComSinonimos([]string{auth.RoleAdmin})).Scan(&perms)
 	return perms, wrap("user permissions", err)
 }
 

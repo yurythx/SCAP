@@ -142,7 +142,7 @@ func (s *Service) guardArea(ctx context.Context, db database.DBTX, u domain.User
 		return nil
 	}
 	fora := apperrors.Forbidden("esta conta não está inteiramente na sua área de administração")
-	if slices.Contains(u.Roles, auth.RoleAdmin) {
+	if auth.ContemRole(u.Roles, auth.RoleAdmin) {
 		return fora
 	}
 	grants, err := s.repo.UserGrants(ctx, db, u.ID)
@@ -204,7 +204,7 @@ func (s *Service) guardTarget(ctx context.Context, db database.DBTX, targetID uu
 // acesso total ("*") concede ou retira o papel de administrador da
 // plataforma (nova-admin equivale a "*").
 func guardAdminRole(ctx context.Context, before, after []string) error {
-	if slices.Contains(before, auth.RoleAdmin) == slices.Contains(after, auth.RoleAdmin) {
+	if auth.ContemRole(before, auth.RoleAdmin) == auth.ContemRole(after, auth.RoleAdmin) {
 		return nil
 	}
 	identity, _ := auth.IdentityFromContext(ctx)

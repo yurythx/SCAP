@@ -5,7 +5,7 @@
 //
 // Ele atende a extração pedida na tela das integrações:
 //
-//	NOVA_API=https://api.exemplo NOVA_TOKEN=nova_con_... \
+//	SCAP_API=https://api.exemplo SCAP_TOKEN=nova_con_... \
 //	GLPI_URL=http://helpdesk/apirest.php GLPI_APP_TOKEN=... GLPI_LOGIN=... GLPI_PASSWORD=... \
 //	  conector             # atende a extração pedida, se houver, e sai
 //	  conector --vigiar    # espera os pedidos, de minuto em minuto
@@ -55,6 +55,16 @@ func main() {
 	}
 }
 
+// comNomeAntigo lê SCAP_<nome> e, sem ela, o nome antigo NOVA_<nome>: os
+// conectores já instalados continuam funcionando. O prefixo do token
+// (nova_con_) fica: os tokens emitidos não mudam.
+func comNomeAntigo(env func(string) string, nome string) string {
+	if v := env("SCAP_" + nome); v != "" {
+		return v
+	}
+	return env("NOVA_" + nome)
+}
+
 func ler(args []string, env func(string) string) (opcoes, error) {
 	fs := flag.NewFlagSet("conector", flag.ContinueOnError)
 	vigiar := fs.Bool("vigiar", false, "esperar os pedidos de extração, em vez de sair")
@@ -62,16 +72,16 @@ func ler(args []string, env func(string) string) (opcoes, error) {
 	if err := fs.Parse(args); err != nil {
 		return opcoes{}, err
 	}
-	api, err := enderecoDaAPI(env("NOVA_API"))
+	api, err := enderecoDaAPI(comNomeAntigo(env, "API"))
 	if err != nil {
 		return opcoes{}, err
 	}
-	op := opcoes{api: api, token: strings.TrimSpace(env("NOVA_TOKEN")), glpiURL: env("GLPI_URL"), appToken: env("GLPI_APP_TOKEN"),
+	op := opcoes{api: api, token: strings.TrimSpace(comNomeAntigo(env, "TOKEN")), glpiURL: env("GLPI_URL"), appToken: env("GLPI_APP_TOKEN"),
 		userToken: env("GLPI_USER_TOKEN"), login: env("GLPI_LOGIN"), senha: env("GLPI_PASSWORD"), perfil: env("GLPI_PERFIL"),
 		vigiar: *vigiar, intervalo: *intervalo}
 	switch {
 	case !strings.HasPrefix(op.token, "nova_con_"):
-		return opcoes{}, errors.New("NOVA_TOKEN é o token do conector, emitido na tela da conexão (nova_con_...)")
+		return opcoes{}, errors.New("SCAP_TOKEN é o token do conector, emitido na tela da conexão (nova_con_...)")
 	case op.glpiURL == "" || (op.userToken == "" && (op.login == "" || op.senha == "")):
 		return opcoes{}, errors.New("defina GLPI_URL e GLPI_USER_TOKEN, ou GLPI_LOGIN e GLPI_PASSWORD")
 	case op.intervalo < time.Second:
@@ -80,16 +90,16 @@ func ler(args []string, env func(string) string) (opcoes, error) {
 	return op, nil
 }
 
-// enderecoDaAPI confere NOVA_API. O token vai no cabeçalho: fora da
+// enderecoDaAPI confere SCAP_API. O token vai no cabeçalho: fora da
 // própria máquina, só por HTTPS.
 func enderecoDaAPI(bruto string) (string, error) {
 	u, err := url.Parse(strings.TrimSpace(bruto))
 	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
-		return "", fmt.Errorf("NOVA_API precisa ser um endereço como https://api.exemplo")
+		return "", fmt.Errorf("SCAP_API precisa ser um endereço como https://api.exemplo")
 	}
 	local := u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1" || u.Hostname() == "::1"
 	if u.Scheme != "https" && !(u.Scheme == "http" && local) {
-		return "", fmt.Errorf("NOVA_API precisa usar https (http só para localhost)")
+		return "", fmt.Errorf("SCAP_API precisa usar https (http só para localhost)")
 	}
 	return strings.TrimRight(u.String(), "/"), nil
 }

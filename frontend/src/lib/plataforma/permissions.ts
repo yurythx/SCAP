@@ -10,10 +10,16 @@ export function hasPermission(granted: readonly string[] | undefined, want: stri
   return granted.some((g) => g === "*" || g === want || g === `${resource}:*`);
 }
 
+/** Papel de administrador da plataforma: scap-admin, ou o nome herdado
+ * nova-admin, que o backend segue aceitando como sinônimo. */
+export function ehAdministrador(roles: readonly string[] | undefined): boolean {
+  return Boolean(roles?.some((r) => r === "scap-admin" || r === "nova-admin"));
+}
+
 /** Onde uma permissão com escopo vale (ADR 013) — espelho de
  * auth.Scope.Covers no backend, só para decidir o que OFERECER nos
  * formulários (a API confere de novo):
- *   - concessão global (ou o papel nova-admin): todas as unidades e o
+ *   - concessão global (ou o papel de administrador): todas as unidades e o
  *     "institucional" (sem dono);
  *   - entidade: todas as unidades dela;
  *   - unidade: ela e as subunidades (árvore parent_id);
@@ -24,8 +30,7 @@ export function unidadesGeridas(
   permission: string,
 ): { global: boolean; unidades: Set<string> } {
   const all = (tree ?? []).flatMap((e) => e.unidades);
-  if (me?.roles?.includes("nova-admin"))
-    return { global: true, unidades: new Set(all.map((u) => u.id)) };
+  if (ehAdministrador(me?.roles)) return { global: true, unidades: new Set(all.map((u) => u.id)) };
   const filhas = new Map<string, string[]>();
   for (const u of all)
     if (u.parent_id) filhas.set(u.parent_id, [...(filhas.get(u.parent_id) ?? []), u.id]);

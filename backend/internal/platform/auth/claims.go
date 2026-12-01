@@ -46,7 +46,7 @@ func (c accessTokenClaims) toIdentity(clientID string) Identity {
 		Username: c.PreferredUsername,
 		Email:    c.Email,
 		Name:     c.Name,
-		Roles:    roles,
+		Roles:    ComSinonimos(roles),
 		Groups:   c.Groups,
 		Source:   SourceKeycloak,
 	}

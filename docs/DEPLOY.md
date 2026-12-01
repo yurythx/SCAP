@@ -549,7 +549,7 @@ O caminho recomendado é a tela **Integrações** ([ADR 076](adr/076-modulo-de-i
 2. Numa máquina da rede do GLPI, rode o conector com o token e as credenciais do GLPI. Elas ficam nessa máquina:
 
    ```bash
-   NOVA_API=https://api.projetonova.cloud NOVA_TOKEN=nova_con_... \
+   SCAP_API=https://api.projetonova.cloud SCAP_TOKEN=nova_con_... \
    GLPI_URL=http://helpdesk/apirest.php GLPI_APP_TOKEN=... GLPI_LOGIN=... GLPI_PASSWORD=... \
      go run ./cmd/conector --vigiar
    ```

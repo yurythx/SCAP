@@ -40,6 +40,7 @@ import { ApiError, apiClient } from "@/lib/api/client";
 import { useApiPage, useApiQuery, withQuery } from "@/lib/api/swr";
 import type { Solicitacao } from "@/lib/atendimento/atendimento";
 import { usePlataforma } from "@/lib/plataforma/PlataformaProvider";
+import { ehAdministrador } from "@/lib/plataforma/permissions";
 import { useEntityFilter } from "@/lib/plataforma/useEntityFilter";
 import type { Ativo, Mudanca, Problema } from "@/lib/servicos/servicos";
 import {
@@ -127,7 +128,7 @@ export function ProjetoDetalheConteudo() {
     setGerenteFicha({ id: p.gerente_id ?? "", nome: p.gerente_nome });
   }
   const mutavel = Boolean(p && gere && p.estado !== "cancelado" && p.estado !== "concluido");
-  const admin = Boolean(me?.roles?.includes("nova-admin") || me?.permissions?.includes("*"));
+  const admin = ehAdministrador(me?.roles) || Boolean(me?.permissions?.includes("*"));
   async function salvarResponsavel() {
     if (!p) return;
     const nome = gerenteFicha.nome.trim();

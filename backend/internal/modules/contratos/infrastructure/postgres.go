@@ -212,7 +212,7 @@ func (r *Repository) Destinatarios(ctx context.Context, db database.DBTX, unidad
 		LEFT JOIN user_scopes us ON us.user_id = u.id
 		LEFT JOIN perfis p ON p.id = us.perfil_id AND p.ativo
 		WHERE u.active AND (
-			'nova-admin' = ANY (u.roles)
+			u.roles && ARRAY['scap-admin', 'nova-admin']
 			OR (
 				p.permissoes && ARRAY['contratos:manage', 'contratos:*', '*']
 				AND (

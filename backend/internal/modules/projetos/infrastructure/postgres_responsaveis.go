@@ -16,7 +16,7 @@ const ondePodeGerir = `
 	u.active
 	AND u.username NOT LIKE 'anon\_%'
 	AND (
-		'nova-admin' = ANY (u.roles)
+		u.roles && ARRAY['scap-admin', 'nova-admin']
 		OR EXISTS (
 			SELECT 1
 			FROM user_scopes s

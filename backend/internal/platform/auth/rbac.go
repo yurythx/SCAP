@@ -5,12 +5,15 @@ import "strings"
 // Roles de realm reconhecidos diretamente no token. O Keycloak é a fonte
 // da verdade para roles; o controle fino é feito por Perfis (permissões
 // "recurso:ação") resolvidos pelo IAM a partir das lotações e do
-// mapeamento de grupos do AD. nova-admin é o único role com efeito
+// mapeamento de grupos do AD. scap-admin é o único role com efeito
 // próprio (equivale à permissão "*"), para que um administrador nunca
 // fique trancado fora da plataforma por um mapeamento mal configurado.
+//
+// Os nomes herdados do Nova (nova-admin, nova-user) seguem aceitos como
+// sinônimos (ComSinonimos): o realm e as contas locais migram sem pressa.
 const (
-	RoleAdmin RoleName = "nova-admin"
-	RoleUser  RoleName = "nova-user"
+	RoleAdmin RoleName = "scap-admin"
+	RoleUser  RoleName = "scap-user"
 	// RoleOperador opera a plataforma (SSO, envio para SIEM, módulos) numa
 	// instalação com vários clientes; com um cliente só, o administrador
 	// dele já opera (ADR 093).
@@ -18,6 +21,40 @@ const (
 )
 
 type RoleName = string
+
+// sinonimos liga cada role ao seu nome herdado do Nova, nos dois sentidos.
+var sinonimos = map[string]string{
+	"scap-admin": "nova-admin", "nova-admin": "scap-admin",
+	"scap-user": "nova-user", "nova-user": "scap-user",
+}
+
+// ContemRole informa se a lista de roles (de uma identidade ou gravada na
+// conta) tem role, por qualquer dos seus nomes.
+func ContemRole(roles []string, role string) bool {
+	for _, r := range ComSinonimos(roles) {
+		if r == role {
+			return true
+		}
+	}
+	return false
+}
+
+// ComSinonimos devolve os roles com o sinônimo de cada um (scap-admin e
+// nova-admin, scap-user e nova-user), sem repetir: uma checagem por
+// qualquer dos dois nomes vale para quem tem um deles.
+func ComSinonimos(roles []string) []string {
+	out := make([]string, 0, len(roles)+2)
+	visto := make(map[string]bool, len(roles)+2)
+	for _, r := range roles {
+		for _, n := range []string{r, sinonimos[r]} {
+			if n != "" && !visto[n] {
+				visto[n] = true
+				out = append(out, n)
+			}
+		}
+	}
+	return out
+}
 
 // Permission é uma capacidade granular no formato "recurso:ação",
 // verificada por RequirePermission ANTES da camada de aplicação (A01).

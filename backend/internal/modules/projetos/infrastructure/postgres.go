@@ -251,7 +251,7 @@ func (r *Repository) Aprovadores(ctx context.Context, db database.DBTX, unidade 
 	const q = `SELECT DISTINCT u.id
 		FROM users u
 		WHERE u.active AND (
-			'nova-admin' = ANY(u.roles)
+			u.roles && ARRAY['scap-admin', 'nova-admin']
 			OR EXISTS (
 				SELECT 1 FROM user_scopes s
 				JOIN perfis pf ON pf.id = s.perfil_id AND pf.ativo

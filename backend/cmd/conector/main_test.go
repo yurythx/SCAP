@@ -256,3 +256,14 @@ func TestLotesPorTamanho(t *testing.T) {
 		t.Fatal("nada a enviar")
 	}
 }
+
+// SCAP_* é o nome novo; NOVA_* segue valendo nos conectores instalados.
+func TestComNomeAntigo(t *testing.T) {
+	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
+	if got := comNomeAntigo(env(map[string]string{"NOVA_API": "a"}), "API"); got != "a" {
+		t.Fatalf("nome antigo: %q", got)
+	}
+	if got := comNomeAntigo(env(map[string]string{"NOVA_API": "a", "SCAP_API": "b"}), "API"); got != "b" {
+		t.Fatalf("o nome novo vence: %q", got)
+	}
+}

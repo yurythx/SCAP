@@ -32,7 +32,8 @@ func TestToIdentity_MergesRealmAndClientRoles(t *testing.T) {
 
 	got := append([]string{}, identity.Roles...)
 	sort.Strings(got)
-	want := []string{"nova-user", "offline_access", "nova-integration-manager"}
+	// nova-user traz o sinônimo scap-user (M3b).
+	want := []string{"nova-user", "scap-user", "offline_access", "nova-integration-manager"}
 	sort.Strings(want)
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Roles = %v, want %v", got, want)
@@ -49,7 +50,8 @@ func TestToIdentity_DeduplicatesRoles(t *testing.T) {
 
 	identity := claims.toIdentity("api")
 
-	if len(identity.Roles) != 1 {
+	// Um role repetido vira um só (mais o sinônimo dele).
+	if !reflect.DeepEqual(identity.Roles, []string{"nova-user", "scap-user"}) {
 		t.Errorf("expected deduplicated roles, got %v", identity.Roles)
 	}
 }
@@ -64,7 +66,7 @@ func TestToIdentity_UnknownClientIDYieldsRealmRolesOnly(t *testing.T) {
 
 	identity := claims.toIdentity("nova-backend")
 
-	if !reflect.DeepEqual(identity.Roles, []string{"nova-user"}) {
-		t.Errorf("Roles = %v, want [nova-user]", identity.Roles)
+	if !reflect.DeepEqual(identity.Roles, []string{"nova-user", "scap-user"}) {
+		t.Errorf("Roles = %v, want [nova-user scap-user]", identity.Roles)
 	}
 }
