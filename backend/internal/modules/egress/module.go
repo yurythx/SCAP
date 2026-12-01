@@ -60,5 +60,6 @@ func (m *Module) Consumers() []kernel.Consumer {
 
 // Workers implementa kernel.WorkerProvider.
 func (m *Module) Workers() []kernel.Worker {
-	return []kernel.Worker{{Name: "delivery", Process: kernel.ProcessWorker, Run: m.svc.RunDeliveries}}
+	// Os destinos e as entregas são da plataforma (eventos de todos os clientes).
+	return []kernel.Worker{{Name: "delivery", Process: kernel.ProcessWorker, Run: m.svc.RunDeliveries, Plataforma: true}}
 }

@@ -41,7 +41,7 @@ func (s *Service) handleAcceptAnon(w http.ResponseWriter, r *http.Request) {
 	const q = `
 		INSERT INTO anonymous_consents (device_hash, term_version, ip_address, user_agent, accepted_at)
 		VALUES ($1, $2, NULLIF($3,'')::inet, NULLIF($4,''), now())
-		ON CONFLICT (device_hash, term_version) DO UPDATE SET accepted_at = now()`
+		ON CONFLICT (cliente_id, device_hash, term_version) DO UPDATE SET accepted_at = now()`
 	if _, err := s.db.Exec(r.Context(), q, req.DeviceHash, req.TermVersion, ip, r.UserAgent()); err != nil {
 		httputil.WriteError(w, r, s.logger, apperrors.Internal(err))
 		return

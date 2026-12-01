@@ -17,6 +17,7 @@ import (
 	"github.com/yurythx/scap/internal/platform/messaging"
 	"github.com/yurythx/scap/internal/platform/outbox"
 	"github.com/yurythx/scap/internal/platform/searchindex"
+	"github.com/yurythx/scap/internal/platform/tenancy"
 )
 
 // Worker roda os processadores de segundo plano: os do núcleo (Relay do
@@ -36,13 +37,14 @@ func NewWorker(d *Dependencies) *Worker {
 		deps: d,
 		processors: []processor{
 			// Relay Worker do Transactional Outbox -> RabbitMQ.
-			supervised("outbox_relay", d.Logger, relay.Run),
+			// Atravessa os clientes: roda em modo sistema (ADR 093).
+			supervised("outbox_relay", d.Logger, comoSistema(relay.Run)),
 			supervised("idempotency_cleanup", d.Logger, idempotency.Cleanup(d.DB)),
 			supervised("processed_events_cleanup", d.Logger, kernel.CleanupProcessedEvents(d.DB, d.Logger)),
 			// LGPD art. 18, VI — anonimização a pedido do titular.
-			supervised("lgpd_erasure", d.Logger, d.LGPD.ErasureProcessor()),
+			supervised("lgpd_erasure", d.Logger, tenancy.PorCliente(d.Clientes.Clientes, 30*time.Second, d.LGPD.ErasureProcessor())),
 			// Cópia WORM diária da trilha (com os hashes da cadeia).
-			supervised("audit_worm_export", d.Logger, audit.WORMExporter(d.DB, d.Storage, d.Config.AuditWORM.Bucket, d.Config.AuditWORM.RetentionDays, d.Logger)),
+			supervised("audit_worm_export", d.Logger, comoSistema(audit.WORMExporter(d.DB, d.Storage, d.Config.AuditWORM.Bucket, d.Config.AuditWORM.RetentionDays, d.Logger))),
 			// Estado dos módulos: LISTEN/NOTIFY + polling.
 			supervised("kernel_watch", d.Logger, d.Kernel.Watch),
 			// Mapa dos clientes (schema controle) em dia: as rotinas que
@@ -66,6 +68,12 @@ func NewWorker(d *Dependencies) *Worker {
 			}))
 	}
 	return w
+}
+
+// comoSistema roda uma rotina da plataforma que atravessa os clientes
+// (relay do outbox, cópia WORM da trilha) em modo sistema.
+func comoSistema(fn processor) processor {
+	return func(ctx context.Context) error { return fn(tenancy.ComoSistema(ctx)) }
 }
 
 // consume liga uma fila a um handler (usado pelo supervisor do Kernel).

@@ -134,7 +134,7 @@ func seedAdmin(ctx context.Context, pool *pgxpool.Pool, username, email, display
 
 	roles := splitRoles(rolesCSV)
 
-	// ON CONFLICT (username): idx_users_username é
+	// ON CONFLICT (cliente_id, username): idx_users_username é
 	// UNIQUE — rodar este comando de novo contra um username já existente
 	// (sem keycloak_subject, checado acima) RESETA a senha e o bloqueio de
 	// conta em vez de falhar, o caso de uso mais comum de rodar isto uma
@@ -142,7 +142,7 @@ func seedAdmin(ctx context.Context, pool *pgxpool.Pool, username, email, display
 	const q = `
 		INSERT INTO users (id, keycloak_subject, username, email, display_name, active, password_hash, roles, created_at, updated_at)
 		VALUES ($1, NULL, $2, $3, $4, true, $5, $6, now(), now())
-		ON CONFLICT (username) DO UPDATE SET
+		ON CONFLICT (cliente_id, username) DO UPDATE SET
 			password_hash = EXCLUDED.password_hash,
 			roles = EXCLUDED.roles,
 			display_name = EXCLUDED.display_name,

@@ -181,7 +181,7 @@ func (r *Resolver) provision(ctx context.Context, identity auth.Identity) (uuid.
 		INSERT INTO users (id, keycloak_subject, username, email, display_name, groups, active,
 		                   created_at, updated_at, last_seen_at, ad_synced_at)
 		VALUES ($1, $2, $3, $4, $5, $6, true, now(), now(), now(), now())
-		ON CONFLICT (keycloak_subject) DO UPDATE
+		ON CONFLICT (cliente_id, keycloak_subject) DO UPDATE
 		SET username = EXCLUDED.username,
 		    email = EXCLUDED.email,
 		    display_name = CASE WHEN EXCLUDED.display_name <> '' THEN EXCLUDED.display_name ELSE users.display_name END,

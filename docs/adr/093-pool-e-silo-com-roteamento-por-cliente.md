@@ -85,7 +85,15 @@ Este é o trabalho que sai caro se for deixado para depois.
 
 - **Busca (2026-11-30).** Cada documento do Typesense leva o cliente (coleção `scap_busca_v2`). A carga roda uma vez por cliente ativo, com o contexto dele, e a limpeza da geração antiga fica restrita ao cliente. A consulta filtra pelo cliente da requisição; sem cliente, o índice não é consultado e a busca volta ao Postgres.
 
-- **Rotinas periódicas.** As rotinas dos módulos que não vêm de fila passam a rodar por cliente junto com o RLS, decididas uma a uma: as que consomem fila já recebem o cliente no evento e não podem ser duplicadas.
+- **Papel da aplicação (2026-12-01).** A API e o worker conectam com `DB_APP_USER` (`scap_app`), sem `SUPERUSER` nem `BYPASSRLS`; o superusuário ignora RLS, então sem isso as políticas não valeriam. O dono das tabelas fica só com o `migrate`, que depois de migrar cria ou atualiza o papel e reaplica os privilégios: DML no `public`, leitura no `controle`, nenhum DDL. A suíte de integração inteira roda com esse papel.
+
+- **Cliente e RLS em todas as tabelas (2026-12-01, migração 83).** As tabelas do `public` ganham `cliente_id NOT NULL` (com chave estrangeira para `controle.clientes`) e a política `por_cliente`, exceto as da plataforma, listadas em `controle.tabelas_da_plataforma()`. O default é o cliente da conexão (ou o único cliente, nas rotinas da plataforma). As chaves naturais (números, slugs, CPF, e-mail, login, feriados) passam a ser únicas por cliente, e as tabelas de linha única (identidade visual, canais) ganham uma linha por cliente. O teste do CI `TestTodaTabelaTemClienteEPolitica` recusa tabela nova sem cliente e política, e `TestRLSIsolaOsClientes` prova o isolamento com o papel da aplicação.
+
+- **Transição para o modo estrito.** Por enquanto, `controle.ve_cliente` deixa a conexão sem cliente (e fora do modo sistema) ver tudo; a requisição sempre tem cliente e vê só o dela. O modo estrito, em que a conexão sem cliente não vê nada, entra trocando só o corpo dessa função, depois que todas as rotinas tiverem cliente ou modo sistema.
+
+- **Rotinas de segundo plano (2026-12-01).** O supervisor do kernel roda cada worker de módulo uma vez por cliente ativo (`tenancy.PorCliente`), e acompanha os clientes que entram e saem. O worker marcado `Plataforma` (envio de eventos para SIEM) roda uma vez, em modo sistema. No processo worker, o relay do outbox e a cópia WORM da trilha rodam em modo sistema, e a anonimização LGPD roda por cliente. Os consumidores de fila recebem o cliente no evento.
+
+- **Pendente antes do segundo cliente.** A ferramenta de provisionar cliente (identidade visual, canais, quadros e perfis iniciais), e a de exportar e apagar cliente. Índices com o cliente na frente, quando houver volume. As telas de configuração da plataforma (SSO, envio para SIEM) restritas ao operador da plataforma.
 
 ## Consequências
 

@@ -11,6 +11,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/yurythx/scap/internal/platform/audit"
 	"github.com/yurythx/scap/internal/platform/messaging"
 	"github.com/yurythx/scap/internal/platform/search"
@@ -47,6 +49,17 @@ type Kernel struct {
 	// pollInterval é o polling de segurança do Watch; min/maxBackoff, o
 	// reinício de unidades supervisionadas que falham.
 	pollInterval, minBackoff, maxBackoff time.Duration
+
+	// clientes devolve os clientes ativos; nil = instalação sem a lista
+	// (testes): os workers rodam uma vez, sem cliente.
+	clientes         func() []uuid.UUID
+	conferirClientes time.Duration
+}
+
+// ComClientes liga a lista dos clientes ativos: cada worker passa a rodar
+// uma vez por cliente (ver Worker).
+func (k *Kernel) ComClientes(clientes func() []uuid.UUID) {
+	k.clientes = clientes
 }
 
 // New cria o Kernel.
@@ -60,6 +73,8 @@ func New(store Store, logger *slog.Logger) *Kernel {
 		pollInterval: 30 * time.Second,
 		minBackoff:   time.Second,
 		maxBackoff:   30 * time.Second,
+
+		conferirClientes: 30 * time.Second,
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 
 	"github.com/yurythx/scap/internal/domain/events"
 	"github.com/yurythx/scap/internal/platform/database"
+	"github.com/yurythx/scap/internal/platform/tenancy"
 )
 
 // ConsumeFunc conecta um handler a uma fila e bloqueia até ctx acabar
@@ -80,6 +81,19 @@ func (k *Kernel) Supervise(ctx context.Context, process Process, consume Consume
 	<-ctx.Done()
 	wg.Wait()
 	return nil
+}
+
+// porCliente é o run do worker na instalação multicliente: uma cópia por
+// cliente ativo, ou uma só em modo sistema para o worker da plataforma.
+func (k *Kernel) porCliente(w Worker) func(ctx context.Context) error {
+	switch {
+	case w.Plataforma:
+		return func(ctx context.Context) error { return w.Run(tenancy.ComoSistema(ctx)) }
+	case k.clientes != nil:
+		return tenancy.PorCliente(k.clientes, k.conferirClientes, w.Run)
+	default:
+		return w.Run
+	}
 }
 
 func (k *Kernel) superviseUnit(ctx context.Context, u unit) {

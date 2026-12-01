@@ -27,7 +27,7 @@ func (r *Repository) OfertaDosEventos(ctx context.Context, db database.DBTX) (*u
 func (r *Repository) SalvarOfertaDosEventos(ctx context.Context, db database.DBTX, oferta *uuid.UUID, por uuid.UUID, agora time.Time) error {
 	_, err := db.Exec(ctx, `INSERT INTO atendimento_eventos_config (unico, oferta_id, updated_at, updated_by)
 		VALUES (true, $1, $2, $3)
-		ON CONFLICT (unico) DO UPDATE SET oferta_id = EXCLUDED.oferta_id, updated_at = EXCLUDED.updated_at, updated_by = EXCLUDED.updated_by`,
+		ON CONFLICT (cliente_id, unico) DO UPDATE SET oferta_id = EXCLUDED.oferta_id, updated_at = EXCLUDED.updated_at, updated_by = EXCLUDED.updated_by`,
 		oferta, agora, por)
 	return mapDB(err)
 }
@@ -52,7 +52,7 @@ func (r *Repository) TravarEvento(ctx context.Context, db database.DBTX, fingerp
 func (r *Repository) SalvarEvento(ctx context.Context, db database.DBTX, e domain.EventoVinculado) error {
 	_, err := db.Exec(ctx, `INSERT INTO atendimento_eventos (fingerprint, solicitacao_id, alerta, ultimo_disparo)
 		VALUES ($1, $2, $3, $4)
-		ON CONFLICT (fingerprint) DO UPDATE SET solicitacao_id = EXCLUDED.solicitacao_id, alerta = EXCLUDED.alerta,
+		ON CONFLICT (cliente_id, fingerprint) DO UPDATE SET solicitacao_id = EXCLUDED.solicitacao_id, alerta = EXCLUDED.alerta,
 			ultimo_disparo = EXCLUDED.ultimo_disparo`, e.Fingerprint, e.SolicitacaoID, e.Alerta, e.UltimoDisparo)
 	return mapDB(err)
 }

@@ -593,7 +593,7 @@ func (r *PostgresRepository) LerFaltas(ctx context.Context, db database.DBTX, cp
 
 func (r *PostgresRepository) SomarFalta(ctx context.Context, db database.DBTX, cpf string, quando time.Time) error {
 	_, err := db.Exec(ctx, `INSERT INTO protocolos_faltas (cpf, quantidade, ultima) VALUES ($1, 1, $2)
-		ON CONFLICT (cpf) DO UPDATE SET quantidade = protocolos_faltas.quantidade + 1, ultima = EXCLUDED.ultima`, cpf, quando)
+		ON CONFLICT (cliente_id, cpf) DO UPDATE SET quantidade = protocolos_faltas.quantidade + 1, ultima = EXCLUDED.ultima`, cpf, quando)
 	if err != nil {
 		return fmt.Errorf("protocolos.SomarFalta: %w", err)
 	}
@@ -686,7 +686,7 @@ func (r *PostgresRepository) ListarFeriados(ctx context.Context, db database.DBT
 
 func (r *PostgresRepository) SalvarFeriado(ctx context.Context, db database.DBTX, f domain.Feriado) error {
 	_, err := db.Exec(ctx, `INSERT INTO protocolos_feriados (data, nome) VALUES ($1::date, $2)
-		ON CONFLICT (data) DO UPDATE SET nome = EXCLUDED.nome`, f.Data, f.Nome)
+		ON CONFLICT (cliente_id, data) DO UPDATE SET nome = EXCLUDED.nome`, f.Data, f.Nome)
 	if err != nil {
 		return fmt.Errorf("protocolos.SalvarFeriado: %w", err)
 	}

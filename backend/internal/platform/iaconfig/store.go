@@ -163,7 +163,7 @@ func (s *PostgresStore) DefinirUso(ctx context.Context, u Uso, por string) (Uso,
 	out, err := scanUso(s.db.QueryRow(ctx, `INSERT INTO ia_uso (funcao, principal_id, reserva_id, mascarar_dados_pessoais,
 			externo_autorizado_por, externo_autorizado_em, updated_at, updated_by)
 		VALUES ($1,$2,$3,$4,$5,$6, now(), $7)
-		ON CONFLICT (funcao) DO UPDATE SET principal_id = EXCLUDED.principal_id, reserva_id = EXCLUDED.reserva_id,
+		ON CONFLICT (cliente_id, funcao) DO UPDATE SET principal_id = EXCLUDED.principal_id, reserva_id = EXCLUDED.reserva_id,
 			mascarar_dados_pessoais = EXCLUDED.mascarar_dados_pessoais, externo_autorizado_por = EXCLUDED.externo_autorizado_por,
 			externo_autorizado_em = EXCLUDED.externo_autorizado_em, updated_at = now(), updated_by = EXCLUDED.updated_by
 		RETURNING `+colunasUso,

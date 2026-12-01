@@ -629,7 +629,7 @@ func (r *Repository) UpsertSSO(ctx context.Context, db database.DBTX, u domain.U
 		INSERT INTO users (id, keycloak_subject, username, email, display_name, groups, active, desativada_pelo_sso,
 			created_at, updated_at, ad_synced_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, NOT $7, now(), now(), now())
-		ON CONFLICT (keycloak_subject) DO UPDATE
+		ON CONFLICT (cliente_id, keycloak_subject) DO UPDATE
 		SET username = EXCLUDED.username,
 		    email = EXCLUDED.email,
 		    display_name = CASE WHEN EXCLUDED.display_name <> '' THEN EXCLUDED.display_name ELSE users.display_name END,

@@ -83,10 +83,15 @@ const (
 // Worker é uma goroutine de segundo plano do plugin, controlada
 // estritamente por context.Context: Run precisa retornar assim que ctx for
 // cancelado (desativação do módulo ou shutdown).
+//
+// Multicliente (ADR 093): o supervisor roda uma cópia do worker para cada
+// cliente ativo, com o contexto dele. Plataforma marca o worker que cuida
+// de dados da plataforma (comuns a todos): roda uma vez, em modo sistema.
 type Worker struct {
-	Name    string
-	Process Process
-	Run     func(ctx context.Context) error
+	Name       string
+	Process    Process
+	Run        func(ctx context.Context) error
+	Plataforma bool
 }
 
 // WorkerProvider é implementado por plugins com processamento assíncrono.

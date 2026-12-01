@@ -292,7 +292,7 @@ BEGIN
         (md5('protocolo-demo-rt-2')::uuid, v_rt[2], 'Arq. Fernanda Ayres Molina', true),
         (md5('protocolo-demo-rt-3')::uuid, v_rt[3], 'Eng. Cássio Prates Viana', true),
         (md5('protocolo-demo-rt-4')::uuid, v_rt[4], 'Arq. Juliana Torres Bueno', false)
-    ON CONFLICT (cpf) DO NOTHING;
+    ON CONFLICT (cliente_id, cpf) DO NOTHING;
 
     -- --------------------------------------------- pedidos (recriados a cada rodada)
     DELETE FROM protocolos_pedidos
@@ -588,7 +588,7 @@ BEGIN
      WHERE a.status = 'falta' AND p.servico_id = s_vacina
        AND p.id IN (SELECT md5('protocolo-demo-pedido-' || g)::uuid FROM generate_series(1, 200) g)
      GROUP BY p.cpf
-    ON CONFLICT (cpf) DO UPDATE SET quantidade = EXCLUDED.quantidade, ultima = EXCLUDED.ultima;
+    ON CONFLICT (cliente_id, cpf) DO UPDATE SET quantidade = EXCLUDED.quantidade, ultima = EXCLUDED.ultima;
 
     RAISE NOTICE 'protocolo (demo): 6 serviços, % pedidos, % agendamentos',
         (SELECT count(*) FROM protocolos_pedidos WHERE servico_id IN (s_alvara, s_poda, s_certidao, s_projeto, s_vacina, s_matricula)),

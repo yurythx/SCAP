@@ -72,7 +72,7 @@ func (s *PostgresStore) SalvarEmail(ctx context.Context, e Email, removerSenha b
 	}
 	out, err := s.scanEmail(s.db.QueryRow(ctx, `INSERT INTO canais_email (id, ativo, host, porta, usuario, senha_cifrada, remetente, updated_at, updated_by)
 		VALUES (1, $1, $2, $3, $4, $5, $6, now(), $8)
-		ON CONFLICT (id) DO UPDATE SET ativo = $1, host = $2, porta = $3, usuario = $4, remetente = $6, updated_at = now(), updated_by = $8,
+		ON CONFLICT (cliente_id, id) DO UPDATE SET ativo = $1, host = $2, porta = $3, usuario = $4, remetente = $6, updated_at = now(), updated_by = $8,
 			senha_cifrada = CASE WHEN $7 THEN '' WHEN $5 <> '' THEN $5 ELSE canais_email.senha_cifrada END
 		RETURNING `+colunasEmail, e.Ativo, e.Host, e.Porta, e.Usuario, nova, e.Remetente, removerSenha, por))
 	if err != nil {
@@ -160,7 +160,7 @@ func (s *PostgresStore) SalvarWhatsApp(ctx context.Context, w WhatsApp, removerT
 			meta_modelo, meta_idioma, evolution_url, evolution_instancia, evolution_chave_cifrada, receber, webhook_token_cifrado,
 			meta_app_secret_cifrado, gove_url, gove_client_id, gove_segredo_cifrado, gove_modelo, updated_at, updated_by)
 		VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $13, $14, $15, $16, $17, $18, $19, now(), $12)
-		ON CONFLICT (id) DO UPDATE SET ativo = $1, provedor = $2, meta_numero_id = $3, meta_modelo = $5, meta_idioma = $6,
+		ON CONFLICT (cliente_id, id) DO UPDATE SET ativo = $1, provedor = $2, meta_numero_id = $3, meta_modelo = $5, meta_idioma = $6,
 			evolution_url = $7, evolution_instancia = $8, receber = $13, gove_url = $16, gove_client_id = $17, gove_modelo = $19,
 			updated_at = now(), updated_by = $12,
 			meta_token_cifrado = CASE WHEN $10 THEN '' WHEN $4 <> '' THEN $4 ELSE canais_whatsapp.meta_token_cifrado END,

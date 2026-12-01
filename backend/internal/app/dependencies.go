@@ -216,6 +216,8 @@ func build(ctx context.Context, cfg *config.Config, component string) (*Dependen
 
 	// ---- Kernel: registro dos plugins, estado e topologia ----
 	d.Kernel = kernel.New(kernel.NewPostgresStore(d.DB, logger), logger)
+	// Cada worker de módulo roda uma vez por cliente ativo (ADR 093).
+	d.Kernel.ComClientes(d.Clientes.Clientes)
 	registerPlugins(d)
 	if err := d.Kernel.Start(ctx); err != nil {
 		return fail("kernel start", err)
