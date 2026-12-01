@@ -89,13 +89,13 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
 | 0.7 | **Gerador de relatórios** | Relatórios parametrizados por módulo, exportação em PDF, CSV e XLSX, agendamento | Os relatórios exigidos na Fase 1 saem por ele |
 | 0.8 | **Importador de migração** | Área de preparação, mapeamento de colunas, validação, conferência com totais e relatório de divergências, reexecução idempotente | Importação de exemplo de pessoas e processos de um sistema fictício |
 | 0.9 | **Login gov.br** para o cidadão e para o servidor | O gov.br entra como provedor de identidade federado no realm do Keycloak de cada cliente (ADR 093, item 13), e a porta direta atual (`platform/govbr`) migra para ele; credencial de homologação; níveis bronze, prata e ouro | Login gov.br em homologação |
-| 0.10 | **Ambientes e operação** (trilha C) | Desenvolvimento, homologação e produção separados; backup externo com restauração testada mensalmente; observabilidade (já existe a `observability`) | Restauração cronometrada e documentada |
+| 0.10 | **Instalações dedicadas e operação** ([ADR 094](adr/094-instalacao-dedicada-por-contratante.md), trilha C) | Uma imagem para todas as instalações (o frontend lê as URLs na execução); inventário das instalações fora do repositório público; criar uma instalação com um comando, com segredos gerados; atualizar todas para uma versão (primeiro a de teste, backup antes, parada na primeira falha); backup externo cifrado por instalação com restauração testada mensalmente; monitoramento que avise de cada instalação | Uma instalação nova sobe do zero com um comando, e a restauração é cronometrada e documentada |
 | 0.12 | **Chefia na estrutura** ([ADR 090](adr/090-chefia-na-estrutura-organizacional.md)) | Cada unidade tem titular e substituto com vigência; a chefia imediata de uma pessoa sai da lotação dela; substituição nas férias e afastamentos | "Enviar para a chefia imediata" funciona sem configurar cada fluxo |
 | 0.11 | **Demonstração** (trilha D) | Município fictício com dados gerados (reaproveita `scripts/demo-data`), reconstruído com um comando | `make demo` sobe tudo do zero |
 
 **Saída da fase:** uma prefeitura com câmara e fundo e um órgão único, fictícios, na mesma instalação sem vazamento, com marca, feriados e numeração diferentes; um documento assinado em ICP-Brasil e verificado; backup externo restaurado.
 
-**Ordem dentro da fase:** 0.1 → 0.2 e 0.12 → 0.3 e 0.4 → 0.5 → 0.6, 0.7 e 0.8. A 0.9 e a 0.10 correm em paralelo, e a 0.11 vem no fim.
+**Ordem dentro da fase:** 0.1 → 0.10, 0.2 e 0.12 → 0.3 e 0.4 → 0.5 → 0.6, 0.7 e 0.8. A 0.9 corre em paralelo, e a 0.11 vem no fim. A 0.10 subiu de prioridade com o ADR 094: sem ela, cada instalação dedicada é operação manual.
 
 **Andamento da 0.1 (2026-12-01).** Detalhes nas notas de implementação do [ADR 093](adr/093-pool-e-silo-com-roteamento-por-cliente.md).
 
@@ -113,8 +113,8 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
   - o realm por cliente na API;
   - o CI rodando a suíte também com o papel da aplicação.
 - **Falta:**
-  - **Login por cliente no frontend:** cada domínio com o seu realm na tela de login, quando um segundo cliente tiver SSO próprio.
   - **`entidade_id` nas tabelas de negócio:** chega com a 0.2.
+- **Fora do caminho (ADR 094):** o login com vários realms no frontend só volta se o modo compartilhado for usado com SSO próprio por órgão. No padrão, cada instalação dedicada tem o seu domínio e o seu realm.
 
 **Andamento da 0.12 (2026-12-01).** Feito no backend e na tela de Organização (migração 000086):
 
@@ -235,7 +235,7 @@ Aplicativo de celular (o PWA já existe), relatórios pelo gerador da 0.7 e impo
 | Parecer jurídico desfavorável | O produto pode não ser do autor, ou não pode ser vendido ao órgão de origem | P0 antes de qualquer venda; o repositório é público, então avaliar torná-lo privado até o parecer |
 | Tamanho (uma pessoa com IA contra fornecedores com centenas de desenvolvedores) | Folha e contabilidade levam anos cada uma | Entrar pelos nichos (Fases 1 a 3); não prometer o lote integrado antes de P5 |
 | A legislação muda todo ano (eSocial, TCE, reforma tributária) | Manutenção contínua | Tabelas e leiautes como dados versionados (0.4); testes com arquivos oficiais de exemplo |
-| Vazamento de dados entre clientes | Incidente LGPD e perda de contrato | RLS no banco mais teste de vazamento no CI (0.1) |
+| Vazamento de dados entre clientes | Incidente LGPD e perda de contrato | Instalação dedicada por contratante (ADR 094); RLS no banco mais teste de vazamento no CI (0.1) como segunda barreira |
 | Prova de conceito pede de 90% a 100% dos requisitos ao vivo | Desclassificação | Ambiente de demonstração (0.11) e roteiro por edital |
 | Operação de uma pessoa só | SLA que não se cumpre | Hospedagem gerenciada, monitoramento com alerta e, no médio prazo, parceiro de suporte |
 
@@ -244,13 +244,15 @@ Aplicativo de celular (o PWA já existe), relatórios pelo gerador da 0.7 e impo
 1. Confirmar que a integração com os órgãos de controle volta ao escopo (ADR 086, item 5).
 2. Repositório público ou privado até o parecer jurídico.
 3. Destino do módulo `fazenda`.
-4. Hospedagem: provedor no Brasil e modelo (nuvem do fornecedor ou instalação no cliente).
+4. Hospedagem: provedor no Brasil para as instalações hospedadas por nós (o modelo, instalação dedicada, foi decidido no ADR 094).
 
 **Decididas em 2026-11-30:** chefia na estrutura e motor de fluxo (ADRs 090 e 091); banco em pool e silo com RLS e roteamento por cliente (ADR 093); público com prefeitura e órgão único (ADR 089); folha no produto (ADR 092); Pessoas antes de compras e finanças (seção 6); módulos herdados ativáveis por instalação (ADR 088).
 
+**Decidida em 2026-12-01:** instalação dedicada por contratante como padrão (ADR 094).
+
 ## 10. Próximos passos
 
-1. Fase M: restante da renomeação (M3b).
-2. Fase 0: começa pela 0.1 junto com a base de migração nova (M6), no desenho do ADR 093; depois a chefia na estrutura (0.12) e o motor de fluxo (0.5).
+1. Fase 0: a 0.10 (instalações dedicadas e operação) agora, começando pela imagem única do frontend e pelo inventário fora do repositório; a 0.1 e a 0.12 estão feitas; depois a configuração por cliente (0.2) e o motor de fluxo (0.5).
+2. Fase M: o restante da renomeação (M3b) fica nos nomes internos, de propósito.
 3. Fase 1: o primeiro módulo novo é férias e licenças, que exercita a chefia, o fluxo, o documento e o aviso.
 4. Trilha B: marcar a consulta com o advogado (P0).

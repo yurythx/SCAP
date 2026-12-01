@@ -1,6 +1,6 @@
 # 093 — Banco de dados: pool e silo, com roteamento por cliente
 
-- **Status:** Aceito
+- **Status:** Aceito; o modelo padrão foi revisado pelo [ADR 094](094-instalacao-dedicada-por-contratante.md) (instalação dedicada por contratante), e o isolamento por cliente deste ADR fica como segunda barreira e como opção de modo compartilhado
 - **Data:** 2026-11-30
 - **Substitui:** o item 5 do [ADR 087](087-fundacao-do-scap.md), que propunha só o RLS num banco compartilhado
 - **Relacionado:** [ADR 089](089-publico-e-modelo-de-cliente.md) (cliente e entidade), [ADR 013](013-permissao-com-escopo-e-heranca.md), [ADR 016](016-camada-de-aplicacao-e-transacoes.md), [Roadmap do SCAP](../ROADMAP_SCAP.md) (entregas 0.1 e M6)
