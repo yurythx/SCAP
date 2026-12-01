@@ -36,3 +36,23 @@ func PrepararPool(cfg *pgxpool.Config) {
 		return true, nil
 	}
 }
+
+// ObservarSemCliente devolve um ajuste do pool (aplicado depois de
+// PrepararPool) que chama aviso a cada conexão entregue sem cliente e
+// fora do modo sistema. É a medição que antecede o modo estrito do RLS
+// (ADR 093): enquanto houver aviso, alguma rotina ainda consulta o banco
+// sem dizer de quem são os dados.
+func ObservarSemCliente(aviso func(ctx context.Context)) func(*pgxpool.Config) {
+	return func(cfg *pgxpool.Config) {
+		anterior := cfg.PrepareConn
+		cfg.PrepareConn = func(ctx context.Context, conn *pgx.Conn) (bool, error) {
+			if _, ok := Cliente(ctx); !ok && !Sistema(ctx) {
+				aviso(ctx)
+			}
+			if anterior == nil {
+				return true, nil
+			}
+			return anterior(ctx, conn)
+		}
+	}
+}

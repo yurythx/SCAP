@@ -27,12 +27,13 @@ func RunAPIBackground(ctx context.Context, d *Dependencies) {
 		}()
 	}
 	run("ws_hub", d.Hub.Run)
-	run("iam_invalidation", d.IAM.RunInvalidationListener)
-	run("kernel_watch", d.Kernel.Watch)
-	run("tenancy_watch", func(ctx context.Context) error {
+	// Rotinas da plataforma (tabelas comuns a todos): modo sistema.
+	run("iam_invalidation", comoSistema(d.IAM.RunInvalidationListener))
+	run("kernel_watch", comoSistema(d.Kernel.Watch))
+	run("tenancy_watch", comoSistema(func(ctx context.Context) error {
 		d.Clientes.Escutar(ctx)
 		return nil
-	})
+	}))
 	run("kernel_supervisor", func(ctx context.Context) error {
 		return d.Kernel.Supervise(ctx, kernel.ProcessAPI, nil, nil)
 	})

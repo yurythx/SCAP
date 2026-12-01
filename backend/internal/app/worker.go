@@ -39,20 +39,20 @@ func NewWorker(d *Dependencies) *Worker {
 			// Relay Worker do Transactional Outbox -> RabbitMQ.
 			// Atravessa os clientes: roda em modo sistema (ADR 093).
 			supervised("outbox_relay", d.Logger, comoSistema(relay.Run)),
-			supervised("idempotency_cleanup", d.Logger, idempotency.Cleanup(d.DB)),
-			supervised("processed_events_cleanup", d.Logger, kernel.CleanupProcessedEvents(d.DB, d.Logger)),
+			supervised("idempotency_cleanup", d.Logger, comoSistema(idempotency.Cleanup(d.DB))),
+			supervised("processed_events_cleanup", d.Logger, comoSistema(kernel.CleanupProcessedEvents(d.DB, d.Logger))),
 			// LGPD art. 18, VI — anonimização a pedido do titular.
 			supervised("lgpd_erasure", d.Logger, tenancy.PorCliente(d.Clientes.Clientes, 30*time.Second, d.LGPD.ErasureProcessor())),
 			// Cópia WORM diária da trilha (com os hashes da cadeia).
 			supervised("audit_worm_export", d.Logger, comoSistema(audit.WORMExporter(d.DB, d.Storage, d.Config.AuditWORM.Bucket, d.Config.AuditWORM.RetentionDays, d.Logger))),
 			// Estado dos módulos: LISTEN/NOTIFY + polling.
-			supervised("kernel_watch", d.Logger, d.Kernel.Watch),
+			supervised("kernel_watch", d.Logger, comoSistema(d.Kernel.Watch)),
 			// Mapa dos clientes (schema controle) em dia: as rotinas que
 			// rodam para cada cliente veem os que entram e saem.
-			supervised("tenancy_watch", d.Logger, func(ctx context.Context) error {
+			supervised("tenancy_watch", d.Logger, comoSistema(func(ctx context.Context) error {
 				d.Clientes.Escutar(ctx)
 				return nil
-			}),
+			})),
 			// Workers e consumidores dos plugins (param ao desativar).
 			supervised("kernel_supervisor", d.Logger, func(ctx context.Context) error {
 				return d.Kernel.Supervise(ctx, kernel.ProcessWorker, d.consume, d.DB)

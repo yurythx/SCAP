@@ -43,7 +43,8 @@ func NewRouter(d *Dependencies) chi.Router {
 	})
 
 	readiness := httpserver.ReadyHandler([]httpserver.Check{
-		{Name: "postgres", Fn: database.Ping(d.DB)},
+		// Rotina da plataforma: não conta como conexão sem cliente (ADR 093).
+		{Name: "postgres", Fn: func(ctx context.Context) error { return database.Ping(d.DB)(tenancy.ComoSistema(ctx)) }},
 		{Name: "redis", Fn: redisx.Ping(d.Redis)},
 		{Name: "rabbitmq", Fn: d.Messaging.Ping},
 		{Name: "minio", Fn: d.Storage.Ping},

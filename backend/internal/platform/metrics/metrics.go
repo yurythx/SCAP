@@ -67,6 +67,14 @@ var (
 		Help: "Global searches answered by the Postgres providers instead of the Typesense index, by reason.",
 	}, []string{"reason"})
 
+	// DBConexaoSemClienteTotal conta as conexões do banco entregues sem
+	// cliente e fora do modo sistema (ADR 093). Precisa ficar em zero antes
+	// do modo estrito do RLS.
+	DBConexaoSemClienteTotal = promauto.NewCounter(prometheus.CounterOpts{
+		Name: "scap_db_conexao_sem_cliente_total",
+		Help: "Database connections handed out with no tenant and outside system mode.",
+	})
+
 	// --- WebSocket ---
 	WebSocketConnections = promauto.NewGauge(prometheus.GaugeOpts{
 		Name: "nova_websocket_connections",
