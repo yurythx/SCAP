@@ -10,14 +10,21 @@ import (
 )
 
 // Pool conecta ao banco de teste (TEST_DATABASE_URL, já migrado) ou pula o
-// teste quando ele não está configurado.
+// teste quando ele não está configurado. As conexões rodam em modo sistema
+// (app.sistema = on): os testes de repositório não têm cliente e, com o
+// papel da aplicação, o RLS estrito não os deixaria ver nada (ADR 093).
 func Pool(t testing.TB) *pgxpool.Pool {
 	t.Helper()
 	dsn := os.Getenv("TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("TEST_DATABASE_URL não definido")
 	}
-	pool, err := pgxpool.New(context.Background(), dsn)
+	cfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.ConnConfig.RuntimeParams["app.sistema"] = "on"
+	pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

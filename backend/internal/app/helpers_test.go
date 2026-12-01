@@ -17,6 +17,7 @@ import (
 	"github.com/yurythx/scap/internal/platform/kernel"
 	"github.com/yurythx/scap/internal/platform/passwords"
 	"github.com/yurythx/scap/internal/platform/storage/storagetest"
+	"github.com/yurythx/scap/internal/platform/tenancy"
 )
 
 // apiHarness é o sistema completo (router real + Postgres de teste) com
@@ -42,7 +43,7 @@ func (h *apiHarness) user(roles ...string) (uuid.UUID, string) {
 		h.t.Fatal(err)
 	}
 	var id uuid.UUID
-	if err := h.d.DB.QueryRow(context.Background(),
+	if err := h.d.DB.QueryRow(tenancy.ComoSistema(context.Background()),
 		`INSERT INTO users (username, email, display_name, password_hash, roles)
 		 VALUES ($1, $1 || '@nova.test', 'Usuário ' || $1, $2, $3) RETURNING id`,
 		username, hash, roles).Scan(&id); err != nil {
