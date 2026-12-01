@@ -139,6 +139,13 @@ func TestRLSIsolaOsClientes(t *testing.T) {
 	if n := contar(ComoSistema(bg)); n != 3 {
 		t.Fatalf("o modo sistema vê %d salas, quer 3", n)
 	}
+	// Modo estrito: sem cliente e fora do modo sistema, nada.
+	if n := contar(bg); n != 0 {
+		t.Fatalf("a conexão sem cliente vê %d salas, quer 0", n)
+	}
+	if _, err := app.Exec(bg, `INSERT INTO calendar_rooms (name, cliente_id) VALUES ('rls-teste-sem-cliente', $1)`, a); err == nil {
+		t.Fatal("gravar sem cliente deveria ser recusado")
+	}
 
 	// A não grava em nome de B, nem altera ou apaga o que é de B.
 	if _, err := app.Exec(ctxA, `INSERT INTO calendar_rooms (name, cliente_id) VALUES ('rls-teste-invasao', $1)`, b); err == nil {

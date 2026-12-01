@@ -64,11 +64,12 @@ func NovoID() uuid.UUID {
 }
 
 // ComClienteDoTexto põe no contexto o cliente informado num comando de
-// administração (-cliente <uuid>). Vazio deixa o contexto como está: com
-// um cliente só, o banco usa o único cliente como padrão.
+// administração (-cliente <uuid>). Vazio roda em modo sistema: com um
+// cliente só, o que se grava cai nele (o default da coluna); com vários,
+// a gravação falha e o operador precisa dizer o cliente.
 func ComClienteDoTexto(ctx context.Context, texto string) (context.Context, error) {
 	if texto == "" {
-		return ctx, nil
+		return ComoSistema(ctx), nil
 	}
 	c, err := uuid.Parse(texto)
 	if err != nil || c == uuid.Nil {

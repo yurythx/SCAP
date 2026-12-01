@@ -116,14 +116,16 @@ func build(ctx context.Context, cfg *config.Config, component string) (*Dependen
 	logger := logging.New(logging.Options{Level: cfg.App.LogLevel, Format: cfg.App.LogFormat, Service: serviceName, Environment: cfg.App.Env})
 
 	d := &Dependencies{Config: cfg, Logger: logger}
+	// A subida só lê dados da plataforma (configuração do SSO, estado dos
+	// módulos, mapa dos clientes): roda em modo sistema (ADR 093).
+	ctx = tenancy.ComoSistema(ctx)
 	fail := func(step string, err error) (*Dependencies, error) {
 		d.Close()
 		return nil, fmt.Errorf("app: %s: %w", step, err)
 	}
 
 	d.telemetryShutdown = telemetry.Setup(ctx, serviceName, cfg.App.Env, cfg.OTELExporterOTLPURL, logger)
-	// O ping inicial é da plataforma: não conta como conexão sem cliente.
-	if d.DB, err = database.New(tenancy.ComoSistema(ctx), cfg.Database, tenancy.PrepararPool, tenancy.ObservarSemCliente(avisoSemCliente(logger, time.Minute))); err != nil {
+	if d.DB, err = database.New(ctx, cfg.Database, tenancy.PrepararPool, tenancy.ObservarSemCliente(avisoSemCliente(logger, time.Minute))); err != nil {
 		return fail("connect database", err)
 	}
 	d.closers = append(d.closers, d.DB.Close)

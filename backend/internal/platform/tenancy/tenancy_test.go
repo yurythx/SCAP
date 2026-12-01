@@ -48,8 +48,8 @@ func TestBancoUnico(t *testing.T) {
 
 func TestComClienteDoTexto(t *testing.T) {
 	bg := context.Background()
-	if ctx, err := ComClienteDoTexto(bg, ""); err != nil || ctx != bg {
-		t.Fatal("vazio mantém o contexto")
+	if ctx, err := ComClienteDoTexto(bg, ""); err != nil || !Sistema(ctx) {
+		t.Fatal("vazio roda em modo sistema")
 	}
 	c := uuid.New()
 	ctx, err := ComClienteDoTexto(bg, c.String())

@@ -19,6 +19,7 @@ import (
 	"github.com/alicebob/miniredis/v2"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
@@ -56,6 +57,17 @@ func testDeps(t *testing.T) *Dependencies {
 		t.Fatal(err)
 	}
 	tenancy.PrepararPool(poolCfg)
+	// A preparação dos testes grava direto no banco, sem cliente: roda em
+	// modo sistema (como as rotinas da plataforma). As requisições HTTP
+	// passam pelo middleware e levam o cliente; com o papel da aplicação,
+	// o RLS estrito vale para elas.
+	comCliente := poolCfg.PrepareConn
+	poolCfg.PrepareConn = func(ctx context.Context, conn *pgx.Conn) (bool, error) {
+		if _, ok := tenancy.Cliente(ctx); !ok {
+			ctx = tenancy.ComoSistema(ctx)
+		}
+		return comCliente(ctx, conn)
+	}
 	pool, err := pgxpool.NewWithConfig(context.Background(), poolCfg)
 	if err != nil {
 		t.Fatal(err)

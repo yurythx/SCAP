@@ -54,7 +54,7 @@ func (r *Repository) TravarEvento(ctx context.Context, db database.DBTX, fingerp
 func (r *Repository) ContaDoMonitoramento(ctx context.Context, db database.DBTX) (uuid.UUID, error) {
 	var id uuid.UUID
 	err := db.QueryRow(ctx, `SELECT id FROM users
-		WHERE keycloak_subject = 'sistema:monitoramento' AND controle.ve_cliente(cliente_id)
+		WHERE keycloak_subject = 'sistema:monitoramento'
 		ORDER BY created_at, id LIMIT 1`).Scan(&id)
 	return id, mapDB(err)
 }
