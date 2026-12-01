@@ -156,12 +156,11 @@ func (s *Service) Abrir(ctx context.Context, identity auth.Identity, in AbrirInp
 		if !ativo {
 			return domain.ErrInactiveUnidade
 		}
-		ano := time.Now().Year()
-		seq, err := s.repo.NextNumero(ctx, tx, ano)
+		numero, err := s.repo.Numerar(ctx, tx, in.UnidadeOrigemID, time.Now())
 		if err != nil {
 			return err
 		}
-		p := domain.Processo{ID: uuid.New(), Numero: domain.FormatNumero(seq, ano), TipoID: in.TipoID,
+		p := domain.Processo{ID: uuid.New(), Numero: numero, TipoID: in.TipoID,
 			Assunto: strings.TrimSpace(in.Assunto), Interessado: in.Interessado, Descricao: in.Descricao, Sigilo: in.Sigilo,
 			Status: domain.StatusAberto, UnidadeOrigemID: in.UnidadeOrigemID, CreatedBy: identity.UserID}
 		if err := s.repo.Insert(ctx, tx, p); err != nil {

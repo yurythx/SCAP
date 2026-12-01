@@ -135,7 +135,7 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
   - o operador da plataforma (papel `scap-plataforma`) para SSO, SIEM e módulos;
   - o CI rodando a suíte também com o papel da aplicação.
 - **Falta:**
-  - **`entidade_id` nas tabelas de negócio:** chega com a 0.2.
+  - **`entidade_id` próprio:** a entidade de um registro sai da unidade dele (`unidades.entidade_id` é obrigatório), e é assim que a numeração conta por entidade. Uma coluna própria só entra onde o dado não tem unidade, como a folha (Fase 3) e o orçamento (Fase 6), com essas fases.
 - **Removido em 2026-12-01 (ADR 096, migração 000088):**
   - o realm por cliente (`controle.clientes.emissor_sso` e os verificadores de vários realms na API);
   - o roteamento entre bancos (`controle.roteamento`, o `Provider` e a janela só leitura);
@@ -166,10 +166,10 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
   - **Fuso da instalação** (`SCAP_FUSO`, `app_fuso` no Ansible) num pacote só (`internal/platform/fuso`). Saíram do código o Cuiabá fixo do protocolo e da fazenda, o Brasília do atendimento e do SQL de projetos e o UTC−3 da chefia. Um fuso inválido impede a subida.
   - **Feriados nacionais calculados** (fixos e móveis pela Páscoa, com a Consciência Negra desde 2024), somados aos cadastrados no protocolo e no atendimento.
   - **Tabela única de feriados** (`public.feriados`, migração 000087): os estaduais e municipais de todo o órgão ou de uma unidade. O protocolo e o atendimento leem e gravam nela.
+  - **Numeração por série, exercício e escopo** (`internal/platform/numeracao`, migração 000089, tela Configuração > Numeração): o órgão escolhe se a série conta para todo o órgão, por entidade ou por unidade, e o formato. O Trâmite numera por ela, com o mesmo padrão de antes.
 - **Falta:**
   - uma tela única de feriados na Configuração; hoje o calendário é editado pelas telas do protocolo e do atendimento;
-  - a numeração por série e exercício, os modelos de documento e os parâmetros por módulo;
-  - o `entidade_id` nas tabelas de negócio.
+  - os modelos de documento (com a 0.6, que também numera por esta série) e os parâmetros por módulo;
 
 **Andamento da 0.12 (2026-12-01).** Feito no backend e na tela de Organização (migração 000086):
 
@@ -317,7 +317,6 @@ Aplicativo de celular (o PWA já existe), relatórios pelo gerador da 0.7 e impo
 1. **Produção:** implantar o fuso da instalação e os feriados nacionais (ADR 095) na instalação de referência.
 2. **0.2:** terminar a configuração:
    - a tela única de feriados na Configuração;
-   - a numeração por série, exercício e entidade, que traz o `entidade_id`;
    - os parâmetros por módulo e os modelos de documento.
 3. **0.10:** fechar a operação das instalações:
    - o Keycloak de produção dentro da instalação para o órgão sem SSO (ADR 096);

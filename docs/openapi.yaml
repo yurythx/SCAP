@@ -7429,6 +7429,42 @@ components:
                 - modulo
             type: object
             x-projeto-nova-generated: true
+        NumeracaoSalvarSerie:
+            properties:
+                anual:
+                    type: boolean
+                escopo:
+                    type: string
+                formato:
+                    type: string
+            type: object
+            x-projeto-nova-generated: true
+        NumeracaoSerie:
+            properties:
+                anual:
+                    type: boolean
+                configurada:
+                    type: boolean
+                escopo:
+                    type: string
+                formato:
+                    type: string
+                nome:
+                    type: string
+                sem_unidade:
+                    type: boolean
+                serie:
+                    type: string
+            required:
+                - anual
+                - configurada
+                - escopo
+                - formato
+                - nome
+                - sem_unidade
+                - serie
+            type: object
+            x-projeto-nova-generated: true
         OcorrenciasAtualizacao:
             properties:
                 autor_id:
@@ -23673,6 +23709,82 @@ paths:
             summary: Salvar /notificacoes/preferencias
             tags:
                 - notificacoes
+    /api/v1/numeracao/series:
+        get:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: getNumeracaoSeries
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            items:
+                                                $ref: '#/components/schemas/NumeracaoSerie'
+                                            type: array
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Listar/consultar /numeracao/series
+            tags:
+                - numeracao
+    /api/v1/numeracao/series/{serie}:
+        put:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: putNumeracaoSeriesSerie
+            parameters:
+                - in: path
+                  name: serie
+                  required: true
+                  schema:
+                    type: string
+                - $ref: '#/components/parameters/IdempotencyKey'
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/NumeracaoSalvarSerie'
+                required: true
+                x-projeto-nova-generated: true
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/NumeracaoSerie'
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Salvar /numeracao/series/{serie}
+            tags:
+                - numeracao
     /api/v1/ocorrencias:
         get:
             description: Abertas primeiro (a mais antiga sem notícia no topo), depois as resolvidas mais recentes, até 50, com a linha do tempo.
@@ -30303,6 +30415,7 @@ tags:
     - description: Mudanças. Plug-in — Alterações no que está em operação, com janela planejada, plano de reversão e aprovação registrada.
       name: mudancas
     - name: notificacoes
+    - name: numeracao
     - description: 'Ocorrências. Plug-in — Incidente grave: coordenação, linha do tempo e a página de status pública (/status).'
       name: ocorrencias
     - name: plataforma

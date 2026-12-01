@@ -8,12 +8,6 @@ import (
 	"github.com/yurythx/scap/internal/platform/auth"
 )
 
-func TestFormatNumero(t *testing.T) {
-	if got := FormatNumero(42, 2026); got != "000042/2026" {
-		t.Fatalf("got %q", got)
-	}
-}
-
 func TestSigiloRules(t *testing.T) {
 	unidadeA, unidadeB := uuid.New(), uuid.New()
 	servidorA := auth.Identity{UserID: uuid.New(), Scopes: []auth.Scope{{Perfil: "servidor", UnidadeID: &unidadeA}}}

@@ -91,12 +91,12 @@ func (f *faultRepo) UnidadeAtiva(ctx context.Context, db database.DBTX, id uuid.
 	defer f.post(ctx, db)
 	return f.Repository.UnidadeAtiva(ctx, db, id)
 }
-func (f *faultRepo) NextNumero(ctx context.Context, db database.DBTX, ano int) (int, error) {
-	if err := f.hook(ctx, db, "NextNumero"); err != nil {
-		return 0, err
+func (f *faultRepo) Numerar(ctx context.Context, db database.DBTX, unidade uuid.UUID, quando time.Time) (string, error) {
+	if err := f.hook(ctx, db, "Numerar"); err != nil {
+		return "", err
 	}
 	defer f.post(ctx, db)
-	return f.Repository.NextNumero(ctx, db, ano)
+	return f.Repository.Numerar(ctx, db, unidade, quando)
 }
 func (f *faultRepo) Insert(ctx context.Context, db database.DBTX, p domain.Processo) error {
 	if err := f.hook(ctx, db, "Insert"); err != nil {

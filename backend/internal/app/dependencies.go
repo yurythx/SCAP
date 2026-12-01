@@ -30,6 +30,7 @@ import (
 	"github.com/yurythx/scap/internal/platform/messaging"
 	"github.com/yurythx/scap/internal/platform/metrics"
 	"github.com/yurythx/scap/internal/platform/notificacoes"
+	"github.com/yurythx/scap/internal/platform/numeracao"
 	"github.com/yurythx/scap/internal/platform/outbox"
 	"github.com/yurythx/scap/internal/platform/ratelimit"
 	"github.com/yurythx/scap/internal/platform/redisx"
@@ -80,6 +81,7 @@ type Dependencies struct {
 	Idempotency    idempotency.Store
 	KeycloakCfg    keycloakconfig.Store
 	Branding       *branding.Store
+	Numeracao      *numeracao.Store
 	LGPD           *lgpd.Service
 	Transparency   *transparency.Service
 	SearchIndex    *searchindex.Engine // índice da Busca Global (ADR 031); nil sem TYPESENSE_URL
@@ -196,6 +198,7 @@ func build(ctx context.Context, cfg *config.Config, component string) (*Dependen
 	d.IAM = iam.NewResolver(d.DB, d.Redis, logger)
 	d.Idempotency = idempotency.NewPostgresStore(d.DB)
 	d.Branding = branding.NewStore(d.DB)
+	d.Numeracao = numeracao.NewStore(d.DB)
 	d.LGPD = lgpd.NewService(d.DB, logger, d.TrustedProxies)
 	d.RateLimiters = &RateLimiters{
 		APIGlobal: ratelimit.NewRedisLimiter(d.Redis, cfg.APIRateLimit.WindowSeconds, cfg.APIRateLimit.MaxRequests, "api_global"),

@@ -5,7 +5,6 @@ package domain
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -59,9 +58,6 @@ func Aberto(status string) bool { return status == StatusAberto || status == Sta
 
 // Encerrado reporta se o processo está concluído ou arquivado.
 func Encerrado(status string) bool { return status == StatusConcluido || status == StatusArquivado }
-
-// FormatNumero monta "NNNNNN/AAAA".
-func FormatNumero(seq, ano int) string { return fmt.Sprintf("%06d/%04d", seq, ano) }
 
 // Tipo é um tipo de processo.
 type Tipo struct {
@@ -213,7 +209,9 @@ type Repository interface {
 	// UnidadeAtiva reporta se a unidade existe e ela e a entidade estão
 	// ativas, travando as duas linhas até o fim da transação.
 	UnidadeAtiva(ctx context.Context, db database.DBTX, id uuid.UUID) (bool, error)
-	NextNumero(ctx context.Context, db database.DBTX, ano int) (int, error)
+	// Numerar reserva o número do processo aberto na unidade (série e
+	// formato da numeração do órgão).
+	Numerar(ctx context.Context, db database.DBTX, unidade uuid.UUID, quando time.Time) (string, error)
 	Insert(ctx context.Context, db database.DBTX, p Processo) error
 	Get(ctx context.Context, db database.DBTX, id uuid.UUID, forUpdate bool) (Processo, error)
 	HasGrant(ctx context.Context, db database.DBTX, processoID, userID uuid.UUID) (bool, error)

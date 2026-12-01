@@ -4,6 +4,9 @@ package infrastructure
 import (
 	"context"
 	"fmt"
+	"time"
+
+	"github.com/yurythx/scap/internal/platform/numeracao"
 
 	"github.com/google/uuid"
 
@@ -66,12 +69,19 @@ func (r *Repository) UnidadeAtiva(ctx context.Context, db database.DBTX, id uuid
 	return ok, wrap(err)
 }
 
-// NextNumero reserva o próximo sequencial do ano, do cliente, sem lacunas:
-// o contador da plataforma fica travado até o fim da transação de abertura
-// (ADR 093, item 5).
-func (r *Repository) NextNumero(ctx context.Context, db database.DBTX, ano int) (int, error) {
-	var n int
-	err := db.QueryRow(ctx, `SELECT proximo_numero('tramite.processo', $1)`, ano).Scan(&n)
+// SerieProcesso é a série dos números de processo. O padrão é o de
+// sempre (000123/2026, um contador por ano para todo o órgão); o órgão pode
+// contar por entidade ou por unidade na tela de numeração.
+const SerieProcesso = "tramite.processo"
+
+func init() {
+	numeracao.Registrar(numeracao.Serie{Serie: SerieProcesso, Nome: "Processos (Trâmite)", Anual: true})
+}
+
+// Numerar reserva o número do processo aberto na unidade, sem lacunas: o
+// contador fica travado até o fim da transação de abertura (ADR 093, item 5).
+func (r *Repository) Numerar(ctx context.Context, db database.DBTX, unidade uuid.UUID, quando time.Time) (string, error) {
+	n, err := numeracao.Proximo(ctx, db, SerieProcesso, &unidade, quando)
 	return n, wrap(err)
 }
 

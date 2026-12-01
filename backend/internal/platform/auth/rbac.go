@@ -74,7 +74,9 @@ const (
 	PermModulesManage  Permission = "modules:manage"
 	PermKeycloakManage Permission = "keycloak:manage"
 	PermBrandingManage Permission = "branding:manage"
-	PermMonitoringRead Permission = "monitoring:read"
+	// PermNumeracaoManage: escopo e formato das séries de numeração (0.2).
+	PermNumeracaoManage Permission = "numeracao:manage"
+	PermMonitoringRead  Permission = "monitoring:read"
 	// PermMonitoringManage: ações operacionais do painel (reprocessar o outbox).
 	PermMonitoringManage Permission = "monitoring:manage"
 

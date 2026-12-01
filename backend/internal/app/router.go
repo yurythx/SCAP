@@ -20,6 +20,7 @@ import (
 	"github.com/yurythx/scap/internal/platform/lgpd"
 	"github.com/yurythx/scap/internal/platform/localauth"
 	"github.com/yurythx/scap/internal/platform/notificacoes"
+	"github.com/yurythx/scap/internal/platform/numeracao"
 	"github.com/yurythx/scap/internal/platform/outbox"
 	"github.com/yurythx/scap/internal/platform/redisx"
 	"github.com/yurythx/scap/internal/platform/tenancy"
@@ -64,6 +65,7 @@ func NewRouter(d *Dependencies) chi.Router {
 		d.RateLimiters.Lockout, d.RateLimiters.Login, d.Logger)
 	kernelHandlers := kernel.NewHandlers(d.Kernel, d.Logger)
 	brandingHandlers := branding.NewHandlers(d.Branding, d.Logger)
+	numeracaoHandlers := numeracao.NewHandlers(d.Numeracao, d.Logger)
 	keycloakHandlers := keycloakconfig.NewHandlers(d.KeycloakCfg, d.Verifier, d.Config.Keycloak, audit.NewWriter(d.DB), d.Logger)
 	ia := d.Config.IA
 	iaHandlers := iaconfig.NewHandlers(iaconfig.NewPostgresStore(d.DB, d.Cipher), iaconfig.NovoCliente(),
@@ -107,6 +109,7 @@ func NewRouter(d *Dependencies) chi.Router {
 			localauth.RegisterAuthedRoutes(authed, localAuth)
 			kernelHandlers.RegisterRoutes(authed)
 			brandingHandlers.RegisterAdminRoutes(authed)
+			numeracaoHandlers.RegisterRoutes(authed)
 			keycloakconfig.RegisterRoutes(authed, keycloakHandlers, d.Logger)
 			iaconfig.RegisterRoutes(authed, iaHandlers, d.Logger)
 			canais.RegisterRoutes(authed, canaisHandlers, d.Logger)

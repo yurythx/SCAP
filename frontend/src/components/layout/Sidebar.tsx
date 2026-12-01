@@ -8,6 +8,7 @@ import {
   Building2,
   Calendar,
   ChevronDown,
+  Hash,
   Key,
   KeyRound,
   LayoutDashboard,
@@ -226,6 +227,9 @@ export function buildNav(
   }
   if (can("modules:manage")) {
     configuracao.push({ href: "/configuracao/modulos", label: "Módulos", icon: Sliders });
+  }
+  if (can("numeracao:manage")) {
+    configuracao.push({ href: "/configuracao/numeracao", label: "Numeração", icon: Hash });
   }
   if (can("canais:manage") && enabled("canais")) {
     configuracao.push({ href: "/configuracao/canais", label: "Canais de aviso", icon: Bell });

@@ -29,6 +29,7 @@ export const MODULE_CHILDREN: Record<string, GuardedTab[]> = {
 export const CONFIG_TABS: GuardedTab[] = [
   { href: "/configuracao", label: "Identidade visual", permission: "branding:manage" },
   { href: "/configuracao/modulos", label: "Módulos", permission: "modules:manage" },
+  { href: "/configuracao/numeracao", label: "Numeração", permission: "numeracao:manage" },
   {
     href: "/configuracao/organizacao",
     label: "Estrutura organizacional",

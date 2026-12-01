@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -29,8 +30,8 @@ func TestRepositoryPropagatesDatabaseErrors(t *testing.T) {
 		"Tipos":        func(db database.DBTX) error { _, err := r.Tipos(ctx, db); return err },
 		"TipoAtivo":    func(db database.DBTX) error { _, err := r.TipoAtivo(ctx, db, id); return err },
 		"UnidadeAtiva": func(db database.DBTX) error { _, err := r.UnidadeAtiva(ctx, db, id); return err },
-		"NextNumero": func(db database.DBTX) error {
-			_, err := r.NextNumero(ctx, db, 2026)
+		"Numerar": func(db database.DBTX) error {
+			_, err := r.Numerar(ctx, db, uuid.New(), time.Now())
 			return err
 		},
 		"Insert":   func(db database.DBTX) error { return r.Insert(ctx, db, domain.Processo{ID: id}) },
@@ -69,7 +70,7 @@ func TestRepositoryPropagatesDatabaseErrors(t *testing.T) {
 	}
 
 	// Linhas ilegíveis: consultas de lista e de linha única falham.
-	for _, name := range []string{"Tipos", "TipoAtivo", "UnidadeAtiva", "NextNumero", "Get", "HasGrant", "ListVisible", "Grants", "Documentos",
+	for _, name := range []string{"Tipos", "TipoAtivo", "UnidadeAtiva", "Numerar", "Get", "HasGrant", "ListVisible", "Grants", "Documentos",
 		"GetDocumento", "DocumentoByEnvelope", "PendingSignatures", "Movimentos"} {
 		if err := calls[name](dbtest.ScanFail{}); err == nil {
 			t.Errorf("%s com linha ilegível deveria falhar", name)

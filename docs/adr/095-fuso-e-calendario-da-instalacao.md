@@ -28,6 +28,12 @@ Para o motor de fluxo (0.5), um prazo em dias úteis precisa de um fuso e de um 
    - **Estaduais e municipais:** cadastrados pelo órgão, com abrangência opcional por unidade.
    - **Os dois calendários atuais migraram para ele** (`public.feriados`, migração 000087). A tabela do atendimento foi renomeada, então os ids não mudam e o desfazer da carga do GLPI continua achando os feriados que importou. Os municipais do protocolo viraram feriados de todo o órgão (`unidade_id` nulo). As telas e rotas dos dois módulos continuam e gravam no mesmo lugar: o protocolo edita os de todo o órgão; o atendimento edita os de cada unidade e também os de todo o órgão.
 
+6. **Numeração por série, exercício e escopo** (migração 000089, `internal/platform/numeracao`):
+   - **Séries:** cada módulo registra as suas com um padrão. O de processos do Trâmite é `{seq:6}/{ano}`, contado para todo o órgão.
+   - **Configuração do órgão:** na tela Configuração > Numeração, o órgão escolhe se a série conta para todo o órgão, por entidade (o fundo e o RPPS numeram separado da prefeitura) ou por unidade. Escolhe também o formato, com os marcadores `{seq}`, `{seq:N}`, `{ano}`, `{entidade}` e `{unidade}`, e se a contagem recomeça a cada ano. A permissão é `numeracao:manage`, e a mudança vai para a auditoria.
+   - **Formato:** contando por entidade ou unidade, a sigla dela precisa estar no formato, senão dois escopos dariam o mesmo número. Recomeçando a cada ano, o `{ano}` precisa estar.
+   - **Contador:** continua o de `proximo_numero`, sem lacunas e na transação de quem numera. O exercício é o ano no fuso da instalação. Antes era o ano em UTC, o que numerava com o ano seguinte nas últimas horas de 31/12.
+
 ## Alternativas descartadas
 
 - **Fuso por cliente numa coluna de `controle.clientes`.** Só faria diferença no modo compartilhado, que o ADR 094 tornou opcional. E obrigaria cada função de data a receber o cliente. Se o modo compartilhado tiver órgãos em fusos diferentes, a coluna volta como sobreposição do valor da instalação.
