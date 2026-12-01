@@ -4,6 +4,7 @@
 - **Origem:** [Ponto de virada](PONTO_DE_VIRADA.md) e [ADR 086](adr/086-ponto-de-virada-produto-de-gestao-publica.md)
 - **Repositório:** `github.com/yurythx/scap` (público)
 - **Revisão:** este documento muda a cada fase concluída. Cada decisão que ele pede vira um ADR.
+- **Editais:** a [matriz de editais](MATRIZ_EDITAIS.md) mostra o que as prefeituras cobram de fato e orienta as prioridades daqui.
 - **Escopo revisto em 2026-12-01** ([ADR 097](adr/097-escopo-do-produto-e-siafic-unico.md)): saúde, educação, assistência social e o processo legislativo da câmara são sistemas independentes, fora deste roadmap. O orçamento e a contabilidade de todo o ente ficam no SIAFIC único, que é o SCAP da prefeitura.
 - **Revisto em 2026-12-01** para a instalação dedicada por contratante ([ADR 094](adr/094-instalacao-dedicada-por-contratante.md)), com o fuso e o calendário da instalação ([ADR 095](adr/095-fuso-e-calendario-da-instalacao.md)) e um SSO por instalação ([ADR 096](adr/096-um-sso-por-instalacao.md)). O modelo de SaaS, com vários órgãos numa instalação, virou um modo opcional, sem trabalho novo.
 
@@ -204,7 +205,9 @@ O produto não sai só do código. Cinco trilhas andam juntas, e cada fase de en
 
 ## 6. Fases de produto
 
-Cada fase termina com o módulo **completo, demonstrável e com roteiro de prova de conceito**. Assim ele pode ser licitado sozinho.
+Cada fase termina com o módulo **completo, demonstrável e com roteiro de prova de conceito**. Os editais cobram de 85% a 100% de cada módulo ao vivo, e obrigação legal nunca pode ficar de fora ([matriz de editais](MATRIZ_EDITAIS.md)).
+
+**Lote único:** as prefeituras licitam o conjunto administrativo e financeiro inteiro, pelo menor preço global, com a câmara e o RPPS no mesmo contrato. As fases são a ordem de construção. A venda numa prefeitura começa quando o conjunto estiver pronto (portão P5). Antes disso, os alvos são órgãos menores e editais fatiados por módulo (portão P4).
 
 ### Fase 1 — Pessoas, sem a folha
 
@@ -219,6 +222,7 @@ O módulo que faz todo servidor entrar no sistema todo dia. O cadastro já nasce
 | Requerimentos | Pedidos ao RH com formulário, fluxo e resposta |
 | Desenvolvimento | Estágio probatório, avaliação e capacitação |
 | Portal do servidor | Dados funcionais, férias, frequência, requerimentos e documentos; contracheque e informe de rendimentos chegam com a Fase 3 |
+| Diário oficial eletrônico | Edição, assinatura ICP-Brasil (0.6), publicação e busca dos atos do município; as portarias de pessoal saem por ele |
 
 **Por que primeiro:** é o que o servidor usa todo dia, exercita de uma vez a chefia, o fluxo, o documento e o aviso, e é a base obrigatória da folha.
 **Saída:** primeiro piloto (trilha D).
@@ -257,6 +261,8 @@ A folha entra no produto ([ADR 092](adr/092-folha-de-pagamento-no-produto.md)).
 | Frota | Veículos, motoristas com CNH, viagens com aprovação, diário de bordo, abastecimento, manutenção, multas |
 | Reservas e portaria | Salas, equipamentos, visitantes |
 
+**Cemitério:** jazigos, sepultamentos, exumações, concessões e taxas (cobradas pela Fase 7).
+
 **Base herdada:** `ativos` (inventário) e `calendar`.
 
 ### Fase 5 — Compras, licitações e contratos
@@ -267,7 +273,9 @@ Escopo da Lei 14.133:
 - contratos: gestão, fiscalização, aditivos e apostilamentos;
 - **envio ao PNCP** pela API oficial.
 
-**Convênios e transferências:** recebidas (Transferegov, estaduais) e concedidas (subvenções e termos com OSC da Lei 13.019), com plano de trabalho, contrapartida, execução e prestação de contas.
+**Banco de preços:** pesquisa de preços com o histórico do próprio órgão, do PNCP e de outras fontes públicas, para o ETP e o TR.
+
+**Convênios e transferências:** recebidas (Transferegov, estaduais) e concedidas (subvenções e termos com OSC da Lei 13.019), com plano de trabalho, contrapartida, execução e prestação de contas, e o controle das emendas parlamentares.
 
 **Base herdada:** `contratos`.
 
@@ -283,6 +291,7 @@ O SIAFIC é único por ente (Decreto nº 10.540/2020, [ADR 097](adr/097-escopo-d
 - **Tribunal de Contas:** **layout do TCE-MT (APLIC)**, com as remessas periódicas conferidas antes do envio.
 - **Gestão do RPPS** (quando o município tem regime próprio): concessão e revisão de aposentadorias e pensões, censo previdenciário, DIPR, DAIR e CADPREV, e apoio à certificação Pró-Gestão.
 - **Integração:** recebe os lançamentos das Fases 3 a 5.
+- **Gestão de custos:** custo por centro de custo e por serviço público (NBC TSP 34), a partir da execução.
 
 **Saída:** fecha o lote integrado.
 
@@ -314,7 +323,7 @@ Não entram nas fases acima ([ADR 097](adr/097-escopo-do-produto-e-siafic-unico.
 
 ### Transversal — em todas as fases
 
-Aplicativo de celular (o PWA já existe), relatórios pelo gerador da 0.7 e importação do sistema anterior pelo importador da 0.8. Os módulos complementares (serviços de TI, colaboração e comunicação) seguem ativáveis por instalação ([ADR 088](adr/088-modulos-ativaveis-por-instalacao.md)).
+Aplicativo de celular (o PWA já existe), relatórios pelo gerador da 0.7, importação do sistema anterior pelo importador da 0.8 e **painéis gerenciais** (o "portal do gestor" dos editais): indicadores de cada fase num painel para o prefeito e os secretários. Os módulos complementares (serviços de TI, colaboração e comunicação) seguem ativáveis por instalação ([ADR 088](adr/088-modulos-ativaveis-por-instalacao.md)).
 
 ## 7. Marcos e portões
 
@@ -324,7 +333,7 @@ Aplicativo de celular (o PWA já existe), relatórios pelo gerador da 0.7 e impo
 | **P1 — Fundação** | Saída da Fase 0 | Início da Fase 1 |
 | **P2 — Empresa** | CNPJ, certidões e contrato-modelo (trilha B) | Participar de licitação |
 | **P3 — Piloto** | Fases 1 e 2 em produção num cliente, com SLA | Atestado de capacidade técnica |
-| **P4 — Lote parcial** | Fases 1, 2, 4 e 5 com atestados | Disputar lotes de gestão administrativa |
+| **P4 — Lote parcial** | Fases 1, 2, 4 e 5 com atestados | Disputar órgãos menores (consórcio, autarquia) e editais fatiados por módulo |
 | **P5 — Lote integrado** | Fases 3 e 6 | Disputar o "sistema integrado de gestão pública" |
 
 ## 8. Riscos
@@ -338,7 +347,8 @@ Aplicativo de celular (o PWA já existe), relatórios pelo gerador da 0.7 e impo
 | Prova de conceito pede de 90% a 100% dos requisitos ao vivo | Desclassificação | Ambiente de demonstração (0.11) e roteiro por edital |
 | Operação de uma pessoa só, multiplicada pelo número de instalações | SLA que não se cumpre; instalações esquecidas numa versão antiga | Cada operação é um comando para todas (0.10); painel `situacao` com alerta; a instalação de teste recebe cada versão primeiro; no médio prazo, parceiro de suporte |
 | SSO da instalação fora do ar | Ninguém daquele órgão entra | Falha isolada num órgão só (ADR 096); login local de contingência; o Keycloak da instalação no painel e no backup |
-| Edital que junta, num lote só, a gestão administrativa e saúde ou educação | O SCAP sozinho não atende o lote (ADR 097) | Matriz de editais antes de priorizar; consórcio ou parceria com o fornecedor do sistema independente, quando o edital permitir |
+| Lote único pelo menor preço global, com prova de conceito de 85% a 100% | Não se vende uma prefeitura com parte dos módulos | Construir o conjunto inteiro antes de disputar prefeituras (P5); entrar por consórcios, autarquias e editais fatiados (P4); [matriz de editais](MATRIZ_EDITAIS.md) a cada novo edital |
+| Edital que junta, num lote só, a gestão administrativa e saúde ou educação (visto em Campo Bom e Ouro Fino) | O SCAP sozinho não atende o lote (ADR 097) | Matriz de editais antes de priorizar; consórcio ou parceria com o fornecedor do sistema independente, quando o edital permitir |
 | Leitura do SIAFIC sobre a câmara diferente da nossa | A câmara exige o próprio sistema contábil, ou o Tribunal de Contas recusa | Confirmar no parecer (P0) e com um contador público antes de vender; o modelo de entidades atende os dois caminhos |
 | Custo de uma VM por município pequeno | Proposta cara para quem tem poucos servidores | Tamanho mínimo medido (0.10); o modo compartilhado como saída para quem não paga a VM |
 
@@ -363,7 +373,7 @@ Aplicativo de celular (o PWA já existe), relatórios pelo gerador da 0.7 e impo
 ## 10. Próximos passos
 
 1. **Produção:** implantar a tela de feriados, que está no CI.
-2. **Editais:** montar a matriz de requisitos de 3 a 5 editais reais de prefeituras de MT (PNCP), para pesar cada módulo na pontuação e na prova de conceito antes de priorizar as fases.
+2. **Editais:** a [primeira matriz](MATRIZ_EDITAIS.md) tem três editais (SP, RS e MG). Falta ler de três a cinco de Mato Grosso (leiaute APLIC) e um de consórcio ou autarquia, o caminho de entrada.
 3. **0.2:** os parâmetros por módulo. Os modelos de documento ficam para a 0.6.
 4. **0.10:** fechar a operação das instalações:
    - a devolução dos dados no fim do contrato;
