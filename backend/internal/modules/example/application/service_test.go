@@ -27,7 +27,7 @@ import (
 // rodar CreateItem contra um banco real (em vez de um repositório falso
 // em memória, como users/application faz) foi exatamente o que expôs que
 // a tabela example_items nunca tinha sido criada em migration nenhuma —
-// ver a tabela example_items em migrations/000001_base.sql.
+// ver a tabela example_items em migrations/000085_base.sql.
 func testPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	return dbtest.Pool(t)

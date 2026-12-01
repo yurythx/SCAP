@@ -130,9 +130,12 @@ permissão**, não só o 200 com ela.
 aplica limite de corpo nem rejeita campo desconhecido.
 
 ### Migrations
-`000001_base.sql` é o esquema de partida (ADR 046) e não se edita: toda
-mudança entra numa migration nova, numerada em sequência. Toda migration
-tem `-- +goose Down`. Exercite antes de abrir o PR: `make migrate-redo`
+`000085_base.sql` é o esquema de partida (a consolidação M6 das migrações
+1 a 85, ADR 093) e não se edita: toda mudança entra numa migration nova,
+numerada a partir de `000086`. Toda migration tem `-- +goose Down`.
+Tabela de negócio nova nasce com `cliente_id` e a política `por_cliente`
+(ou entra em `controle.tabelas_da_plataforma()` com o motivo): o teste
+`TestTodaTabelaTemClienteEPolitica` cobra. Exercite antes de abrir o PR: `make migrate-redo`
 (up → down-to 0 → up). O CI roda o mesmo.
 
 ### SAST local

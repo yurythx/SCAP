@@ -70,7 +70,7 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
 | M3b | Restante da identidade: variáveis `NOVA_*`, roles `nova_*` do Ansible, métricas `nova_*`, realm e grupos do Keycloak de teste, domínios de teste (`nova.test`), textos institucionais do ITIL em `conteudo.ts` (junto com a M4) | `grep -ri "projeto.nova\|rondon"` sem resultado fora dos ADRs históricos |
 | M4 | Módulos herdados ficam no produto, ativáveis por instalação ([ADR 088](adr/088-modulos-ativaveis-por-instalacao.md)); a apresentação lista todos com o estágio | Feito em 2026-11-30 ✅ (a poda feita antes foi desfeita) |
 | M5 | ADR 087 — Fundação do SCAP: repositório, identidade, primeira instalação, SSO do cliente e isolamento | Escrito em 2026-11-30; item 5 (isolamento) aguarda aceite ✅ |
-| M6 | Migrações consolidadas numa base nova, como no [ADR 046](adr/046-produto-novo.md), já com município e entidade (feito junto com 0.1) | `000001_base.sql` com teste de ida e volta |
+| M6 | Migrações consolidadas numa base nova, como no [ADR 046](adr/046-produto-novo.md), já com município e entidade (feito junto com 0.1) | Feito em 2026-12-01: `000085_base.sql`, com o schema idêntico ao da cadeia antiga e teste de ida e volta (`entidade_id` chega com a 0.2) |
 
 **Saída da fase:** `make test` verde, CI verde, nenhuma referência à prefeitura de origem, base de migração nova.
 
@@ -115,7 +115,6 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
   - **Reimportar um cliente exportado:** conferir os totais.
   - **Job de CI com o papel da aplicação:** antes, ajustar cinco pacotes de teste.
   - **`entidade_id` nas tabelas de negócio:** chega com a 0.2.
-  - **A base de migração nova (M6).**
 
 ## 6. Fases de produto
 

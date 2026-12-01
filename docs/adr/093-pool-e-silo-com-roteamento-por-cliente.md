@@ -99,6 +99,8 @@ Este é o trabalho que sai caro se for deixado para depois.
 
 - **Reimportação (2026-12-01).** `clientes importar` recria o cliente exportado, com o mesmo id, roteamento, domínios e linhas, e confere tabela a tabela. É o caminho para mover um cliente para um silo.
 
+- **Base consolidada (M6, 2026-12-01).** As migrações 1 a 85 viraram `000085_base.sql`, gerada de um banco migrado por elas. O schema de um banco criado pela base é idêntico, por `pg_dump`, ao da cadeia antiga, e os dados de produto também. Tem o número da última consolidada: a instalação que já está na 85 a considera aplicada, e o banco novo aplica a base inteira. Num banco com schema de uma versão anterior, ela se recusa e explica o caminho. Os dados de exemplo herdados de uma prefeitura (mudanças, problemas, projetos, riscos) ficaram fora.
+
 - **Pendente antes do segundo cliente com SSO próprio.** O frontend em vários domínios. O NextAuth v4 usa uma URL pública só, então são necessários opções por requisição, realm por host, refresh e logout no realm guardado no token, e cookies por domínio. Com o SSO da instalação, qualquer cliente já entra. Índices com o cliente na frente, quando houver volume.
 
 ## Consequências
