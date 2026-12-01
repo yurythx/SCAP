@@ -5,11 +5,13 @@
       - not (app_domain | length > 0 and enable_https | bool)
       - app_domain | length == 0 or cloudflare_tunnel_token | length > 0 or cloudflare_conector_ip | length > 0
       - not (cloudflare_tunnel_token | length > 0 and cloudflare_conector_ip | length > 0)
+      - not (sso_na_instalacao | bool) or app_domain | length > 0
     fail_msg: >-
       Com app_domain, o TLS vem da Cloudflare: deixe enable_https=false e
       escolha um conector, nunca os dois: cloudflare_conector_ip (o
       cloudflared do LXC 101, em group_vars/all.yml) ou o token de um túnel
-      próprio em ansible/cloudflare.secrets.yml.
+      próprio em ansible/cloudflare.secrets.yml. O SSO da instalação
+      (sso_na_instalacao) pede o app_domain: ele fica em sso.<domínio>.
     quiet: true
 
 - name: Criar pasta raiz de projetos
@@ -112,7 +114,7 @@
   when: cloudflare_tunnel_token | length > 0
   no_log: true
 
-- name: Gravar o SSO oficial no .env (sem Keycloak de teste)
+- name: Gravar o SSO do órgão no .env (sem Keycloak de teste)
   ansible.builtin.lineinfile:
     path: "{{ app_dir }}/.env"
     regexp: "^{{ item.key }}="
@@ -123,7 +125,24 @@
     - { key: KEYCLOAK_CLIENT_ID, value: "{{ keycloak_client_id }}" }
     - { key: KEYCLOAK_AUDIENCE, value: "{{ keycloak_audience }}" }
     - { key: KEYCLOAK_FRONTEND_CLIENT_ID, value: "{{ keycloak_frontend_client_id }}" }
+  when: not sso_na_instalacao | bool
   no_log: true
+
+# Um SSO por instalação (ADR 096): o Keycloak da própria VM, com o realm
+# "scap" e os clients do realm-scap.json. Os segredos o deploy.sh gera.
+- name: Gravar o SSO da instalação no .env
+  ansible.builtin.lineinfile:
+    path: "{{ app_dir }}/.env"
+    regexp: "^{{ item.key }}="
+    line: "{{ item.key }}={{ item.value }}"
+  loop:
+    - { key: KEYCLOAK_PUBLIC_URL, value: "https://{{ sso_host }}" }
+    - { key: KEYCLOAK_ISSUER_URL, value: "https://{{ sso_host }}/realms/scap" }
+    - { key: KEYCLOAK_REALM, value: scap }
+    - { key: KEYCLOAK_CLIENT_ID, value: scap-backend }
+    - { key: KEYCLOAK_AUDIENCE, value: scap-backend }
+    - { key: KEYCLOAK_FRONTEND_CLIENT_ID, value: scap-frontend }
+  when: sso_na_instalacao | bool
 
 - name: Gravar Client Secret do SSO no .env
   ansible.builtin.lineinfile:
@@ -133,14 +152,14 @@
   loop:
     - { key: KEYCLOAK_CLIENT_SECRET, value: "{{ keycloak_client_secret }}" }
     - { key: KEYCLOAK_FRONTEND_CLIENT_SECRET, value: "{{ keycloak_frontend_client_secret | default(keycloak_client_secret, true) }}" }
-  when: keycloak_client_secret | length > 0
+  when: keycloak_client_secret | length > 0 and not sso_na_instalacao | bool
   no_log: true
 
 - name: Garantir COMPOSE_FILE da stack (túnel com o domínio, sem Keycloak de teste)
   ansible.builtin.lineinfile:
     path: "{{ app_dir }}/.env"
     regexp: "^COMPOSE_FILE="
-    line: "COMPOSE_FILE=docker-compose.yml{{ ':docker-compose.cloudflare.yml' if cloudflare_tunnel_token | length > 0 else '' }}"
+    line: "COMPOSE_FILE=docker-compose.yml{{ ':docker-compose.cloudflare.yml' if cloudflare_tunnel_token | length > 0 else '' }}{{ ':docker-compose.sso.yml' if sso_na_instalacao | bool else '' }}"
     state: present
   when: not enable_https | bool
 

@@ -116,6 +116,17 @@ if ! grep -q '^COFRE_MASTER_KEY=.' .env || grep -q '^COFRE_MASTER_KEY=MTExMTExMT
   set_kv COFRE_MASTER_KEY "$(openssl rand -base64 32)"
 fi
 
+# SSO da instalação (docker-compose.sso.yml, ADR 096): as senhas do banco
+# e do administrador temporário do Keycloak e o segredo do client da API.
+if grep -q '^COMPOSE_FILE=.*docker-compose\.sso\.yml' .env; then
+  for chave in KC_DB_PASSWORD KEYCLOAK_ADMIN_PASSWORD KEYCLOAK_CLIENT_SECRET; do
+    if ! grep -q "^$chave=." .env; then
+      log "Gerando $chave (SSO da instalação)"
+      set_kv "$chave" "$(openssl rand -hex 32)"
+    fi
+  done
+fi
+
 if [ ! -f secrets/local_auth_private_key.pem ]; then
   log "Gerando a chave RSA do login local (secrets/local_auth_private_key.pem)"
   mkdir -p secrets

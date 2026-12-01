@@ -37,6 +37,13 @@ restore_into() {
   docker compose exec -T postgres pg_restore -U "$DB_USER" -d "$1" --no-owner --exit-on-error <"$src/db.dump"
 }
 
+# SSO da instalação (ADR 096): o banco do Keycloak, com os objetos do
+# papel keycloak (o dono que o Keycloak usa para conectar).
+restore_keycloak_into() {
+  psql -d postgres -q -c "DROP DATABASE IF EXISTS \"$1\" WITH (FORCE)" -c "CREATE DATABASE \"$1\" OWNER keycloak"
+  docker compose exec -T postgres pg_restore -U "$DB_USER" -d "$1" --no-owner --role=keycloak --exit-on-error <"$src/keycloak-db.dump"
+}
+
 if [ "$mode" = "--verify" ]; then
   tmp="${DB_NAME}_restore_check"
   echo "==> Restaurando em banco temporário ($tmp)"
@@ -44,6 +51,12 @@ if [ "$mode" = "--verify" ]; then
   echo "  backup: $(counts "$tmp")"
   echo "  atual:  $(counts "$DB_NAME")"
   psql -d postgres -q -c "DROP DATABASE \"$tmp\" WITH (FORCE)"
+  if [ -f "$src/keycloak-db.dump" ]; then
+    echo "==> Restaurando o SSO da instalação em banco temporário"
+    restore_keycloak_into keycloak_restore_check
+    echo "  usuários no SSO: $(psql -d keycloak_restore_check -At -c "SELECT count(*) FROM user_entity u JOIN realm r ON r.id = u.realm_id WHERE r.name = 'scap'")"
+    psql -d postgres -q -c "DROP DATABASE keycloak_restore_check WITH (FORCE)"
+  fi
   echo "  objetos no backup do MinIO: $(find "$src/minio" -type f | wc -l)"
   echo "==> Verificação concluída (nada foi alterado)"
   exit 0
@@ -54,11 +67,17 @@ docker compose stop backend-api backend-worker frontend
 echo "==> Substituindo o banco $DB_NAME pelo backup"
 restore_into "$DB_NAME"
 echo "  $(counts "$DB_NAME")"
+if [ -f "$src/keycloak-db.dump" ]; then
+  echo "==> Substituindo o banco do SSO da instalação"
+  docker compose stop keycloak
+  restore_keycloak_into keycloak
+fi
 if [ "$with_minio" = "--minio" ]; then
   echo "==> Sobrepondo os objetos do MinIO"
   docker compose run --rm --no-deps -T -v "$src/minio:/in:ro" --entrypoint sh minio -c \
     'export MC_HOST_l="http://$MINIO_ROOT_USER:$MINIO_ROOT_PASSWORD@minio:9000"; mc mirror --quiet --overwrite /in l' >/dev/null
 fi
 echo "==> Subindo de novo"
+if [ -f "$src/keycloak-db.dump" ]; then docker compose up -d keycloak; fi
 docker compose up -d backend-api backend-worker frontend
 echo "==> Restauração concluída"

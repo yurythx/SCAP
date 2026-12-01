@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Backup do Projeto-nova-v2 (stack docker compose deste diretório):
 #   db.dump        pg_dump -Fc do banco do Projeto-nova-v2 (restaurável com restore.sh)
+#   keycloak-db.dump  banco do SSO da instalação (docker-compose.sso.yml,
+#                  ADR 096), se existir: os usuários e senhas do órgão
 #   minio/         espelho de todos os buckets (arquivos, anexos, WORM)
 #   caddy.tgz      CA interna do HTTPS, se existir (chave privada inclusive)
 #   keycloak.tgz   volume do Keycloak de teste, se existir (melhor esforço:
@@ -99,6 +101,12 @@ log "backup -> $dest"
 
 log "postgres: pg_dump $DB_NAME"
 docker compose exec -T postgres pg_dump -U "$DB_USER" -d "$DB_NAME" -Fc --no-owner >"$dest/db.dump"
+
+# SSO da instalação: o banco do Keycloak no mesmo Postgres.
+if docker compose exec -T postgres psql -U "$DB_USER" -d "$DB_NAME" -Atc   "SELECT 1 FROM pg_database WHERE datname = 'keycloak'" | grep -qx 1; then
+  log "postgres: pg_dump keycloak (SSO da instalação)"
+  docker compose exec -T postgres pg_dump -U "$DB_USER" -d keycloak -Fc --no-owner >"$dest/keycloak-db.dump"
+fi
 
 log "minio: mc mirror de todos os buckets"
 docker compose run --rm --no-deps -T -v "$dest/minio:/out" --entrypoint sh minio -c \

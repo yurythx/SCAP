@@ -60,6 +60,14 @@ keycloak_frontend_client_id: scap
 keycloak_client_secret: ""
 keycloak_frontend_client_secret: ""
 
+# SSO dentro da instalação (ADR 096), para o órgão sem SSO próprio:
+# Keycloak de produção em https://sso_host (docker-compose.sso.yml, realm
+# "scap" sem usuários). Ligado, as keycloak_* acima são ignoradas e os
+# segredos são gerados na VM. No túnel da Cloudflare, publique em sso_host
+# só os caminhos /realms/ e /resources/ (docs/DEPLOY.md).
+sso_na_instalacao: false
+sso_host: "sso.{{ app_domain }}"
+
 # Fuso da instalação (SCAP_FUSO, ADR 095): "hoje", prazos e datas legais.
 app_fuso: America/Sao_Paulo
 

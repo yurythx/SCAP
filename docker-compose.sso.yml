@@ -1,0 +1,104 @@
+# SSO da instalação (ADR 096): Keycloak de PRODUÇÃO dentro da instalação,
+# para o órgão que não tem SSO próprio. Banco no Postgres da instalação
+# (banco e papel "keycloak", criados pelo keycloak-db), realm "scap" sem
+# usuários, importado na primeira subida (deploy/keycloak/instalacao).
+#
+# Ative pelo Ansible (sso_na_instalacao: true) ou à mão:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.cloudflare.yml:docker-compose.sso.yml
+# com KEYCLOAK_PUBLIC_URL=https://sso.<domínio> e KC_DB_PASSWORD,
+# KEYCLOAK_ADMIN_PASSWORD e KEYCLOAK_CLIENT_SECRET no .env (o deploy.sh
+# gera os que faltarem).
+#
+# Exposição: o túnel publica só /realms/ e /resources/ de sso.<domínio>
+# (os caminhos que o Keycloak recomenda expor). O console de administração
+# fica na porta 8180 da VM, alcançado por túnel SSH (docs/DEPLOY.md).
+services:
+  # Cria o papel e o banco do Keycloak no Postgres da instalação, sem
+  # apagar nada: roda a cada subida e só cria o que falta (e acerta a senha).
+  keycloak-db:
+    image: postgres:16-bookworm
+    restart: "no"
+    environment:
+      PGHOST: postgres
+      PGUSER: ${DB_USER:-scap}
+      PGPASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
+      PGDATABASE: ${DB_NAME:-scap}
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD:?KC_DB_PASSWORD must be set}
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        set -euo pipefail
+        psql -v ON_ERROR_STOP=1 -v senha="$$KC_DB_PASSWORD" <<'SQL'
+        SELECT 'CREATE ROLE keycloak LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'keycloak') \gexec
+        SELECT format('ALTER ROLE keycloak PASSWORD %L', :'senha') \gexec
+        SELECT 'CREATE DATABASE keycloak OWNER keycloak' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'keycloak') \gexec
+        SQL
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - scap_internal
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.6
+    restart: unless-stopped
+    # Modo de produção. --import-realm só importa o realm que ainda não
+    # existe: mudar o JSON depois não altera um realm importado.
+    command: ["start", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD:?KC_DB_PASSWORD must be set}
+      # URL pública: vira o "iss" dos tokens (KEYCLOAK_ISSUER_URL =
+      # <esta URL>/realms/scap). O TLS termina na Cloudflare.
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:?KEYCLOAK_PUBLIC_URL must be set}
+      KC_HOSTNAME_ADMIN: http://127.0.0.1:${HOST_KEYCLOAK_PORT:-8180}
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      # Administrador temporário do realm master, só na primeira subida:
+      # crie um administrador definitivo e apague este (docs/DEPLOY.md).
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin-temporario
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD must be set}
+      JAVA_OPTS_KC_HEAP: "-Xms256m -Xmx512m"
+      # Placeholders do realm-scap.json, resolvidos no import.
+      FRONTEND_URL: ${FRONTEND_URL:?FRONTEND_URL must be set}
+      KEYCLOAK_FRONTEND_CLIENT_SECRET: ${KEYCLOAK_FRONTEND_CLIENT_SECRET:?KEYCLOAK_FRONTEND_CLIENT_SECRET must be set}
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?KEYCLOAK_CLIENT_SECRET must be set}
+    volumes:
+      - ./deploy/keycloak/instalacao:/opt/keycloak/data/import:ro
+    # Como as outras portas: 127.0.0.1 com o túnel dentro da VM, ou o IP da
+    # VM filtrado para o conector de fora (HOST_BIND, pelo Ansible). O
+    # console de administração só é alcançado por túnel SSH.
+    ports:
+      - "${HOST_BIND:-127.0.0.1}:${HOST_KEYCLOAK_PORT:-8180}:8080"
+    depends_on:
+      keycloak-db:
+        condition: service_completed_successfully
+    networks:
+      - scap_internal
+    healthcheck:
+      # A imagem não traz curl/wget: HTTP cru pelo /dev/tcp do bash. O
+      # /health/ready fica pronto antes do fim da primeira subida (import do
+      # realm), quando os realms ainda respondem 503; o discovery do realm
+      # só responde 200 quando ele está de fato servindo.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8080 &&
+          printf 'GET /realms/scap/.well-known/openid-configuration HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          head -1 <&3 | grep -q ' 200 '
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+  # A API faz o discovery OIDC no boot; o frontend precisa dele no login.
+  backend-api:
+    depends_on:
+      keycloak:
+        condition: service_healthy
+  frontend:
+    depends_on:
+      keycloak:
+        condition: service_healthy

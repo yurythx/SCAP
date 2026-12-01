@@ -152,9 +152,10 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
   - **Backup externo obrigatório:** instalação de órgão não sobe sem a cópia de fora cifrada (age), e cada uma tem a sua pasta.
   - **`ensaiar`:** restaura a cópia de fora mais recente num banco temporário e cronometra. A chave privada fica com quem opera, e o conteúdo aberto só passa por canos.
   - **`situacao`:** painel da frota com versão, serviços, idade do backup, da verificação e do ensaio, e disco; sai com 1 quando algo pede atenção.
+  - **SSO da instalação** ([ADR 096](adr/096-um-sso-por-instalacao.md)): `sso_na_instalacao: true` sobe um Keycloak de produção na VM (`docker-compose.sso.yml`). Ele usa o banco no Postgres da instalação, importa o realm `scap` sem usuários, entra no backup e na verificação semanal, e o console de administração só abre por túnel SSH.
   - **Tamanho da VM:** mínimo 2 vCPU, 4 GB e 60 GB; recomendado 4 vCPU, 8 GB e 100 GB. Medido na instalação de referência.
 - **Falta:**
-  - o Keycloak de produção dentro da instalação para o órgão sem SSO ([ADR 096](adr/096-um-sso-por-instalacao.md)), com o realm importado na criação e entrando no backup, na atualização e no painel;
+  - a primeira instalação real com `sso_na_instalacao` (o Keycloak já sobe, importa o realm e entra no backup; falta usá-lo com um órgão);
   - a devolução dos dados no fim do contrato, a partir da ferramenta de exportar cliente;
   - o destino externo da instalação de referência (`backup_remote`, hoje vazio) e o primeiro ensaio cronometrado de verdade;
   - rever o tamanho da VM com a carga do primeiro órgão;
@@ -319,7 +320,6 @@ Aplicativo de celular (o PWA já existe), relatórios pelo gerador da 0.7 e impo
    - a tela única de feriados na Configuração;
    - os parâmetros por módulo e os modelos de documento.
 3. **0.10:** fechar a operação das instalações:
-   - o Keycloak de produção dentro da instalação para o órgão sem SSO (ADR 096);
    - a devolução dos dados no fim do contrato;
    - o destino externo do backup da referência e o primeiro ensaio;
    - o alerta do painel.

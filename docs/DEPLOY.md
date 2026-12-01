@@ -530,6 +530,33 @@ máquina, ou de 8 GB a mais (seção "Inteligência artificial"). Revise estes
 números com a carga real do primeiro órgão: `situacao` mostra o disco, e o
 Grafana mostra a memória.
 
+**SSO da instalação** ([ADR 096](adr/096-um-sso-por-instalacao.md)). Cada
+instalação tem um SSO só. O preferido é o do próprio órgão: um client `scap`
+no realm dele, como na instalação de referência. Para o órgão sem SSO, ligue
+`sso_na_instalacao: true` no `main.yml` dele, e o `implantar` sobe um
+Keycloak de produção dentro da VM (`docker-compose.sso.yml`):
+
+- **Banco:** o banco e o papel `keycloak` no Postgres da instalação, criados
+  na subida sem apagar nada. O backup leva o banco junto
+  (`keycloak-db.dump`), e a verificação semanal o restaura também.
+- **Realm `scap`:** importado na primeira subida
+  (`deploy/keycloak/instalacao/realm-scap.json`), sem usuários. Vem com os
+  papéis `scap-admin` e `scap-user`, os clients `scap-frontend` e
+  `scap-backend`, a política de senha e a proteção contra força bruta.
+- **Segredos:** o banco, o administrador temporário e os clients têm senhas
+  geradas pelo `deploy.sh` no `.env` da VM.
+- **Memória:** cerca de 600 MB a mais. Use o tamanho recomendado (8 GB).
+- **Túnel:** na Cloudflare, publique `sso.<domínio>` só nos caminhos
+  `/realms/` e `/resources/` (os que o Keycloak recomenda expor). O destino é
+  `http://keycloak:8080` com o túnel dentro da VM, ou
+  `http://<ip-da-vm>:8180` com o conector de fora.
+- **Administração:** o console não sai pela internet. Use um túnel SSH,
+  `ssh -L 8180:127.0.0.1:8180 root@<vm>`, e abra `http://127.0.0.1:8180`.
+  No primeiro acesso, entre com `admin-temporario` e a
+  `KEYCLOAK_ADMIN_PASSWORD` do `.env`, crie um administrador definitivo no
+  realm `master` e apague o temporário. Depois disso, cadastre os usuários
+  do órgão (ou federe o AD dele) no realm `scap`.
+
 **Backup fora da VM é obrigatório** numa instalação de órgão: `implantar` e
 `atualizar` recusam uma instalação sem `backup_remote`. Só a marcada como
 `instalacao_teste: true` sobe sem ele. Cada instalação tem a sua pasta lá

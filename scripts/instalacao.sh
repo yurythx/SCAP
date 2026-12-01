@@ -99,7 +99,10 @@ instalacao_teste: false
 # Fuso do órgão (ADR 095): "hoje", prazos e datas legais.
 app_fuso: America/Sao_Paulo
 
-# SSO do órgão: realm próprio ou o SSO dele.
+# SSO (ADR 096): o do órgão (client "scap" no realm dele) ou, para o órgão
+# sem SSO, o Keycloak dentro desta instalação (sso_na_instalacao: true, em
+# sso.$dominio; aí as keycloak_* abaixo são ignoradas).
+sso_na_instalacao: false
 keycloak_issuer_url: "https://sso.$dominio/realms/scap"
 keycloak_realm: scap
 

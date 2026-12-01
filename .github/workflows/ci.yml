@@ -188,7 +188,9 @@ jobs:
           cp .env.example .env
           echo "CLOUDFLARE_TUNNEL_TOKEN=ci" >> .env
           echo "HTTPS_PUBLIC_HOST=ci.local" >> .env
+          for v in KC_DB_PASSWORD=ci KEYCLOAK_ADMIN_PASSWORD=ci KEYCLOAK_CLIENT_SECRET=ci KEYCLOAK_PUBLIC_URL=https://sso.ci.local; do echo "$v" >> .env; done
           docker compose -f docker-compose.yml -f docker-compose.cloudflare.yml -f docker-compose.https.yml config -q
+          docker compose -f docker-compose.yml -f docker-compose.cloudflare.yml -f docker-compose.sso.yml config -q
       - name: Monitoramento (regras e configuração)
         working-directory: deploy/observability
         run: |

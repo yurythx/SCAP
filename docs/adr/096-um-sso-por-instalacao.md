@@ -38,6 +38,6 @@ O ADR 087 já dizia que a instalação usa o SSO do próprio órgão, com um cli
 
 - **Um frontend com uma URL pública e um realm.** Saem do caminho o NextAuth por requisição, os cookies por domínio e o refresh e o logout por realm.
 - **Memória.** O Keycloak dentro da instalação custa cerca de 0,5 a 1 GB de RAM. Para um órgão sem SSO, o mínimo de 4 GB fica justo, e o recomendado (8 GB) passa a ser a referência.
-- **Operação.** O Keycloak da instalação precisa de modo de produção (não `start-dev`), backup do realm e atualização de versão pelo mesmo `instalacao.sh`. Essa automação entra na 0.10.
+- **Operação.** O Keycloak da instalação roda em modo de produção, não `start-dev` (`docker-compose.sso.yml`, ligado por `sso_na_instalacao` no Ansible). O banco fica no Postgres da instalação, entra no backup (`keycloak-db.dump`) e na verificação semanal, e a atualização vem com o `implantar` e o `atualizar`. Na medição, o Keycloak usa cerca de 600 MB de RAM. O console de administração só é alcançado por túnel SSH, e o túnel da Cloudflare publica só `/realms/` e `/resources/`.
 - **Falha isolada.** Um SSO fora do ar derruba o login de um órgão só, e o login local cobre a emergência.
 - **gov.br.** Entra como provedor federado no SSO da instalação. Quando o SSO é o do órgão, a configuração do gov.br é feita lá e não no SCAP.
