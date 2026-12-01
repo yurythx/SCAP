@@ -15,7 +15,7 @@ app_frontend_ambiente: producao
 # Tag sha-<commit> de Actions > Release; vazio compila na VM. Fixar um
 # commit que passou no CI torna o deploy reproduzível, e voltar atrás é trocar
 # a tag e rodar de novo.
-app_image_tag: sha-6506b45
+app_image_tag: sha-0ce59cb
 
 # SSO do primeiro cliente (client "scap", criado em 2026-11-30). O emissor e
 # o realm ficam em secrets.yml (keycloak_issuer_url_producao e
