@@ -11,6 +11,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 
+	"github.com/yurythx/scap/internal/platform/config"
 	"github.com/yurythx/scap/internal/platform/tenancy"
 )
 
@@ -184,5 +185,33 @@ func TestVerifierRealmForaDoAr(t *testing.T) {
 	v.realms["http://127.0.0.1:1/realms/fora"] = realmDoCliente{falha: r.falha, ate: time.Now().Add(-time.Second)}
 	if _, err := v.verificadorDoRealm(fora, "http://127.0.0.1:1/realms/fora", "a"); err == nil || err == r.falha {
 		t.Fatalf("nova tentativa: %v", err)
+	}
+}
+
+// Sessão local de outro órgão: o token é válido, mas não neste cliente.
+func TestRequireAuthenticationRecusaSessaoDeOutroCliente(t *testing.T) {
+	signer := testSigner(t, time.Hour)
+	v, err := NewVerifier(context.Background(), config.KeycloakConfig{}, signer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b := uuid.New(), uuid.New()
+	tok, _, err := signer.IssueToken(LocalAccount{Cliente: b, ID: uuid.NewString(), Username: "ana"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := RequireAuthentication(v, nil, slog.Default())(testHandlerEchoIdentity())
+	pedir := func(cliente uuid.UUID) int {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/me", nil)
+		req.Header.Set("Authorization", "Bearer "+tok)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req.WithContext(tenancy.ComCliente(req.Context(), cliente)))
+		return rec.Code
+	}
+	if c := pedir(b); c != http.StatusOK {
+		t.Fatalf("no próprio cliente: %d", c)
+	}
+	if c := pedir(a); c != http.StatusUnauthorized {
+		t.Fatalf("em outro cliente: %d", c)
 	}
 }
