@@ -23,6 +23,11 @@
 #   scripts/instalacao.sh ensaiar <nome>               restaura a cópia de fora
 #                                                      mais recente (cifrada) e
 #                                                      cronometra; não altera nada
+#   scripts/instalacao.sh devolver <nome> <pasta> [--age <chave>]
+#                                                      pacote com os dados do órgão
+#                                                      no fim do contrato (banco,
+#                                                      CSV, arquivos); com --age,
+#                                                      cifrado para a chave dele
 #
 # O nome é o do grupo no Ansible: minúsculas, dígitos e _ (pm_exemplo).
 # A chave privada age dos backups fica nesta máquina, nunca nas VMs:
@@ -314,6 +319,36 @@ cmd_ensaiar() {
   echo "== $nome: ensaio ok em $(((fim - inicio) / 60))min$(((fim - inicio) % 60))s"
 }
 
+# devolver <nome> <pasta> [--age <chave pública age do órgão>]: a VM monta
+# o pacote (scripts/devolucao.sh) e o manda pelo ssh para <pasta>, nesta
+# máquina. Com --age, o pacote chega cifrado para o órgão: só ele abre.
+cmd_devolver() {
+  [ $# -eq 2 ] || [ $# -eq 4 ] || erro "uso: devolver <nome> <pasta> [--age <chave pública age do órgão>]"
+  local nome="$1" pasta="$2" destinatario="" h arq
+  if [ $# -eq 4 ]; then
+    [ "$3" = --age ] || erro "uso: devolver <nome> <pasta> [--age <chave pública age do órgão>]"
+    destinatario="$4"
+    [[ "$destinatario" =~ ^age1[a-z0-9]{50,}$ ]] || erro "chave age inválida: $destinatario"
+  fi
+  existe "$nome" || erro "instalação desconhecida: $nome"
+  h="$(host "$nome")"
+  mkdir -p "$pasta"
+  arq="$pasta/devolucao-$nome-$(date +%Y%m%d-%H%M%S).tar"
+  echo "== $nome: montando o pacote na VM (pode levar um tempo)"
+  if [ -n "$destinatario" ]; then
+    arq="$arq.age"
+    remoto "$h" 'bash scripts/devolucao.sh' | "$age_cmd" -r "$destinatario" >"$arq" ||
+      { rm -f "$arq"; erro "a devolução de $nome falhou; nada foi entregue"; }
+  else
+    remoto "$h" 'bash scripts/devolucao.sh' >"$arq" ||
+      { rm -f "$arq"; erro "a devolução de $nome falhou; nada foi entregue"; }
+  fi
+  [ -s "$arq" ] || { rm -f "$arq"; erro "a devolução de $nome veio vazia"; }
+  (cd "$(dirname "$arq")" && sha256sum "$(basename "$arq")" >"$(basename "$arq").sha256")
+  echo "== $nome: $arq"
+  echo "   hash em $arq.sha256; entregue os dois ao órgão"
+}
+
 case "${1:-}" in
   nova) shift; cmd_nova "$@" ;;
   listar) cmd_listar ;;
@@ -321,5 +356,6 @@ case "${1:-}" in
   atualizar) shift; cmd_atualizar "$@" ;;
   situacao) shift; cmd_situacao "$@" ;;
   ensaiar) shift; cmd_ensaiar "$@" ;;
-  *) sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  devolver) shift; cmd_devolver "$@" ;;
+  *) sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

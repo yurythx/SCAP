@@ -27,6 +27,7 @@ case "\$c" in
   *"tar -x"*) echo "ssh \$h extrai" >>"$log"; cat >"$tmp/extraido" ;;
   *restore.sh*) echo "ssh \$h verifica" >>"$log"; [ -z "\${FALHA_RESTORE:-}" ] ;;
   *ultimo-ensaio*) echo "ssh \$h registra" >>"$log" ;;
+  *devolucao.sh*) echo "ssh \$h devolucao" >>"$log"; [ -z "\${FALHA_DEVOLUCAO:-}" ] || exit 1; printf 'TAR' ;;
   *) echo "ssh \$h ?? \$c" >>"$log"; exit 1 ;;
 esac
 EOF
@@ -145,5 +146,23 @@ $(cat "$log")"
 : >"$log"
 if FALHA_RESTORE=1 bash "$s" ensaiar pm_a >/dev/null 2>&1; then falha "ensaio com restauração falha"; fi
 grep -q registra "$log" && falha "registrou ensaio que falhou"
+
+# Devolução: o pacote vem da VM para a pasta daqui, com o hash; com
+# --age, cifrado para a chave do órgão; falhando, nada fica entregue.
+chave_orgao="age1$(printf 'q%.0s' $(seq 1 58))"
+espera_erro bash "$s" devolver pm_a                        # sem pasta
+espera_erro bash "$s" devolver nao_existe "$tmp/dev"
+espera_erro bash "$s" devolver pm_a "$tmp/dev" --age xyz
+espera_erro bash "$s" devolver pm_a "$tmp/dev" --chave "$chave_orgao"
+bash "$s" devolver pm_a "$tmp/dev" >/dev/null || falha "devolver"
+pacote="$(ls "$tmp"/dev/devolucao-pm_a-*.tar)"
+[ "$(cat "$pacote")" = TAR ] || falha "conteúdo do pacote: $(cat "$pacote")"
+(cd "$tmp/dev" && sha256sum -c --quiet "$(basename "$pacote").sha256") || falha "hash do pacote"
+rm -rf "${tmp:?}/dev"
+bash "$s" devolver pm_a "$tmp/dev" --age "$chave_orgao" >/dev/null || falha "devolver cifrado"
+[ "$(cat "$tmp"/dev/devolucao-pm_a-*.tar.age)" = "ABERTO(TAR)" ] || falha "pacote cifrado pelo age"
+rm -rf "${tmp:?}/dev"
+if FALHA_DEVOLUCAO=1 bash "$s" devolver pm_a "$tmp/dev" >/dev/null 2>&1; then falha "devolução que falhou"; fi
+[ -z "$(ls -A "$tmp/dev" 2>/dev/null)" ] || falha "sobrou pacote da devolução que falhou: $(ls "$tmp/dev")"
 
 echo "instalacao.sh: ok"

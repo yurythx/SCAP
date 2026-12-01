@@ -557,6 +557,28 @@ Keycloak de produção dentro da VM (`docker-compose.sso.yml`):
   realm `master` e apague o temporário. Depois disso, cadastre os usuários
   do órgão (ou federe o AD dele) no realm `scap`.
 
+**Devolução dos dados no fim do contrato.** Monta o pacote do órgão na VM e
+o traz para esta máquina, com o hash:
+
+```bash
+make instalacao ARGS="devolver pm_exemplo ~/devolucoes"                  # aberto
+make instalacao ARGS="devolver pm_exemplo ~/devolucoes --age age1..."    # cifrado para o órgão
+```
+
+O pacote (`scripts/devolucao.sh`) contém:
+
+- `banco/scap.dump`: o banco inteiro (`pg_restore`, PostgreSQL 16);
+- `banco/sso.dump`: o banco do SSO da instalação, se houver;
+- `dados-abertos/`: um CSV por tabela, com as linhas do órgão;
+- `arquivos/`: os documentos e anexos;
+- `LEIA-ME.txt`, que explica cada parte;
+- `SHA256SUMS`.
+
+Senhas e chaves da instalação (`.env`, `secrets/`) não vão. Nada na
+instalação é alterado: apagar a VM é um passo à parte, depois que o órgão
+confirmar o recebimento. Com `--age`, use a chave pública que o órgão
+gerar (`age-keygen`); só ele abre o pacote.
+
 **Backup fora da VM é obrigatório** numa instalação de órgão: `implantar` e
 `atualizar` recusam uma instalação sem `backup_remote`. Só a marcada como
 `instalacao_teste: true` sobe sem ele. Cada instalação tem a sua pasta lá

@@ -16,7 +16,7 @@
 | 0.1 Clientes, entidades e isolamento | ✅ Concluída | Sim |
 | 0.12 Chefia na estrutura | ✅ Concluída (o ato vira documento com a 0.6) | Sim |
 | 0.2 Configuração da instalação e do órgão | 🟡 Quase: fuso, feriados e numeração feitos; faltam parâmetros por módulo e modelos de documento | Sim, exceto a tela de feriados (no próximo deploy) |
-| 0.10 Instalações dedicadas e operação | 🟡 Quase: faltam devolução dos dados, backup externo da referência e alerta da frota | Ferramentas prontas |
+| 0.10 Instalações dedicadas e operação | 🟡 Quase: faltam o backup externo da referência (depende do destino) e o alerta da frota | Ferramentas prontas |
 | 0.3 a 0.9 e 0.11 | ⬜ A fazer | — |
 | Fases 1 a 8 | ⬜ A fazer (dependem do portão P1) | — |
 | Trilhas B a E | ⬜ A fazer; o portão P0 (parecer jurídico) é o primeiro | — |
@@ -174,10 +174,10 @@ O produto não sai só do código. Cinco trilhas andam juntas, e cada fase de en
   - **`ensaiar`:** restaura a cópia de fora mais recente num banco temporário e cronometra. A chave privada fica com quem opera, e o conteúdo aberto só passa por canos.
   - **`situacao`:** painel da frota com versão, serviços, idade do backup, da verificação e do ensaio, e disco; sai com 1 quando algo pede atenção.
   - **SSO da instalação** ([ADR 096](adr/096-um-sso-por-instalacao.md)): `sso_na_instalacao: true` sobe um Keycloak de produção na VM (`docker-compose.sso.yml`). Ele usa o banco no Postgres da instalação, importa o realm `scap` sem usuários, entra no backup e na verificação semanal, e o console de administração só abre por túnel SSH.
+  - **Devolução dos dados** (`instalacao.sh devolver`): pacote com o banco, o SSO, os dados abertos em CSV, os arquivos, o LEIA-ME e os hashes, cifrado para o órgão quando ele der a chave. Sem os segredos da instalação. Testado na instalação de referência (4,4 MB, 23 tabelas).
   - **Tamanho da VM:** mínimo 2 vCPU, 4 GB e 60 GB; recomendado 4 vCPU, 8 GB e 100 GB. Medido na instalação de referência.
 - **Falta:**
   - a primeira instalação real com `sso_na_instalacao` (o Keycloak já sobe, importa o realm e entra no backup; falta usá-lo com um órgão);
-  - a devolução dos dados no fim do contrato, a partir da ferramenta de exportar cliente;
   - o destino externo da instalação de referência (`backup_remote`, hoje vazio) e o primeiro ensaio cronometrado de verdade;
   - rever o tamanho da VM com a carga do primeiro órgão;
   - levar o resultado do `situacao` a um alerta (cron na máquina de quem opera ou no monitoramento).
@@ -376,7 +376,6 @@ Aplicativo de celular (o PWA já existe), relatórios pelo gerador da 0.7, impor
 2. **Editais:** a [primeira matriz](MATRIZ_EDITAIS.md) tem três editais (SP, RS e MG). Falta ler de três a cinco de Mato Grosso (leiaute APLIC) e um de consórcio ou autarquia, o caminho de entrada.
 3. **0.2:** os parâmetros por módulo. Os modelos de documento ficam para a 0.6.
 4. **0.10:** fechar a operação das instalações:
-   - a devolução dos dados no fim do contrato;
    - o destino externo do backup da referência e o primeiro ensaio (depende do destino que o responsável escolher);
    - o alerta do painel.
 5. **0.3 e 0.4:** o cadastro único de pessoas e as tabelas nacionais, que a Fase 1 e a folha usam.
