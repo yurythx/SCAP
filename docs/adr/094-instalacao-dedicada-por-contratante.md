@@ -1,6 +1,6 @@
 # 094 — Instalação dedicada por contratante
 
-- **Status:** Aceito
+- **Status:** Aceito; o item 2 (câmara à parte) vale para o sistema legislativo dela, não para orçamento e contabilidade, que ficam no SIAFIC único do ente ([ADR 097](097-escopo-do-produto-e-siafic-unico.md))
 - **Data:** 2026-12-01
 - **Revisa:** o modelo padrão do [ADR 093](093-pool-e-silo-com-roteamento-por-cliente.md) (pool como padrão, silo como exceção)
 - **Relacionado:** [ADR 089](089-publico-e-modelo-de-cliente.md) (cliente e entidade), [ADR 088](088-modulos-ativaveis-por-instalacao.md), [Roadmap do SCAP](../ROADMAP_SCAP.md) (entregas 0.1 e 0.10)

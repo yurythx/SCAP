@@ -4,6 +4,7 @@
 - **Origem:** [Ponto de virada](PONTO_DE_VIRADA.md) e [ADR 086](adr/086-ponto-de-virada-produto-de-gestao-publica.md)
 - **Repositório:** `github.com/yurythx/scap` (público)
 - **Revisão:** este documento muda a cada fase concluída. Cada decisão que ele pede vira um ADR.
+- **Escopo revisto em 2026-12-01** ([ADR 097](adr/097-escopo-do-produto-e-siafic-unico.md)): saúde, educação, assistência social e o processo legislativo da câmara são sistemas independentes, fora deste roadmap. O orçamento e a contabilidade de todo o ente ficam no SIAFIC único, que é o SCAP da prefeitura.
 - **Revisto em 2026-12-01** para a instalação dedicada por contratante ([ADR 094](adr/094-instalacao-dedicada-por-contratante.md)), com o fuso e o calendário da instalação ([ADR 095](adr/095-fuso-e-calendario-da-instalacao.md)) e um SSO por instalação ([ADR 096](adr/096-um-sso-por-instalacao.md)). O modelo de SaaS, com vários órgãos numa instalação, virou um modo opcional, sem trabalho novo.
 
 ## 1. O que é o SCAP
@@ -12,7 +13,7 @@
 
 **Público** ([ADR 089](adr/089-publico-e-modelo-de-cliente.md)):
 - a **prefeitura** com as entidades ligadas a ela (fundos, autarquias e regime próprio de previdência);
-- a **câmara**, em instalação própria;
+- a **câmara**, com o sistema legislativo dela à parte (ADR 097). O orçamento e a contabilidade dela entram no SIAFIC do município, como uma entidade da instalação da prefeitura;
 - o **órgão único**, municipal ou não (uma autarquia, um consórcio, um órgão estadual).
 
 Os dois usam o mesmo modelo: um contratante (o cliente) com uma ou mais entidades, numa **instalação dedicada a ele** ([ADR 094](adr/094-instalacao-dedicada-por-contratante.md)):
@@ -21,6 +22,14 @@ Os dois usam o mesmo modelo: um contratante (o cliente) com uma ou mais entidade
 - **Câmara:** como é outro poder, tem uma instalação só dela.
 
 O produto é vendido por licitação. A instalação fica no datacenter do órgão, na nuvem que ele escolher ou hospedada por nós.
+
+**Fora do SCAP** ([ADR 097](adr/097-escopo-do-produto-e-siafic-unico.md)): saúde, educação, assistência social e o processo legislativo da câmara são **sistemas independentes**. Têm licitação própria e sistemas federais obrigatórios (e-SUS, Educacenso, CadÚnico, SUAS). Do que é delas, fica no SCAP:
+
+- os servidores, com cadastro, frequência e folha;
+- a execução orçamentária dos fundos (saúde, FUNDEB, assistência);
+- compras, patrimônio, almoxarifado e frota das secretarias.
+
+A integração é por API.
 
 **Princípios:**
 
@@ -69,6 +78,7 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
 | **B. Jurídico e empresa** | Parecer sobre a propriedade do software (Lei 9.609/98, art. 4º) e o impedimento (Lei 14.133/21, art. 9º); CNPJ com CNAE de software; certidões; capital mínimo; contrato-modelo; política de privacidade e encarregado de dados |
 | **C. Infra e operação** | Uma instalação por órgão, criada e atualizada por comando, com uma instalação de teste que recebe cada versão primeiro; SSO da instalação; data center no Brasil para as hospedadas por nós; backup externo cifrado com restauração cronometrada; painel e alerta da frota; SLA; teste de invasão; plano de continuidade; devolução dos dados no fim do contrato |
 | **D. Comercial e implantação** | Ambiente de demonstração com município fictício; roteiro de prova de conceito; manuais; treinamento; plano de implantação; atestados de capacidade técnica |
+| **E. Serviços do contrato** | O que o edital cobra além dos módulos: migração dos dados do sistema anterior (com a 0.8), implantação, treinamento por perfil, suporte técnico com prazos de atendimento, manutenção legal (atualizar quando a lei, o leiaute do eSocial ou o do Tribunal de Contas mudam), hospedagem com SLA e disponibilidade mínima, e matriz de requisitos de cada edital para a prova de conceito |
 
 ## 4. Fase M — Migração do repositório (de Nova v2 a SCAP)
 
@@ -194,6 +204,7 @@ O módulo que faz todo servidor entrar no sistema todo dia. O cadastro já nasce
 | Cadastro funcional | Pessoa (0.3), vínculos, cargos e funções, carreiras, regime (estatutário com RPPS; celetista e comissionado com RGPS), lotação e histórico |
 | Vida funcional | Férias, licenças e afastamentos com aprovação pela chefia (0.5 e 0.12), portarias emitidas pelo documento eletrônico (0.6) |
 | Frequência | Registro de ponto, espelho, abonos e homologação pela chefia; Portaria 671 para celetistas |
+| Saúde e segurança do trabalho (SESMT) | ASO e exames ocupacionais, CAT, ambientes e agentes nocivos (eventos S-2210, S-2220 e S-2240 do eSocial), PCMSO e PGR, readaptação |
 | Requerimentos | Pedidos ao RH com formulário, fluxo e resposta |
 | Desenvolvimento | Estágio probatório, avaliação e capacitação |
 | Portal do servidor | Dados funcionais, férias, frequência, requerimentos e documentos; contracheque e informe de rendimentos chegam com a Fase 3 |
@@ -208,7 +219,8 @@ O módulo que faz todo servidor entrar no sistema todo dia. O cadastro já nasce
 | Protocolo e processo eletrônico | NUP, autuação, juntada, tramitação, sigilo, despachos, documentos numerados (0.6), e-ARQ Brasil (classificação, temporalidade, eliminação), prazos e carta de serviços | `protocolos`, `tramite`, `signum`, `catalog` |
 | Central de serviços institucional | O catálogo do atendimento aberto a todos os setores (RH, almoxarifado, frota, TI), com prazo e aprovação | `atendimento` |
 | Ouvidoria e e-SIC | Lei 13.460 (manifestações, prazos, carta de serviços) e LAI (20 dias mais 10 de prorrogação, recursos em instâncias, relatório estatístico anual) | `contact`, `protocolos` |
-| Portal da Transparência | LC 131, LAI e critérios do PNTP (Atricon), dados abertos em JSON, CSV e XML, acessibilidade e-MAG | `transparency` |
+| Portal da Transparência | LC 131, LAI e critérios do PNTP (Atricon), dados abertos em JSON, CSV e XML, acessibilidade e-MAG; no SIAFIC, a publicação em tempo real da execução | `transparency` |
+| Controle interno | Plano anual, checklists e auditorias por processo, recomendações com prazo, parecer sobre as contas e relatório ao Tribunal de Contas | `riscos`, `auditoria` |
 
 **Saída:** primeiro atestado de capacidade técnica.
 
@@ -244,16 +256,21 @@ Escopo da Lei 14.133:
 - contratos: gestão, fiscalização, aditivos e apostilamentos;
 - **envio ao PNCP** pela API oficial.
 
+**Convênios e transferências:** recebidas (Transferegov, estaduais) e concedidas (subvenções e termos com OSC da Lei 13.019), com plano de trabalho, contrapartida, execução e prestação de contas.
+
 **Base herdada:** `contratos`.
 
-### Fase 6 — Finanças
+### Fase 6 — Finanças (o SIAFIC do ente)
+
+O SIAFIC é único por ente (Decreto nº 10.540/2020, [ADR 097](adr/097-escopo-do-produto-e-siafic-unico.md)). Prefeitura, câmara, autarquias, fundos e RPPS registram nele, cada unidade gestora com o perfil que só alcança o que é dela. Os requisitos mínimos do decreto são o critério de pronto: registro em tempo real, trilha de auditoria, um banco por ente, segregação de perfis e publicação imediata na transparência.
 
 - **Planejamento:** PPA, LDO e LOA.
 - **Contabilidade:** PCASP.
 - **Execução:** empenho, liquidação e pagamento, inclusive o empenho da folha (Fase 3).
 - **Tesouraria:** conciliação bancária.
 - **Relatórios fiscais:** MSC, RREO e RGF (LRF) para o **SICONFI**, SIOPE e SIOPS.
-- **Tribunal de Contas:** **layout do TCE-MT (APLIC)**.
+- **Tribunal de Contas:** **layout do TCE-MT (APLIC)**, com as remessas periódicas conferidas antes do envio.
+- **Gestão do RPPS** (quando o município tem regime próprio): concessão e revisão de aposentadorias e pensões, censo previdenciário, DIPR, DAIR e CADPREV, e apoio à certificação Pró-Gestão.
 - **Integração:** recebe os lançamentos das Fases 3 a 5.
 
 **Saída:** fecha o lote integrado.
@@ -261,13 +278,28 @@ Escopo da Lei 14.133:
 ### Fase 7 — Tributação (só prefeituras)
 
 - **Impostos e taxas:** IPTU, ISS, ITBI e taxas.
-- **Cobrança:** dívida ativa.
+- **Cadastros:** imobiliário (com o geoprocessamento) e econômico.
+- **Cobrança:** dívida ativa, protesto e execução fiscal, com a procuradoria (processos judiciais, prazos e cálculo de honorários).
+- **Portal do contribuinte:** segunda via de guias, certidão negativa, consulta de débitos, ITBI e parcelamento online.
+- **Fiscalização e licenciamento:** alvará de funcionamento, vigilância sanitária, posturas, autos de infração e notificações.
+- **Obras e urbanismo:** aprovação de projetos, alvará de construção, habite-se e uso do solo.
 - **Nota fiscal:** **NFS-e no padrão nacional**.
 - **Reforma tributária:** transição para IBS e CBS.
 
 ### Fase 8 — Outros estados
 
 Layouts dos outros Tribunais de Contas, um estado por vez, a partir da demanda comercial.
+
+### Fora do SCAP — sistemas independentes
+
+Não entram nas fases acima ([ADR 097](adr/097-escopo-do-produto-e-siafic-unico.md)). São produtos à parte, que podem reaproveitar a plataforma (instalação dedicada, SSO, auditoria, documento eletrônico) e se integram ao SCAP por API:
+
+| Sistema | Fica nele | Fica no SCAP |
+|---|---|---|
+| Saúde | Prontuário, regulação, farmácia e integração com o e-SUS | Servidores e folha, execução do fundo de saúde, compras, almoxarifado e frota |
+| Educação | Gestão escolar, matrícula, merenda, transporte escolar e Educacenso | Servidores e folha, execução do FUNDEB, compras, almoxarifado e frota |
+| Assistência social | Prontuário SUAS, benefícios e CadÚnico | Servidores e folha, execução do fundo de assistência, compras |
+| Câmara de vereadores | Processo legislativo (proposições, tramitação, votação e sessões) e, se quiser, protocolo e RH próprios | Orçamento, contabilidade e tesouraria da câmara, no SIAFIC do município |
 
 ### Transversal — em todas as fases
 
@@ -303,7 +335,8 @@ Aplicativo de celular (o PWA já existe), relatórios pelo gerador da 0.7 e impo
 2. Repositório público ou privado até o parecer jurídico.
 3. Destino do módulo `fazenda`.
 4. Hospedagem: provedor no Brasil para as instalações hospedadas por nós (o modelo, instalação dedicada, foi decidido no ADR 094).
-5. Órgão pequeno sem SSO: sempre o Keycloak da instalação, ou o login local até ele pedir SSO (o ADR 096 permite os dois).
+5. Confirmar no parecer e com um contador público o enquadramento da câmara e das autarquias no SIAFIC único (ADR 097).
+6. Órgão pequeno sem SSO: sempre o Keycloak da instalação, ou o login local até ele pedir SSO (o ADR 096 permite os dois).
 
 **Decididas em 2026-11-30:** chefia na estrutura e motor de fluxo (ADRs 090 e 091); banco em pool e silo com RLS e roteamento por cliente (ADR 093, com o modelo padrão revisto pelo 094); público com prefeitura e órgão único (ADR 089); folha no produto (ADR 092); Pessoas antes de compras e finanças (seção 6); módulos herdados ativáveis por instalação (ADR 088).
 
@@ -311,11 +344,12 @@ Aplicativo de celular (o PWA já existe), relatórios pelo gerador da 0.7 e impo
 
 - instalação dedicada por contratante como padrão (ADR 094);
 - fuso e calendário da instalação (ADR 095);
-- um SSO por instalação (ADR 096).
+- um SSO por instalação (ADR 096);
+- saúde, educação, assistência social e câmara como sistemas independentes, e SIAFIC único do ente no SCAP (ADR 097).
 
 ## 10. Próximos passos
 
-1. **Produção:** implantar o fuso da instalação e os feriados nacionais (ADR 095) na instalação de referência.
+1. **Editais:** montar a matriz de requisitos de 3 a 5 editais reais de prefeituras de MT (PNCP), para pesar cada módulo na pontuação e na prova de conceito antes de priorizar as fases.
 2. **0.2:** terminar a configuração:
    - os parâmetros por módulo e os modelos de documento.
 3. **0.10:** fechar a operação das instalações:
