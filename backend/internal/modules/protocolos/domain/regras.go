@@ -13,6 +13,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/yurythx/scap/internal/platform/parametros"
+
 	"github.com/yurythx/scap/internal/platform/fuso"
 
 	"github.com/google/uuid"
@@ -831,12 +833,28 @@ func StatusDoHorario(data, hoje string) (string, error) {
 
 func dataValida(s string) bool { return regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`).MatchString(s) }
 
-// BloqueioPorFaltas: duas faltas travam novos horários por 30 dias.
-func BloqueioPorFaltas(faltas int, ultima, agora time.Time) bool {
-	if faltas < 2 || ultima.IsZero() {
+// Parâmetros do agendamento que o órgão ajusta (Configuração > Parâmetros).
+const (
+	ParamFaltasParaBloquear = "protocolos.faltas_para_bloquear"
+	ParamDiasDeBloqueio     = "protocolos.dias_de_bloqueio"
+)
+
+func init() {
+	parametros.Registrar(parametros.Parametro{Chave: ParamFaltasParaBloquear, Modulo: "protocolos",
+		Nome: "Faltas que bloqueiam o agendamento", Unidade: "faltas", Padrao: 2, Minimo: 1, Maximo: 10,
+		Descricao: "Quantas faltas a horários agendados travam novos agendamentos do mesmo CPF."})
+	parametros.Registrar(parametros.Parametro{Chave: ParamDiasDeBloqueio, Modulo: "protocolos",
+		Nome: "Dias de bloqueio do agendamento", Unidade: "dias", Padrao: 30, Minimo: 1, Maximo: 365,
+		Descricao: "Por quantos dias, contados da última falta, o CPF fica sem novos agendamentos."})
+}
+
+// BloqueioPorFaltas: a partir de minimo faltas, novos horários ficam
+// travados por dias, contados da última falta.
+func BloqueioPorFaltas(faltas int, ultima, agora time.Time, minimo, dias int) bool {
+	if faltas < minimo || ultima.IsZero() {
 		return false
 	}
-	return agora.Before(ultima.Add(30 * 24 * time.Hour))
+	return agora.Before(ultima.AddDate(0, 0, dias))
 }
 
 // Iniciais prefere a sigla. Sem ela, junta a primeira letra de cada palavra, até quatro.

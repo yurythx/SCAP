@@ -10666,6 +10666,68 @@
         ],
         "type": "object"
       },
+      "ParametrosParametro": {
+        "properties": {
+          "alterado": {
+            "type": "boolean"
+          },
+          "alterado_em": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "chave": {
+            "type": "string"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "maximo": {
+            "type": "integer"
+          },
+          "minimo": {
+            "type": "integer"
+          },
+          "modulo": {
+            "type": "string"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "padrao": {
+            "type": "integer"
+          },
+          "unidade": {
+            "type": "string"
+          },
+          "valor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "alterado",
+          "chave",
+          "descricao",
+          "maximo",
+          "minimo",
+          "modulo",
+          "nome",
+          "padrao",
+          "unidade",
+          "valor"
+        ],
+        "type": "object",
+        "x-projeto-nova-generated": true
+      },
+      "ParametrosSalvarParametro": {
+        "properties": {
+          "valor": {
+            "nullable": true,
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "x-projeto-nova-generated": true
+      },
       "ProblemasAtivoVinculado": {
         "properties": {
           "ativo_id": {
@@ -37491,6 +37553,137 @@
         ]
       }
     },
+    "/api/v1/parametros": {
+      "get": {
+        "description": "Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.",
+        "operationId": "getParametros",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "items": {
+                            "$ref": "#/components/schemas/ParametrosParametro"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Sucesso — payload em `data`.",
+            "x-projeto-nova-generated": true
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Listar/consultar /parametros",
+        "tags": [
+          "parametros"
+        ]
+      }
+    },
+    "/api/v1/parametros/{chave}": {
+      "put": {
+        "description": "Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.",
+        "operationId": "putParametrosChave",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chave",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParametrosSalvarParametro"
+              }
+            }
+          },
+          "required": true,
+          "x-projeto-nova-generated": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ParametrosParametro"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Sucesso — payload em `data`.",
+            "x-projeto-nova-generated": true
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Salvar /parametros/{chave}",
+        "tags": [
+          "parametros"
+        ]
+      }
+    },
     "/api/v1/problemas": {
       "get": {
         "operationId": "getProblemas",
@@ -48343,6 +48536,9 @@
     {
       "description": "Ocorrências. Plug-in — Incidente grave: coordenação, linha do tempo e a página de status pública (/status).",
       "name": "ocorrencias"
+    },
+    {
+      "name": "parametros"
     },
     {
       "name": "plataforma"

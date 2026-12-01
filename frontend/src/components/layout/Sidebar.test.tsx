@@ -165,6 +165,7 @@ describe("buildNav - Padrão GLPI e ITIL v5 com 5 Seções", () => {
       "/configuracao/modulos",
       "/configuracao/numeracao",
       "/configuracao/feriados",
+      "/configuracao/parametros",
       "/configuracao/canais",
       "/integracoes",
       "/configuracao/keycloak",

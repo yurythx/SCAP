@@ -644,6 +644,19 @@ A coluna ATENÇÃO aponta o que precisa de cuidado:
 
 O comando sai com 1 quando há algo, e assim serve num cron ou num alerta.
 
+**Alerta da frota.** Com `--avisar <url>`, quando algo pede atenção, o
+painel também sai num POST de texto para a url: um tópico do ntfy, que avisa
+no celular, ou qualquer serviço que aceite texto. Num cron da máquina de
+quem opera (Linux ou WSL), a cada hora:
+
+```cron
+0 * * * * cd ~/SCAP && scripts/instalacao.sh situacao --avisar https://ntfy.sh/<tópico-secreto> >/dev/null 2>&1
+```
+
+Use um tópico difícil de adivinhar: quem souber o nome lê os avisos. Cada
+instalação continua com o próprio monitoramento, e este alerta junta a
+frota num lugar só.
+
 **Ensaio de restauração.** Uma vez por mês, por instalação,
 restaure a cópia de fora:
 

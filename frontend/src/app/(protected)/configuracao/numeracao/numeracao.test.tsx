@@ -7,7 +7,9 @@ import { resetNavigation } from "@/test/navigation";
 
 vi.mock("next/navigation", async () => (await import("@/test/navigation")).navigationModule);
 
-import NumeracaoPage, { previa, type SerieNumeracao } from "./page";
+import type { SerieNumeracao } from "@/lib/plataforma/types";
+
+import NumeracaoPage, { previa } from "./page";
 
 const processos: SerieNumeracao = {
   serie: "tramite.processo",

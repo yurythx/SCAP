@@ -342,10 +342,38 @@ compartilhados, e o administrador vê tudo. Para empresas independentes, use
 
 ## 7. Regras por módulo
 
+### Configuração do órgão (ADR 095)
+- **Fuso.** "Hoje", prazos, datas legais e o exercício da numeração contam
+  no fuso da instalação (`SCAP_FUSO`; sem ele, Brasília). A instalação não
+  sobe com um fuso desconhecido ou fora do Brasil. A política de prazo de
+  uma unidade do atendimento pode ter fuso próprio.
+- **Feriados.** Os nacionais vêm calculados: os fixos, a Sexta-feira Santa,
+  o Carnaval e o Corpus Christi (estes dois como ponto facultativo) e o 20
+  de novembro desde 2024. O órgão cadastra os estaduais, os municipais e
+  os pontos facultativos, para todo o órgão ou para uma unidade (vale para
+  as de baixo). Uma data por alcance. Feriado e ponto facultativo ficam
+  fora dos dias úteis dos prazos e da agenda. O calendário é um só: o
+  protocolo, o atendimento e a Configuração > Feriados gravam no mesmo
+  lugar. Cadastrar e excluir: `feriados:manage`, com auditoria; ler:
+  qualquer sessão.
+- **Numeração.** Cada módulo declara as suas séries com um padrão. O órgão
+  escolhe, por série, se ela conta para todo o órgão, por entidade ou por
+  unidade, o formato (`{seq}`, `{seq:N}`, `{ano}`, `{entidade}`,
+  `{unidade}`) e se recomeça a cada ano. Contando por entidade ou unidade,
+  a sigla dela está no formato; recomeçando a cada ano, o `{ano}` está.
+  O número é reservado na transação do documento, sem lacunas. Configurar:
+  `numeracao:manage`, com auditoria.
+- **Parâmetros.** Prazos, limites e contagens que variam por órgão têm um
+  padrão e uma faixa. O órgão muda o valor ou restaura o padrão em
+  Configuração > Parâmetros (`parametros:manage`, com auditoria do valor
+  de antes e de depois).
+
 ### Trâmite (processos administrativos)
 - **Tipos:** Contratação, Memorando, Ofício, Requerimento, Outros. Tipo
   desativado não abre processo novo.
-- **Numeração:** `NNNNNN/AAAA`, sequencial por ano.
+- **Numeração:** série `tramite.processo`. Padrão: `NNNNNN/AAAA`,
+  sequencial por ano para todo o órgão; o ano é o do fuso da instalação.
+  O órgão pode contar por entidade ou por unidade (Configuração do órgão).
 - **Estados:** `aberto` → `em_tramitacao` → `concluido` → `arquivado`.
   Reabrir (`tramite:route` ou `tramite:manage` na unidade atual) volta para `em_tramitacao`. O perfil Protocolo reabre. Quem só está lotado, sem uma dessas permissões na unidade, não reabre. Só se arquiva o
   que está **concluído**.
@@ -513,7 +541,7 @@ compartilhados, e o administrador vê tudo. Para empresas independentes, use
 - **Resposta pronta:** uma resposta pública e uma nota interna por
   oferta. Quem cadastra vê o texto já gravado da oferta. A equipe cola
   o texto na caixa. O envio não é automático.
-- **Chamado mensal:** no dia 1 a 28, no fuso da política (ou Brasília),
+- **Chamado mensal:** no dia 1 a 28, no fuso da política (ou no da instalação),
   uma vez naquele mês. Quem criou a marca é o solicitante. O prazo
   começa na abertura, como em qualquer chamado.
 - **Quem vê:** quem abriu e quem tem `atendimento:atender` na unidade da
@@ -555,7 +583,8 @@ compartilhados, e o administrador vê tudo. Para empresas independentes, use
   Cadastrar: `atendimento:manage`.
 - **Feriados e pontos facultativos** não contam como tempo útil; o da
   unidade vale para as subunidades, o institucional para todas. Uma data
-  por unidade.
+  por unidade. Os nacionais vêm calculados, e o calendário é o mesmo do
+  protocolo (Configuração do órgão).
 - A solicitação **nasce classificada** com impacto e urgência médios; a
   equipe **reclassifica** na triagem. A prioridade e as metas ficam
   gravadas na solicitação: mudar a política depois **não altera** o
@@ -640,7 +669,7 @@ compartilhados, e o administrador vê tudo. Para empresas independentes, use
 - **Série diária:** de hora em hora o worker grava o retrato do dia
   civil de cada unidade que já teve chamado e uma linha de todo o
   escopo. O dia segue o fuso da política da unidade; sem política, vale
-  Brasília. Quem cobre várias unidades lê a janela no fuso
+  o da instalação. Quem cobre várias unidades lê a janela no fuso
   institucional. O dia corrente é atualizado. Os dias anteriores ficam,
   inclusive os que já foram gravados em UTC.
   `atendimento:atender` lê até 366 dias. Sem amostra, o indicador fica
@@ -943,6 +972,15 @@ compartilhados, e o administrador vê tudo. Para empresas independentes, use
   conta **inteiramente** na área (todas as lotações cobertas) e sem o papel
   de administrador.
 
+- **Chefias (ADR 090):** com `chefias:manage` na área, designa titular e
+  substitutos (com ordem) de unidade e de departamento, com início, fim e
+  ato. Um titular por vez, e a mesma pessoa uma vez por posição. A
+  designação que já valeu só se encerra (nunca volta para trás); só a
+  agendada se exclui. A chefia imediata de alguém sai da lotação principal:
+  departamento, unidade e unidades acima. Ninguém chefia a si mesmo, conta
+  desativada não chefia, e com o titular ausente responde o primeiro
+  substituto presente.
+
 ### LGPD
 - **Aceite do termo:** anônimo (identificador do navegador) ou da conta,
   com versão e IP.
@@ -1057,12 +1095,12 @@ Plug-in `protocolos`, desligado até a ativação em Configurações → Módulo
 
 - **Unidade dona.** Serviço, formulário e pedido pertencem a uma unidade ativa. `protocolos:gerir` desenha formulário e serviço nessa unidade. `protocolos:tratar` aceita complemento, avanço, conclusão, cancelamento e falta na unidade atual do pedido. `protocolos:abrir` abre no balcão. Fora da unidade, agir devolve 403 e ler devolve 404. O perfil Protocolo traz `protocolos:tratar` e `protocolos:abrir`; `protocolos:gerir` só vem no Administrador e se concede à parte a quem administra a secretaria.
 - **Formulário.** Campos: texto, número, e-mail, telefone, data, hora, senha, URL, CPF, CNPJ, CEP, texto longo, seleção, caixa, grupo de caixas, opção, sim/não, arquivo, ponto, área, ambulante e divisor de página. O sim/não revela os campos listados só quando a resposta é sim. Ponto, área e ambulante guardam coordenadas (`latitude,longitude`; a área, dois pontos separados por `;`). Identificadores não se repetem. O pedido guarda as respostas e a cópia dos campos daquele momento. O arquivo sobe direto ao MinIO por URL pré-assinada, no prefixo do serviço, e o pedido guarda a chave. Sem armazenamento, a resposta do arquivo continua o nome informado.
-- **Serviço.** Nome, categoria, prazo em dias úteis, taxa em centavos, destaque, formulário, requisitos, documentos esperados e workflow. Sábado, domingo e o feriado municipal cadastrado não contam. Requisitos e documentos são orientação. O workflow só anda com a marca de ligado. Cada etapa tem identificador, ordem, status, prazo em dias úteis e responsável (unidade, departamento ou usuário). Sem etapa com prazo, o prazo do serviço vale na abertura. Aprovar sozinho grava `aprovado` quando não há etapa inicial. Serviço de unidade inativa some da carta e recusa pedido.
+- **Serviço.** Nome, categoria, prazo em dias úteis, taxa em centavos, destaque, formulário, requisitos, documentos esperados e workflow. Sábado, domingo e os feriados (os nacionais calculados e os cadastrados) não contam. Requisitos e documentos são orientação. O workflow só anda com a marca de ligado. Cada etapa tem identificador, ordem, status, prazo em dias úteis e responsável (unidade, departamento ou usuário). Sem etapa com prazo, o prazo do serviço vale na abertura. Aprovar sozinho grava `aprovado` quando não há etapa inicial. Serviço de unidade inativa some da carta e recusa pedido.
 - **Pedido.** Número: sigla da unidade, ou as iniciais do nome (até quatro letras), mais o ano e cinco dígitos. Status: `novo`, `em_andamento`, `pendente`, `em_analise`, `em_complementacao`, `pending_approval`, `aprovado`, `rejeitado`, `concluido`, `cancelado`. `concluido`, `aprovado`, `rejeitado` e `cancelado` recusam mudança. Complemento exige texto, põe `em_complementacao` e trava o avanço até a resposta, que volta a `em_andamento`. A resposta do cidadão exige o CPF do pedido e um texto. A resposta registrada na mesa também exige texto, e esse texto fica no histórico. O arquivo da resposta do cidadão sobe no prefixo do pedido e fica no histórico da mesa. A nota interna fica no histórico da mesa e não sai na consulta. A edição troca as respostas, exige justificativa e a consulta mostra só que o pedido foi atualizado; o arquivo já enviado permanece. A lista da mesa não leva respostas nem chaves de arquivo. Conclusão exige decisão `favoravel` ou `desfavoravel` e justificativa. Prioridade: `baixa`, `normal`, `alta`, `urgente`. A mesa classifica o prazo: estado final fica finalizado; sem data, no prazo; depois do dia do prazo, atrasado; a partir de três quartos dos dias úteis entre a abertura e o prazo, em atenção.
 - **CPF, anonimato e responsável técnico.** Serviço com a marca de CPF aberto recusa outro pedido do mesmo CPF naquele serviço enquanto o anterior não está num estado final. O campo de anonimato, quando a resposta é sim, troca o nome na consulta pública por denúncia anônima. Serviço só de responsável técnico exige cadastro ativo com o mesmo CPF. O CPF do responsável não se repete: o segundo cadastro é recusado. A lista é municipal e só sai para quem tem `protocolos:gerir`; o CPF nela aparece mascarado. A abertura no balcão usa a sessão de quem tem `protocolos:abrir` na unidade do serviço e grava esse usuário no pedido.
 - **Responsável e aceite.** O pedido nasce sem responsável. Aceitar dá dono ao pedido e põe o `novo` em `em_andamento`; o cidadão vê que o pedido está em análise. Quem tem `protocolos:tratar` aceita para si; indicar outra pessoa pede `protocolos:gerir` na unidade, e a pessoa indicada recebe o sino. A lista de quem pode assumir são os usuários ativos com escopo na unidade do pedido. Pedido em complementação não é aceito. Transferir troca o responsável na hora; pode o próprio responsável ou quem tem `protocolos:gerir`. Serviço com a marca de aceite recusa complementação, nota, avanço e conclusão enquanto o pedido não tem responsável; editar, encaminhar e cancelar seguem livres. A etapa do workflow com responsável de unidade ou departamento tira o responsável do pedido.
 - **Encaminhamento.** Quem trata a unidade atual encaminha o pedido a outra unidade, com justificativa e prazo opcional em dias úteis (até 365). Pedido em complementação não é encaminhado. Enquanto o encaminhamento espera, o pedido não muda e a unidade de destino também o vê. Quem trata o destino aceita ou recusa; a recusa exige motivo. Aceito, o pedido passa para a unidade de destino sem departamento e sem responsável, e o prazo dado vira o novo prazo. Recusado, o pedido fica como estava. A consulta pública mostra só que o pedido foi encaminhado e recebido ou não aceito; a justificativa e o motivo ficam na mesa.
-- **Edição.** Além das respostas, a edição troca a prioridade e o prazo (o dia, até 23h59 em Cuiabá, nunca antes da abertura). Prioridade e prazo vazios mantêm o valor atual; sem respostas, as respostas não mudam.
+- **Edição.** Além das respostas, a edição troca a prioridade e o prazo (o dia, até 23h59 no fuso da instalação, nunca antes da abertura). Prioridade e prazo vazios mantêm o valor atual; sem respostas, as respostas não mudam.
 - **Aprovação.** Serviço com a marca de aprovação não conclui direto: a conclusão grava a decisão e a justificativa e põe o pedido em `pending_approval`. Quem tem `protocolos:gerir` na unidade aprova, e o pedido fica `concluido` com a decisão gravada, ou devolve com motivo, e o pedido volta a `em_andamento` sem decisão. A conclusão que aguarda não aceita outra conclusão. Na consulta, o motivo da devolução não aparece.
 - **Processo SEI.** O pedido guarda o número do processo que corre em paralelo no SEI (dígitos, ponto, barra e hífen, até 40 caracteres, começando e terminando em dígito). A edição e a conclusão gravam ou desfazem o vínculo; o pedido encerrado não muda. A consulta pública mostra o número. Não há integração com o SEI: o servidor digita.
 - **Prazo da complementação.** O pedido de complementação pode dar ao cidadão de 1 a 90 dias úteis para responder, até 23h59 do último dia; zero deixa sem prazo. A consulta mostra o prazo. Na véspera, o cidadão recebe um lembrete pelos canais, uma vez só. Vencido sem resposta, a rotina do worker (a cada 15 minutos) cancela o pedido, a trilha registra o cancelamento sem usuário e o responsável é avisado. A resposta, da mesa ou do cidadão, tira o prazo.
@@ -1070,10 +1108,10 @@ Plug-in `protocolos`, desligado até a ativação em Configurações → Módulo
 - **Anexos da mesa.** Quem trata o pedido aberto anexa até cinco arquivos à nota, à complementação, ao avanço de etapa e à conclusão. O arquivo sobe ao prefixo do pedido e fica no histórico da mesa; a consulta pública não mostra anexos.
 - **Aprovador.** O serviço com aprovação pode indicar a pessoa que aprova e devolve; só ela decide. Sem indicação, decide quem tem `protocolos:gerir` na unidade. A carta pública não mostra o aprovador.
 - **Carta ao cidadão.** O serviço guarda quem pode solicitar, passo a passo (até 4000 caracteres cada), contato e descrição da taxa (até 500) e tempo estimado (até 120). A página do serviço na carta mostra esses textos.
-- **Feriados.** Quem tem `protocolos:gerir` em alguma unidade cadastra e remove o feriado municipal (data e nome); a mesma data só tem um nome. Quem tem sessão lê o calendário. O feriado fica fora dos dias úteis dos prazos e da agenda.
+- **Feriados.** Quem tem `protocolos:gerir` em alguma unidade cadastra e remove os feriados de todo o órgão (data e nome); a mesma data só tem um nome. Quem tem sessão lê o calendário. Os nacionais vêm calculados. O feriado fica fora dos dias úteis dos prazos e da agenda. O calendário é o único do órgão (Configuração do órgão).
 - **Conversa com o cidadão.** Pela consulta, com o número e o CPF do pedido, o cidadão manda mensagem (até 1000 caracteres) ao pedido aberto que não está em complementação: a complementação tem a sua resposta. São no máximo três mensagens seguidas antes de a mesa responder. A mensagem acende a novidade na mesa e avisa o responsável no sino; sem responsável, a novidade fica só na lista. Quem trata responde (até 2000 caracteres; com aceite exigido, só com dono), e a resposta apaga a novidade e avisa o cidadão no contato do pedido. Também dá para marcar como lida sem responder, o que não entra na trilha. As duas mensagens aparecem na consulta pública com o texto.
 - **Relatórios.** Sobre os pedidos da visão da pessoa abertos no período: total, em aberto, atendidos, cancelados e atrasados, por serviço e por unidade, mais a lista dos atrasados. O tempo médio vai da abertura ao encerramento em dias corridos e só conta concluídos, aprovados e rejeitados. Cada tabela baixa em CSV (ponto e vírgula, com proteção contra fórmula).
-- **Agendamento.** Serviço com hora exige dias, início, fim, duração e vagas. A hora escolhida tem de cair num intervalo dessa grade. O mesmo horário não é marcado duas vezes. Sem data escolhida, a busca começa no dia seguinte, em Cuiabá, e anda até 30 dias, pulando horário já tomado. No dia, o horário nasce confirmado; nos demais, agendado. A carta e o balcão mostram só os horários livres da data escolhida: dia passado, fora da grade ou feriado não tem horário, e hoje só aparecem os que ainda vêm. O feriado não é marcado nem escolhido pela busca automática. A falta marca aquele horário e soma uma vez no CPF. A segunda falta do mesmo horário não soma. Duas faltas bloqueiam novo horário por 30 dias a partir da última.
+- **Agendamento.** Serviço com hora exige dias, início, fim, duração e vagas. A hora escolhida tem de cair num intervalo dessa grade. O mesmo horário não é marcado duas vezes. Sem data escolhida, a busca começa no dia seguinte, no fuso da instalação, e anda até 30 dias, pulando horário já tomado. No dia, o horário nasce confirmado; nos demais, agendado. A carta e o balcão mostram só os horários livres da data escolhida: dia passado, fora da grade ou feriado não tem horário, e hoje só aparecem os que ainda vêm. O feriado não é marcado nem escolhido pela busca automática. A falta marca aquele horário e soma uma vez no CPF. A segunda falta do mesmo horário não soma. Duas faltas bloqueiam novo horário por 30 dias a partir da última. As duas contagens são parâmetros do órgão (`protocolos.faltas_para_bloquear`, de 1 a 10, e `protocolos.dias_de_bloqueio`, de 1 a 365).
 - **Consulta pública.** Pelo número, sem sessão. Devolve o status em português, prioridade, datas, nome, serviço, unidade, histórico e agendamento. CPF, telefone, respostas e a chave do arquivo ficam de fora. Em complementação, o cidadão responde por essa mesma consulta.
 - **Aviso.** O evento `protocolos.pedido.aberto` (e os de complemento, resposta, avanço, conclusão, cancelamento, falta, aceite, transferência, encaminhamento, aprovação e devolução) sai na mesma transação do pedido, com número, fato e orientação. Quem tem usuário na plataforma recebe o sino. E-mail e WhatsApp saem pelos Canais para o e-mail e o celular informados no pedido, se o canal estiver ligado. Falha de canal não desfaz o pedido.
 

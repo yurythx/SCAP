@@ -132,6 +132,46 @@ export interface Chefia {
   encerrada_por?: string;
 }
 
+// ------------------------------------------- configuração do órgão (0.2)
+
+/** Série de numeração (Configuração > Numeração, ADR 095). */
+export type EscopoNumeracao = "orgao" | "entidade" | "unidade";
+
+export interface SerieNumeracao {
+  serie: string;
+  nome: string;
+  escopo: EscopoNumeracao;
+  formato: string;
+  anual: boolean;
+  sem_unidade: boolean;
+  configurada: boolean;
+}
+
+/** Feriado do ano: calculado (nacional) ou cadastrado (ADR 095). */
+export interface FeriadoDoAno {
+  id?: UUID;
+  data: string;
+  nome: string;
+  tipo: "nacional" | "estadual" | "municipal" | "ponto_facultativo";
+  origem: "nacional" | "orgao" | "unidade";
+  unidade_id?: UUID;
+  unidade_nome?: string;
+}
+
+/** Parâmetro de negócio do órgão (Configuração > Parâmetros). */
+export interface Parametro {
+  chave: string;
+  modulo: string;
+  nome: string;
+  descricao: string;
+  unidade: string;
+  padrao: number;
+  minimo: number;
+  maximo: number;
+  valor: number;
+  alterado: boolean;
+}
+
 export interface OrgTree extends Entidade {
   unidades: (Unidade & { departamentos: Departamento[] })[];
 }

@@ -15,8 +15,8 @@
 | Fase M — migração do repositório | ✅ Concluída (M3b fica nos nomes internos, de propósito) | Sim |
 | 0.1 Clientes, entidades e isolamento | ✅ Concluída | Sim |
 | 0.12 Chefia na estrutura | ✅ Concluída (o ato vira documento com a 0.6) | Sim |
-| 0.2 Configuração da instalação e do órgão | 🟡 Quase: fuso, feriados e numeração feitos; faltam parâmetros por módulo e modelos de documento | Sim, exceto a tela de feriados (no próximo deploy) |
-| 0.10 Instalações dedicadas e operação | 🟡 Quase: faltam o backup externo da referência (depende do destino) e o alerta da frota | Ferramentas prontas |
+| 0.2 Configuração da instalação e do órgão | ✅ Concluída (fuso, feriados, numeração e parâmetros); os modelos de documento vêm com a 0.6 | Fuso e numeração sim; feriados e parâmetros no próximo deploy |
+| 0.10 Instalações dedicadas e operação | 🟡 Quase: só falta ligar o backup externo da referência e o cron do alerta (dependem do responsável) | Ferramentas prontas |
 | 0.3 a 0.9 e 0.11 | ⬜ A fazer | — |
 | Fases 1 a 8 | ⬜ A fazer (dependem do portão P1) | — |
 | Trilhas B a E | ⬜ A fazer; o portão P0 (parecer jurídico) é o primeiro | — |
@@ -53,7 +53,13 @@ A integração é por API.
 3. **Operação por comando.** Com uma instalação por órgão, cada operação (criar, atualizar, fazer backup, ensaiar a restauração e conferir a saúde) é um comando para todas (0.10). Nada é feito à mão em cada órgão.
 4. **Cada módulo é completo.** Ele não depende de outro sistema que o cliente já tenha, e cada fase entrega algo que se pode vender e atestar.
 5. **A integração com os órgãos de controle faz parte do produto:** eSocial, PNCP, SICONFI, Tribunal de Contas, NFS-e, gov.br e ICP-Brasil. *(Pendente de confirmação, conforme o ADR 086.)*
-6. **As convenções do Nova v2 continuam:**
+6. **Um padrão só de construção**, que vale para toda entrega deste roadmap:
+   - **Módulo novo** nasce do gerador (`make new-module NAME=<m>`, a partir do módulo `example`) e segue o [guia de módulos](GUIDE_MODULOS.md): domain, application, infrastructure e transport; Manifest com permissões e rota; outbox e auditoria na mesma transação; matriz de falhas; teste de sistema em `internal/app`; escopo por unidade dona (ADR 013).
+   - **Serviço da plataforma** (fuso, feriados, numeração, parâmetros) fica em `internal/platform/<nome>`, como o `branding`: store com auditoria, handlers com a permissão e tela em Configuração.
+   - **Frontend:** as telas usam o kit (`PageHeader`, `DataState`, `useAction`, `apiClient`/`useApiQuery`, componentes de `ui/`), os tipos ficam em `lib/plataforma/types.ts` e são conferidos contra o OpenAPI em `contract.types.ts`, acessibilidade e-MAG e nenhum estilo inline (CSP).
+   - **Regras de negócio** novas ou alteradas vão para o [REGRAS_DE_NEGOCIO.md](REGRAS_DE_NEGOCIO.md) no mesmo commit.
+   - **Referências:** [guia do desenvolvedor](GUIDE_DESENVOLVEDOR.md), [guia de módulos](GUIDE_MODULOS.md) e a skill `.claude/skills/enterprise-microkernel.md`.
+7. **As convenções do Nova v2 continuam:**
    - um ADR para cada decisão;
    - regras de negócio documentadas na mesma mudança;
    - catraca de cobertura de 100% nos módulos críticos;
@@ -137,8 +143,8 @@ O produto não sai só do código. Cinco trilhas andam juntas, e cada fase de en
 
 **Ordem dentro da fase:** 0.1 → 0.10, 0.2 e 0.12 → 0.3 e 0.4 → 0.5 → 0.6, 0.7 e 0.8. A 0.9 corre em paralelo, e a 0.11 vem no fim.
 
-- **Feitas:** a 0.1 e a 0.12.
-- **Em andamento:** a 0.10 e a 0.2.
+- **Feitas:** a 0.1, a 0.2 e a 0.12.
+- **Em andamento:** a 0.10, com as ferramentas prontas; falta ligar o backup externo e o cron do alerta.
 - **Por que a 0.10 subiu:** com o ADR 094, sem ela cada instalação dedicada seria operação manual.
 
 **Andamento da 0.1 (2026-12-01).** Detalhes nas notas de implementação do [ADR 093](adr/093-pool-e-silo-com-roteamento-por-cliente.md).
@@ -172,7 +178,7 @@ O produto não sai só do código. Cinco trilhas andam juntas, e cada fase de en
   - **`scripts/instalacao.sh`:** `nova`, `listar`, `implantar` e `atualizar`. `atualizar` faz backup, grava a versão, implanta e confere uma instalação por vez, a de teste primeiro, e para na primeira falha. Os segredos da instalação de referência ficam fora das dedicadas.
   - **Backup externo obrigatório:** instalação de órgão não sobe sem a cópia de fora cifrada (age), e cada uma tem a sua pasta.
   - **`ensaiar`:** restaura a cópia de fora mais recente num banco temporário e cronometra. A chave privada fica com quem opera, e o conteúdo aberto só passa por canos.
-  - **`situacao`:** painel da frota com versão, serviços, idade do backup, da verificação e do ensaio, e disco; sai com 1 quando algo pede atenção.
+  - **`situacao`:** painel da frota com versão, serviços, idade do backup, da verificação e do ensaio, e disco; sai com 1 quando algo pede atenção. Com `--avisar <url>`, manda a tabela para um webhook (ntfy e afins); num cron, é o alerta da frota.
   - **SSO da instalação** ([ADR 096](adr/096-um-sso-por-instalacao.md)): `sso_na_instalacao: true` sobe um Keycloak de produção na VM (`docker-compose.sso.yml`). Ele usa o banco no Postgres da instalação, importa o realm `scap` sem usuários, entra no backup e na verificação semanal, e o console de administração só abre por túnel SSH.
   - **Devolução dos dados** (`instalacao.sh devolver`): pacote com o banco, o SSO, os dados abertos em CSV, os arquivos, o LEIA-ME e os hashes, cifrado para o órgão quando ele der a chave. Sem os segredos da instalação. Testado na instalação de referência (4,4 MB, 23 tabelas).
   - **Tamanho da VM:** mínimo 2 vCPU, 4 GB e 60 GB; recomendado 4 vCPU, 8 GB e 100 GB. Medido na instalação de referência.
@@ -180,7 +186,6 @@ O produto não sai só do código. Cinco trilhas andam juntas, e cada fase de en
   - a primeira instalação real com `sso_na_instalacao` (o Keycloak já sobe, importa o realm e entra no backup; falta usá-lo com um órgão);
   - o destino externo da instalação de referência (`backup_remote`, hoje vazio) e o primeiro ensaio cronometrado de verdade;
   - rever o tamanho da VM com a carga do primeiro órgão;
-  - levar o resultado do `situacao` a um alerta (cron na máquina de quem opera ou no monitoramento).
 
 **Andamento da 0.2 (2026-12-01).** Veja o [ADR 095](adr/095-fuso-e-calendario-da-instalacao.md).
 
@@ -189,9 +194,9 @@ O produto não sai só do código. Cinco trilhas andam juntas, e cada fase de en
   - **Feriados nacionais calculados** (fixos e móveis pela Páscoa, com a Consciência Negra desde 2024), somados aos cadastrados no protocolo e no atendimento.
   - **Tabela única de feriados** (`public.feriados`, migração 000087): os estaduais e municipais de todo o órgão ou de uma unidade. O protocolo e o atendimento leem e gravam nela.
   - **Tela única de feriados** (Configuração > Feriados, `feriados:manage`): o ano inteiro, com os nacionais calculados e os cadastrados, e o cadastro para todo o órgão ou para uma unidade.
+  - **Parâmetros por módulo** (`internal/platform/parametros`, migração 000090, Configuração > Parâmetros): cada módulo registra os seus valores de negócio (prazos, limites, contagens), com o padrão e a faixa, e o órgão muda pela tela. O primeiro uso é o bloqueio do agendamento do protocolo (faltas e dias). Os módulos novos das Fases 1 a 7 declaram os seus do mesmo jeito.
   - **Numeração por série, exercício e escopo** (`internal/platform/numeracao`, migração 000089, tela Configuração > Numeração): o órgão escolhe se a série conta para todo o órgão, por entidade ou por unidade, e o formato. O Trâmite numera por ela, com o mesmo padrão de antes.
 - **Falta:**
-  - **parâmetros por módulo:** os valores de negócio que hoje estão no código e variam por órgão, como os prazos de resposta do protocolo e da ouvidoria, os dias da complementação e as faltas que bloqueiam o agendamento. Cada módulo declara os seus, com o padrão legal, e o órgão muda pela tela, como na numeração;
   - **modelos de documento:** chegam com a 0.6, que também numera por esta série.
 
 **Andamento da 0.12 (2026-12-01).** Feito no backend e na tela de Organização (migração 000086):
@@ -372,12 +377,11 @@ Aplicativo de celular (o PWA já existe), relatórios pelo gerador da 0.7, impor
 
 ## 10. Próximos passos
 
-1. **Produção:** implantar a tela de feriados, que está no CI.
+1. **Produção:** implantar a tela de feriados, a devolução dos dados e os parâmetros (migração 90).
 2. **Editais:** a [primeira matriz](MATRIZ_EDITAIS.md) tem três editais (SP, RS e MG). Falta ler de três a cinco de Mato Grosso (leiaute APLIC) e um de consórcio ou autarquia, o caminho de entrada.
-3. **0.2:** os parâmetros por módulo. Os modelos de documento ficam para a 0.6.
-4. **0.10:** fechar a operação das instalações:
+3. **0.10:** fechar a operação das instalações:
    - o destino externo do backup da referência e o primeiro ensaio (depende do destino que o responsável escolher);
-   - o alerta do painel.
-5. **0.3 e 0.4:** o cadastro único de pessoas e as tabelas nacionais, que a Fase 1 e a folha usam.
-6. **0.5:** o motor de fluxo, sobre o calendário da 0.2 e a chefia da 0.12. Depois vem a Fase 1, com férias e licenças como primeiro módulo novo.
-7. **Trilha B:** marcar a consulta com o advogado (P0), já com a questão do SIAFIC da câmara (ADR 097).
+   - o cron do alerta da frota na máquina de quem opera, com o tópico escolhido.
+4. **0.3 e 0.4:** o cadastro único de pessoas e as tabelas nacionais, que a Fase 1 e a folha usam.
+5. **0.5:** o motor de fluxo, sobre o calendário da 0.2 e a chefia da 0.12. Depois vem a Fase 1, com férias e licenças como primeiro módulo novo.
+6. **Trilha B:** marcar a consulta com o advogado (P0), já com a questão do SIAFIC da câmara (ADR 097).

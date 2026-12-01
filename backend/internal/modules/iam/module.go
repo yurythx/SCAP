@@ -50,6 +50,7 @@ func (m *Module) Manifest() kernel.Manifest {
 			{Key: "branding:manage", Description: "Editar identidade visual (white-label)"},
 			{Key: "numeracao:manage", Description: "Escopo e formato da numeração de processos e documentos"},
 			{Key: "feriados:manage", Description: "Feriados estaduais e municipais do órgão e das unidades"},
+			{Key: "parametros:manage", Description: "Prazos, limites e contagens de cada módulo (parâmetros do órgão)"},
 			{Key: "monitoring:read", Description: "Painel de monitoramento da plataforma"},
 			{Key: "monitoring:manage", Description: "Reprocessar eventos do outbox que falharam"},
 		},

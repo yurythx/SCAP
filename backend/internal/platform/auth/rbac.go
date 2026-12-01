@@ -78,7 +78,9 @@ const (
 	PermNumeracaoManage Permission = "numeracao:manage"
 	// PermFeriadosManage: o calendário de feriados do órgão (0.2).
 	PermFeriadosManage Permission = "feriados:manage"
-	PermMonitoringRead Permission = "monitoring:read"
+	// PermParametrosManage: os parâmetros de negócio de cada módulo (0.2).
+	PermParametrosManage Permission = "parametros:manage"
+	PermMonitoringRead   Permission = "monitoring:read"
 	// PermMonitoringManage: ações operacionais do painel (reprocessar o outbox).
 	PermMonitoringManage Permission = "monitoring:manage"
 

@@ -9,6 +9,8 @@ import (
 	"math/big"
 	"time"
 
+	"github.com/yurythx/scap/internal/platform/parametros"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -86,6 +88,21 @@ type Service struct {
 	logger   *slog.Logger
 	agora    func() time.Time
 	sorteio  func() int
+	// parametros lê os valores do órgão (Configuração > Parâmetros); sem
+	// ele, vale o padrão de cada parâmetro.
+	parametros Parametros
+}
+
+// Parametros lê um parâmetro inteiro do órgão da requisição.
+type Parametros interface {
+	Inteiro(ctx context.Context, chave string) (int, error)
+}
+
+func (s *Service) parametro(ctx context.Context, chave string) (int, error) {
+	if s.parametros == nil {
+		return parametros.Padrao(chave), nil
+	}
+	return s.parametros.Inteiro(ctx, chave)
 }
 
 // NewService liga o pool, o outbox e o relógio de Cuiabá.
@@ -93,7 +110,7 @@ func NewService(pool *pgxpool.Pool, repo domain.Repository, ob *outbox.Writer, l
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &Service{
+	s := &Service{
 		db: pool, repo: repo, out: ob, logger: logger,
 		run: func(ctx context.Context, fn func(context.Context, pgx.Tx) error) error {
 			return database.WithTx(ctx, pool, fn)
@@ -101,6 +118,10 @@ func NewService(pool *pgxpool.Pool, repo domain.Repository, ob *outbox.Writer, l
 		agora:   func() time.Time { return time.Now().In(domain.Fuso()) },
 		sorteio: sortear,
 	}
+	if pool != nil {
+		s.parametros = parametros.NoBanco(pool)
+	}
+	return s
 }
 
 // ComSino liga a caixa. Sem ela, o pedido continua e o aviso fica no evento.

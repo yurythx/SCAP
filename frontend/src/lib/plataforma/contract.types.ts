@@ -88,4 +88,8 @@ export type Contract = [
   Accepts<T.ModeloProvedorIA, S["IaconfigModelo"]>,
   Accepts<T.TesteIA, S["IaconfigTeste"]>,
   Accepts<T.UsoIA, S["IaconfigUsoResponse"]>,
+  Accepts<T.Chefia, S["IamChefiaResponse"]>,
+  Accepts<T.SerieNumeracao, S["NumeracaoSerie"]>,
+  Accepts<T.FeriadoDoAno, S["CalendarioItem"]>,
+  Accepts<T.Parametro, S["ParametrosParametro"]>,
 ];

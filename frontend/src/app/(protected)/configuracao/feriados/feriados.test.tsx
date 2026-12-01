@@ -7,7 +7,9 @@ import { resetNavigation } from "@/test/navigation";
 
 vi.mock("next/navigation", async () => (await import("@/test/navigation")).navigationModule);
 
-import FeriadosPage, { diaDaSemana, type FeriadoDoAno } from "./page";
+import type { FeriadoDoAno } from "@/lib/plataforma/types";
+
+import FeriadosPage, { diaDaSemana } from "./page";
 
 const ano = new Date().getFullYear();
 

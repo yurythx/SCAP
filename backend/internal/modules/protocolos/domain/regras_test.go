@@ -252,10 +252,10 @@ func TestServicoWorkflowAgenda(t *testing.T) {
 		t.Fatal("passado")
 	}
 	ultima := agora
-	if !BloqueioPorFaltas(2, ultima, ultima.Add(29*24*time.Hour)) {
+	if !BloqueioPorFaltas(2, ultima, ultima.Add(29*24*time.Hour), 2, 30) {
 		t.Fatal("bloqueio")
 	}
-	if BloqueioPorFaltas(1, ultima, agora) || BloqueioPorFaltas(2, time.Time{}, agora) || BloqueioPorFaltas(2, ultima, ultima.Add(31*24*time.Hour)) {
+	if BloqueioPorFaltas(1, ultima, agora, 2, 30) || BloqueioPorFaltas(2, time.Time{}, agora, 2, 30) || BloqueioPorFaltas(2, ultima, ultima.Add(31*24*time.Hour), 2, 30) || BloqueioPorFaltas(2, ultima, ultima.Add(8*24*time.Hour), 2, 7) {
 		t.Fatal("sem bloqueio")
 	}
 }

@@ -127,6 +127,17 @@ if saida="$(bash "$s" situacao cm_b)"; then falha "VM inacessível deveria sair 
 grep -q 'inacessível' <<<"$saida" || falha "inacessível: $saida"
 espera_erro bash "$s" situacao nao_existe
 
+# Aviso da frota: só quando algo pede atenção, e só para https.
+situacao_vm 10.0.0.1 sha-abc1234 9/9 $((agora - 3600)) $((agora - 86400)) "$((agora - 864000)) 754 x" sim 40
+: >"$log"
+bash "$s" situacao --avisar https://ntfy.exemplo/scap pm_a >/dev/null || falha "em dia, com aviso"
+grep -q "curl" "$log" && falha "avisou sem pendência"
+situacao_vm 10.0.0.1 sha-abc1234 9/9 $((agora - 3600)) $((agora - 86400)) "$((agora - 864000)) 754 x" sim 95
+if bash "$s" situacao --avisar https://ntfy.exemplo/scap pm_a >/dev/null; then falha "disco cheio deveria sair com 1"; fi
+grep -q "curl https://ntfy.exemplo/scap" "$log" || falha "não avisou: $(cat "$log")"
+espera_erro bash "$s" situacao --avisar http://sem-tls pm_a
+espera_erro bash "$s" situacao --avisar
+
 # Ensaio: a VM baixa o cifrado, a chave daqui decifra, a VM extrai e
 # restaura no banco temporário; nada é registrado se falhar.
 espera_erro bash "$s" ensaiar cm_b        # sem cópia de fora

@@ -34,6 +34,13 @@ Para o motor de fluxo (0.5), um prazo em dias úteis precisa de um fuso e de um 
    - **Formato:** contando por entidade ou unidade, a sigla dela precisa estar no formato, senão dois escopos dariam o mesmo número. Recomeçando a cada ano, o `{ano}` precisa estar.
    - **Contador:** continua o de `proximo_numero`, sem lacunas e na transação de quem numera. O exercício é o ano no fuso da instalação. Antes era o ano em UTC, o que numerava com o ano seguinte nas últimas horas de 31/12.
 
+7. **Parâmetros por módulo** (migração 000090, `internal/platform/parametros`):
+   - **O que são:** os valores de negócio que variam de um órgão para outro e que o código fixava, como prazos, limites e contagens.
+   - **Registro:** cada módulo registra os seus com a faixa aceita e o padrão legal ou usual.
+   - **Na tela:** o órgão muda pela Configuração > Parâmetros (`parametros:manage`), e a auditoria guarda o valor de antes e o de depois. "Restaurar padrão" apaga o valor do órgão.
+   - **Primeiro uso:** o bloqueio do agendamento do protocolo. As 2 faltas e os 30 dias de bloqueio viraram `protocolos.faltas_para_bloquear` e `protocolos.dias_de_bloqueio`.
+   - **Por ora, só inteiros.** Outros tipos entram quando um módulo precisar.
+
 ## Alternativas descartadas
 
 - **Fuso por cliente numa coluna de `controle.clientes`.** Só faria diferença no modo compartilhado, que o ADR 094 tornou opcional. E obrigaria cada função de data a receber o cliente. Se o modo compartilhado tiver órgãos em fusos diferentes, a coluna volta como sobreposição do valor da instalação.

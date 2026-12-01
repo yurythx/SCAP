@@ -147,7 +147,15 @@ func (s *Service) horario(ctx context.Context, serv domain.Servico, in Abertura,
 	if err != nil {
 		return nil, err
 	}
-	if domain.BloqueioPorFaltas(faltas, ultima, agora) {
+	minimo, err := s.parametro(ctx, domain.ParamFaltasParaBloquear)
+	if err != nil {
+		return nil, err
+	}
+	dias, err := s.parametro(ctx, domain.ParamDiasDeBloqueio)
+	if err != nil {
+		return nil, err
+	}
+	if domain.BloqueioPorFaltas(faltas, ultima, agora, minimo, dias) {
 		return nil, domain.ErrBloqueio
 	}
 	hoje := agora.In(domain.Fuso()).Format("2006-01-02")

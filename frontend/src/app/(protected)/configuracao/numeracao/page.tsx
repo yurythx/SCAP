@@ -13,18 +13,9 @@ import { Select } from "@/components/ui/Select";
 import { Toggle } from "@/components/ui/Toggle";
 import { apiClient } from "@/lib/api/client";
 import { useApiQuery } from "@/lib/api/swr";
+import type { EscopoNumeracao, SerieNumeracao } from "@/lib/plataforma/types";
 
-export type Escopo = "orgao" | "entidade" | "unidade";
-
-export interface SerieNumeracao {
-  serie: string;
-  nome: string;
-  escopo: Escopo;
-  formato: string;
-  anual: boolean;
-  sem_unidade: boolean;
-  configurada: boolean;
-}
+type Escopo = EscopoNumeracao;
 
 const ESCOPOS: { value: Escopo; label: string }[] = [
   { value: "orgao", label: "Todo o órgão" },

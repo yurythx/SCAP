@@ -15,16 +15,7 @@ import { Select } from "@/components/ui/Select";
 import { apiClient } from "@/lib/api/client";
 import { useApiQuery, withQuery } from "@/lib/api/swr";
 import { usePlataforma } from "@/lib/plataforma/PlataformaProvider";
-
-export interface FeriadoDoAno {
-  id?: string;
-  data: string;
-  nome: string;
-  tipo: "nacional" | "estadual" | "municipal" | "ponto_facultativo";
-  origem: "nacional" | "orgao" | "unidade";
-  unidade_id?: string;
-  unidade_nome?: string;
-}
+import type { FeriadoDoAno } from "@/lib/plataforma/types";
 
 const TIPOS = [
   { value: "municipal", label: "Municipal" },

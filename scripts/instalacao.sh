@@ -20,6 +20,9 @@
 #   scripts/instalacao.sh situacao [<nome>...]         painel da frota: versão,
 #                                                      serviços, backups, disco;
 #                                                      sai com 1 se algo pede atenção
+#   scripts/instalacao.sh situacao --avisar <url> ...  o mesmo, e manda a tabela
+#                                                      (POST de texto, ex.: ntfy)
+#                                                      quando algo pede atenção
 #   scripts/instalacao.sh ensaiar <nome>               restaura a cópia de fora
 #                                                      mais recente (cifrada) e
 #                                                      cronometra; não altera nada
@@ -220,6 +223,30 @@ cmd_atualizar() {
   echo "Todas em $tag: ${alvo[*]}"
 }
 
+# situacao --avisar <url> [<nome>...]: o painel, e um POST de texto com a
+# tabela para a url quando algo pede atenção. Num cron da máquina de quem
+# opera, é o alerta da frota (docs/DEPLOY.md).
+cmd_situacao_com_aviso() {
+  local url="" saida rc=0
+  if [ "${1:-}" = --avisar ]; then
+    [ $# -ge 2 ] || erro "uso: situacao --avisar <url> [<nome>...]"
+    url="$2"
+    shift 2
+    [[ "$url" =~ ^https://[^[:space:]]+$ ]] || erro "a url do aviso precisa ser https: $url"
+  fi
+  if [ -z "$url" ]; then
+    cmd_situacao "$@"
+    return
+  fi
+  saida="$(cmd_situacao "$@" 2>&1)" || rc=$?
+  printf '%s
+' "$saida"
+  if [ "$rc" -ne 0 ]; then
+    "$curl_cmd" -fsS -o /dev/null --max-time 20 -H "Title: SCAP: instalação pede atenção"       --data-binary "$saida" "$url" || echo "instalacao: o aviso para $url não saiu" >&2
+  fi
+  return "$rc"
+}
+
 # idade <epoch> <agora>: "3h", "2d" ou "nunca".
 idade() {
   [[ "$1" =~ ^[0-9]+$ ]] || { echo nunca; return; }
@@ -354,8 +381,8 @@ case "${1:-}" in
   listar) cmd_listar ;;
   implantar) shift; cmd_implantar "$@" ;;
   atualizar) shift; cmd_atualizar "$@" ;;
-  situacao) shift; cmd_situacao "$@" ;;
+  situacao) shift; cmd_situacao_com_aviso "$@" ;;
   ensaiar) shift; cmd_ensaiar "$@" ;;
   devolver) shift; cmd_devolver "$@" ;;
-  *) sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,37p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
