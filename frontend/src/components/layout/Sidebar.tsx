@@ -231,6 +231,9 @@ export function buildNav(
   if (can("numeracao:manage")) {
     configuracao.push({ href: "/configuracao/numeracao", label: "Numeração", icon: Hash });
   }
+  if (can("feriados:manage")) {
+    configuracao.push({ href: "/configuracao/feriados", label: "Feriados", icon: Calendar });
+  }
   if (can("canais:manage") && enabled("canais")) {
     configuracao.push({ href: "/configuracao/canais", label: "Canais de aviso", icon: Bell });
   }

@@ -30,6 +30,7 @@ export const CONFIG_TABS: GuardedTab[] = [
   { href: "/configuracao", label: "Identidade visual", permission: "branding:manage" },
   { href: "/configuracao/modulos", label: "Módulos", permission: "modules:manage" },
   { href: "/configuracao/numeracao", label: "Numeração", permission: "numeracao:manage" },
+  { href: "/configuracao/feriados", label: "Feriados", permission: "feriados:manage" },
   {
     href: "/configuracao/organizacao",
     label: "Estrutura organizacional",

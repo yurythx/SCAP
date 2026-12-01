@@ -11,6 +11,8 @@ import (
 	"net"
 	"time"
 
+	"github.com/yurythx/scap/internal/platform/calendario"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
@@ -82,6 +84,7 @@ type Dependencies struct {
 	KeycloakCfg    keycloakconfig.Store
 	Branding       *branding.Store
 	Numeracao      *numeracao.Store
+	Calendario     *calendario.Store
 	LGPD           *lgpd.Service
 	Transparency   *transparency.Service
 	SearchIndex    *searchindex.Engine // índice da Busca Global (ADR 031); nil sem TYPESENSE_URL
@@ -199,6 +202,7 @@ func build(ctx context.Context, cfg *config.Config, component string) (*Dependen
 	d.Idempotency = idempotency.NewPostgresStore(d.DB)
 	d.Branding = branding.NewStore(d.DB)
 	d.Numeracao = numeracao.NewStore(d.DB)
+	d.Calendario = calendario.NewStore(d.DB)
 	d.LGPD = lgpd.NewService(d.DB, logger, d.TrustedProxies)
 	d.RateLimiters = &RateLimiters{
 		APIGlobal: ratelimit.NewRedisLimiter(d.Redis, cfg.APIRateLimit.WindowSeconds, cfg.APIRateLimit.MaxRequests, "api_global"),

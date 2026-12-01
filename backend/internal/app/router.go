@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/yurythx/scap/internal/platform/calendario"
+
 	"github.com/go-chi/chi/v5"
 
 	"github.com/yurythx/scap/internal/platform/audit"
@@ -66,6 +68,7 @@ func NewRouter(d *Dependencies) chi.Router {
 	kernelHandlers := kernel.NewHandlers(d.Kernel, d.Logger)
 	brandingHandlers := branding.NewHandlers(d.Branding, d.Logger)
 	numeracaoHandlers := numeracao.NewHandlers(d.Numeracao, d.Logger)
+	calendarioHandlers := calendario.NewHandlers(d.Calendario, d.Logger)
 	keycloakHandlers := keycloakconfig.NewHandlers(d.KeycloakCfg, d.Verifier, d.Config.Keycloak, audit.NewWriter(d.DB), d.Logger)
 	ia := d.Config.IA
 	iaHandlers := iaconfig.NewHandlers(iaconfig.NewPostgresStore(d.DB, d.Cipher), iaconfig.NovoCliente(),
@@ -110,6 +113,7 @@ func NewRouter(d *Dependencies) chi.Router {
 			kernelHandlers.RegisterRoutes(authed)
 			brandingHandlers.RegisterAdminRoutes(authed)
 			numeracaoHandlers.RegisterRoutes(authed)
+			calendarioHandlers.RegisterRoutes(authed)
 			keycloakconfig.RegisterRoutes(authed, keycloakHandlers, d.Logger)
 			iaconfig.RegisterRoutes(authed, iaHandlers, d.Logger)
 			canais.RegisterRoutes(authed, canaisHandlers, d.Logger)

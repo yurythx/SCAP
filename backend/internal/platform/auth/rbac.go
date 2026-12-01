@@ -76,7 +76,9 @@ const (
 	PermBrandingManage Permission = "branding:manage"
 	// PermNumeracaoManage: escopo e formato das séries de numeração (0.2).
 	PermNumeracaoManage Permission = "numeracao:manage"
-	PermMonitoringRead  Permission = "monitoring:read"
+	// PermFeriadosManage: o calendário de feriados do órgão (0.2).
+	PermFeriadosManage Permission = "feriados:manage"
+	PermMonitoringRead Permission = "monitoring:read"
 	// PermMonitoringManage: ações operacionais do painel (reprocessar o outbox).
 	PermMonitoringManage Permission = "monitoring:manage"
 

@@ -3209,6 +3209,45 @@ components:
                 - name
             type: object
             x-projeto-nova-generated: true
+        CalendarioItem:
+            properties:
+                data:
+                    type: string
+                id:
+                    format: uuid
+                    type: string
+                nome:
+                    type: string
+                origem:
+                    type: string
+                tipo:
+                    type: string
+                unidade_id:
+                    format: uuid
+                    type: string
+                unidade_nome:
+                    type: string
+            required:
+                - data
+                - nome
+                - origem
+                - tipo
+            type: object
+            x-projeto-nova-generated: true
+        CalendarioNovo:
+            properties:
+                data:
+                    type: string
+                nome:
+                    type: string
+                tipo:
+                    type: string
+                unidade_id:
+                    format: uuid
+                    nullable: true
+                    type: string
+            type: object
+            x-projeto-nova-generated: true
         CanaisContato:
             properties:
                 email:
@@ -19907,6 +19946,106 @@ paths:
             summary: Protocolo da Fazenda — Criar /fazenda/simulador
             tags:
                 - fazenda
+    /api/v1/feriados:
+        get:
+            operationId: getFeriados
+            parameters:
+                - in: query
+                  name: ano
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            items:
+                                                $ref: '#/components/schemas/CalendarioItem'
+                                            type: array
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Listar/consultar /feriados
+            tags:
+                - feriados
+        post:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: postFeriados
+            parameters:
+                - $ref: '#/components/parameters/IdempotencyKey'
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CalendarioNovo'
+                required: true
+                x-projeto-nova-generated: true
+            responses:
+                "201":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/CalendarioItem'
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Criar /feriados
+            tags:
+                - feriados
+    /api/v1/feriados/{id}:
+        delete:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: deleteFeriadosId
+            parameters:
+                - in: path
+                  name: id
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "204":
+                    description: Sem conteúdo.
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Excluir /feriados/{id}
+            tags:
+                - feriados
     /api/v1/files/browse:
         get:
             operationId: getFilesBrowse
@@ -30395,6 +30534,7 @@ tags:
       name: example
     - description: Protocolo da Fazenda. Plug-in — Avança e Regulariza Rondonópolis. Desligado até a SEFAZ ativar.
       name: fazenda
+    - name: feriados
     - description: Arquivos. Plug-in — Pastas de trabalho no MinIO (ACL por perfil, grupo do AD ou unidade).
       name: files
     - name: ia
