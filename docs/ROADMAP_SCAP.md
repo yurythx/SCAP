@@ -7,6 +7,19 @@
 - **Escopo revisto em 2026-12-01** ([ADR 097](adr/097-escopo-do-produto-e-siafic-unico.md)): saúde, educação, assistência social e o processo legislativo da câmara são sistemas independentes, fora deste roadmap. O orçamento e a contabilidade de todo o ente ficam no SIAFIC único, que é o SCAP da prefeitura.
 - **Revisto em 2026-12-01** para a instalação dedicada por contratante ([ADR 094](adr/094-instalacao-dedicada-por-contratante.md)), com o fuso e o calendário da instalação ([ADR 095](adr/095-fuso-e-calendario-da-instalacao.md)) e um SSO por instalação ([ADR 096](adr/096-um-sso-por-instalacao.md)). O modelo de SaaS, com vários órgãos numa instalação, virou um modo opcional, sem trabalho novo.
 
+## Situação geral (2026-12-01)
+
+| Bloco | Situação | Em produção |
+|---|---|---|
+| Fase M — migração do repositório | ✅ Concluída (M3b fica nos nomes internos, de propósito) | Sim |
+| 0.1 Clientes, entidades e isolamento | ✅ Concluída | Sim |
+| 0.12 Chefia na estrutura | ✅ Concluída (o ato vira documento com a 0.6) | Sim |
+| 0.2 Configuração da instalação e do órgão | 🟡 Quase: fuso, feriados e numeração feitos; faltam parâmetros por módulo e modelos de documento | Sim, exceto a tela de feriados (no próximo deploy) |
+| 0.10 Instalações dedicadas e operação | 🟡 Quase: faltam devolução dos dados, backup externo da referência e alerta da frota | Ferramentas prontas |
+| 0.3 a 0.9 e 0.11 | ⬜ A fazer | — |
+| Fases 1 a 8 | ⬜ A fazer (dependem do portão P1) | — |
+| Trilhas B a E | ⬜ A fazer; o portão P0 (parecer jurídico) é o primeiro | — |
+
 ## 1. O que é o SCAP
 
 **SCAP** significa **Sistema Central de Administração Pública**: o sistema institucional de um órgão público, no nível de um SUAP. Pessoas, documentos, processos, bens, compras, folha e finanças ficam numa plataforma só, com um cadastro de pessoas, uma estrutura organizacional e uma trilha de auditoria.
@@ -16,10 +29,7 @@
 - a **câmara**, com o sistema legislativo dela à parte (ADR 097). O orçamento e a contabilidade dela entram no SIAFIC do município, como uma entidade da instalação da prefeitura;
 - o **órgão único**, municipal ou não (uma autarquia, um consórcio, um órgão estadual).
 
-Os dois usam o mesmo modelo: um contratante (o cliente) com uma ou mais entidades, numa **instalação dedicada a ele** ([ADR 094](adr/094-instalacao-dedicada-por-contratante.md)):
-
-- **Próprios:** VM, banco, arquivos, domínio, SSO e backup.
-- **Câmara:** como é outro poder, tem uma instalação só dela.
+Todos usam o mesmo modelo: um contratante (o cliente) com uma ou mais entidades, numa **instalação dedicada a ele** ([ADR 094](adr/094-instalacao-dedicada-por-contratante.md)), com VM, banco, arquivos, domínio, SSO e backup próprios. No município, o contratante do SCAP é a prefeitura. A câmara, as autarquias, os fundos e o RPPS entram na instalação dela como entidades, porque o SIAFIC é um só por ente ([ADR 097](adr/097-escopo-do-produto-e-siafic-unico.md)). Cada entidade tem perfis que só alcançam o que é dela.
 
 O produto é vendido por licitação. A instalação fica no datacenter do órgão, na nuvem que ele escolher ou hospedada por nós.
 
@@ -33,7 +43,7 @@ A integração é por API.
 
 **Princípios:**
 
-1. **Uma instalação por contratante.** Nada é compartilhado entre órgãos: nem banco, nem arquivos, nem SSO. Dentro da instalação, a entidade está nas tabelas de negócio. O RLS por cliente fica no banco como segunda barreira.
+1. **Uma instalação por contratante.** Nada é compartilhado entre contratantes: nem banco, nem arquivos, nem SSO. Dentro da instalação, as entidades do ente (prefeitura, câmara, autarquias, fundos e RPPS) se separam pelos perfis e pela unidade de cada registro. O RLS por cliente fica no banco como segunda barreira.
 2. **Nada fixo de um órgão.** Tudo é configuração, de dois tipos:
    - **Da instalação**, decidida na implantação: fuso, domínio e SSO.
    - **Do banco**, que o órgão muda pela tela: marca, feriados, numeração, fluxos, modelos de documento e tabelas.
@@ -64,17 +74,17 @@ O repositório começa como cópia do Projeto Nova v2, com o módulo Go já reno
 | Destino | Itens | Observação |
 |---|---|---|
 | **Fica no núcleo** | Plataforma: kernel e modkit, outbox, audit, iam, localauth, auth, lgpd, transparency, govbr, ratelimit, idempotency, storage, notificacoes, canais, mail, search e typesense, secretcrypto, telemetry e metrics, branding; módulos `iam` e `auditoria` | Ganha cliente e RLS na 0.1 (segunda barreira); a operação por instalação vem na 0.10 |
-| **Base de módulo do produto** | `protocolos` (5,1 mil linhas), `tramite`, `signum`, `ativos`, `contratos`, `calendar` (base de reservas), `files`, `busca`, `directory`, `catalog` (carta de serviços), `contact` | Reescritos sobre a fundação nas Fases 1 a 3 |
+| **Base de módulo do produto** | `protocolos` (5,1 mil linhas), `tramite`, `signum`, `ativos`, `contratos`, `calendar` (base de reservas), `files`, `busca`, `directory`, `catalog` (carta de serviços), `contact` | Reescritos sobre a fundação nas fases que os usam: `protocolos`, `tramite`, `catalog` e `contact` na Fase 2; `signum` na 0.6; `ativos` e `calendar` na Fase 4; `contratos` na Fase 5. `files`, `busca` e `directory` ficam como serviços da plataforma |
 | **Módulos complementares** (ativáveis por instalação, [ADR 088](adr/088-modulos-ativaveis-por-instalacao.md)) | `atendimento` (com GLPI), `problemas`, `mudancas`, `ocorrencias`, `riscos`, `produtos`, `projetos`, `quadros`, `mercurio`, `blog`, `wiki`, `cofre`, `integracoes` | Ficam no produto, desligados por padrão; cada órgão liga o que contratar |
-| **Decidir** | `fazenda` (regras de um decreto municipal), `egress`, `example` | `example` fica como modelo; `fazenda` vira regra configurável |
+| **Decidir** | `fazenda` (regras de um decreto municipal), `egress`, `example` | `example` fica como modelo; `fazenda` vira regra configurável dentro da Fase 7 (decisão pendente, seção 9) |
 
 ## 3. Trilhas paralelas
 
-O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de engenharia tem um pré-requisito nas outras.
+O produto não sai só do código. Cinco trilhas andam juntas, e cada fase de engenharia tem um pré-requisito nas outras.
 
 | Trilha | Conteúdo |
 |---|---|
-| **A. Engenharia** | Fases M e 0 a 7 (seções 4 e 5) |
+| **A. Engenharia** | Fase M, Fase 0 e Fases 1 a 8 (seções 4 a 6) |
 | **B. Jurídico e empresa** | Parecer sobre a propriedade do software (Lei 9.609/98, art. 4º) e o impedimento (Lei 14.133/21, art. 9º); CNPJ com CNAE de software; certidões; capital mínimo; contrato-modelo; política de privacidade e encarregado de dados |
 | **C. Infra e operação** | Uma instalação por órgão, criada e atualizada por comando, com uma instalação de teste que recebe cada versão primeiro; SSO da instalação; data center no Brasil para as hospedadas por nós; backup externo cifrado com restauração cronometrada; painel e alerta da frota; SLA; teste de invasão; plano de continuidade; devolução dos dados no fim do contrato |
 | **D. Comercial e implantação** | Ambiente de demonstração com município fictício; roteiro de prova de conceito; manuais; treinamento; plano de implantação; atestados de capacidade técnica |
@@ -89,10 +99,10 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
 | M1 | Repositório publicado no GitHub, módulo Go renomeado, dados da prefeitura fora do git | Commit inicial no `main` ✅ |
 | M2 | CI verde no GitHub Actions (backend, frontend, infra) | Feito em 2026-11-30 ✅ (commit 9fc49d1; a Release publicou as imagens e a primeira instalação subiu com elas em https://scap.projetonova.cloud) |
 | M3a | Identidade gravada em produção, antes do primeiro deploy: projeto e rede do compose (`scap`, `scap_internal`), banco, usuário, vhost e buckets padrão (`scap`, `scap-audit-worm`), coleção do Typesense, marca na interface e migração 000076 do branding | Feito em 2026-11-30 ✅ |
-| M3b | Restante da identidade: variáveis `NOVA_*`, roles `nova_*` do Ansible, métricas `nova_*`, realm e grupos do Keycloak de teste, domínios de teste (`nova.test`), textos institucionais do ITIL em `conteudo.ts` (junto com a M4) | Em andamento (2026-12-01), sempre com compatibilidade. Feito: papéis `scap-admin` e `scap-user`, com `nova-admin` e `nova-user` aceitos como sinônimos, e `SCAP_API`/`SCAP_TOKEN` no agente e no conector, com `NOVA_*` de reserva. Ficam de propósito: filas `nova.*`, métricas `nova_*`, prefixo de token `nova_con_` e as variáveis internas da implantação, porque renomear identificador persistente deixaria mensagens, alertas ou tokens órfãos sem ganho para o usuário |
+| M3b ✅ | Restante da identidade: variáveis `NOVA_*`, roles `nova_*` do Ansible, métricas `nova_*`, realm e grupos do Keycloak de teste, domínios de teste (`nova.test`), textos institucionais do ITIL em `conteudo.ts` (junto com a M4) | Concluída em 2026-12-01, sempre com compatibilidade. Feito: papéis `scap-admin` e `scap-user`, com `nova-admin` e `nova-user` aceitos como sinônimos, e `SCAP_API`/`SCAP_TOKEN` no agente e no conector, com `NOVA_*` de reserva. Ficam de propósito: filas `nova.*`, métricas `nova_*`, prefixo de token `nova_con_` e as variáveis internas da implantação, porque renomear identificador persistente deixaria mensagens, alertas ou tokens órfãos sem ganho para o usuário |
 | M4 | Módulos herdados ficam no produto, ativáveis por instalação ([ADR 088](adr/088-modulos-ativaveis-por-instalacao.md)); a apresentação lista todos com o estágio | Feito em 2026-11-30 ✅ (a poda feita antes foi desfeita) |
-| M5 | ADR 087 — Fundação do SCAP: repositório, identidade, primeira instalação, SSO do cliente e isolamento | Escrito em 2026-11-30; item 5 (isolamento) aguarda aceite ✅ |
-| M6 | Migrações consolidadas numa base nova, como no [ADR 046](adr/046-produto-novo.md), já com município e entidade (feito junto com 0.1) | Feito em 2026-12-01: `000085_base.sql`, com o schema idêntico ao da cadeia antiga e teste de ida e volta (`entidade_id` chega com a 0.2) |
+| M5 | ADR 087 — Fundação do SCAP: repositório, identidade, primeira instalação, SSO do cliente e isolamento | Aceito em 2026-11-30 (itens 1 a 4); o item 5 (isolamento) foi substituído pelo ADR 093, e o SSO do órgão sem SSO foi resolvido pelo ADR 096 ✅ |
+| M6 | Migrações consolidadas numa base nova, como no [ADR 046](adr/046-produto-novo.md), já com município e entidade (feito junto com 0.1) | Feito em 2026-12-01: `000085_base.sql`, com o schema idêntico ao da cadeia antiga e teste de ida e volta; a entidade de cada registro vem da unidade dele (andamento da 0.1) ✅ |
 
 **Saída da fase:** `make test` verde, CI verde, nenhuma referência à prefeitura de origem, base de migração nova.
 
@@ -118,8 +128,8 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
 **Saída da fase:**
 
 - **Duas instalações fictícias,** criadas por comando a partir da mesma imagem:
-  - uma prefeitura com fundo e RPPS como entidades;
-  - a câmara, ou um órgão único.
+  - uma prefeitura com a câmara, um fundo e o RPPS como entidades, cada uma com o seu perfil e a sua numeração;
+  - um órgão único (uma autarquia estadual ou um consórcio), com o SSO dentro da instalação.
 - **Em cada uma:** o seu SSO, a sua marca, os seus feriados e a sua numeração.
 - **Documento:** um documento assinado em ICP-Brasil e verificado.
 - **Backup:** a cópia externa de cada uma restaurada, com o tempo medido.
@@ -180,7 +190,8 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
   - **Tela única de feriados** (Configuração > Feriados, `feriados:manage`): o ano inteiro, com os nacionais calculados e os cadastrados, e o cadastro para todo o órgão ou para uma unidade.
   - **Numeração por série, exercício e escopo** (`internal/platform/numeracao`, migração 000089, tela Configuração > Numeração): o órgão escolhe se a série conta para todo o órgão, por entidade ou por unidade, e o formato. O Trâmite numera por ela, com o mesmo padrão de antes.
 - **Falta:**
-  - os modelos de documento (com a 0.6, que também numera por esta série) e os parâmetros por módulo;
+  - **parâmetros por módulo:** os valores de negócio que hoje estão no código e variam por órgão, como os prazos de resposta do protocolo e da ouvidoria, os dias da complementação e as faltas que bloqueiam o agendamento. Cada módulo declara os seus, com o padrão legal, e o órgão muda pela tela, como na numeração;
+  - **modelos de documento:** chegam com a 0.6, que também numera por esta série.
 
 **Andamento da 0.12 (2026-12-01).** Feito no backend e na tela de Organização (migração 000086):
 
@@ -327,6 +338,8 @@ Aplicativo de celular (o PWA já existe), relatórios pelo gerador da 0.7 e impo
 | Prova de conceito pede de 90% a 100% dos requisitos ao vivo | Desclassificação | Ambiente de demonstração (0.11) e roteiro por edital |
 | Operação de uma pessoa só, multiplicada pelo número de instalações | SLA que não se cumpre; instalações esquecidas numa versão antiga | Cada operação é um comando para todas (0.10); painel `situacao` com alerta; a instalação de teste recebe cada versão primeiro; no médio prazo, parceiro de suporte |
 | SSO da instalação fora do ar | Ninguém daquele órgão entra | Falha isolada num órgão só (ADR 096); login local de contingência; o Keycloak da instalação no painel e no backup |
+| Edital que junta, num lote só, a gestão administrativa e saúde ou educação | O SCAP sozinho não atende o lote (ADR 097) | Matriz de editais antes de priorizar; consórcio ou parceria com o fornecedor do sistema independente, quando o edital permitir |
+| Leitura do SIAFIC sobre a câmara diferente da nossa | A câmara exige o próprio sistema contábil, ou o Tribunal de Contas recusa | Confirmar no parecer (P0) e com um contador público antes de vender; o modelo de entidades atende os dois caminhos |
 | Custo de uma VM por município pequeno | Proposta cara para quem tem poucos servidores | Tamanho mínimo medido (0.10); o modo compartilhado como saída para quem não paga a VM |
 
 ## 9. Decisões pendentes
@@ -349,13 +362,13 @@ Aplicativo de celular (o PWA já existe), relatórios pelo gerador da 0.7 e impo
 
 ## 10. Próximos passos
 
-1. **Editais:** montar a matriz de requisitos de 3 a 5 editais reais de prefeituras de MT (PNCP), para pesar cada módulo na pontuação e na prova de conceito antes de priorizar as fases.
-2. **0.2:** terminar a configuração:
-   - os parâmetros por módulo e os modelos de documento.
-3. **0.10:** fechar a operação das instalações:
+1. **Produção:** implantar a tela de feriados, que está no CI.
+2. **Editais:** montar a matriz de requisitos de 3 a 5 editais reais de prefeituras de MT (PNCP), para pesar cada módulo na pontuação e na prova de conceito antes de priorizar as fases.
+3. **0.2:** os parâmetros por módulo. Os modelos de documento ficam para a 0.6.
+4. **0.10:** fechar a operação das instalações:
    - a devolução dos dados no fim do contrato;
-   - o destino externo do backup da referência e o primeiro ensaio;
+   - o destino externo do backup da referência e o primeiro ensaio (depende do destino que o responsável escolher);
    - o alerta do painel.
-4. **0.5:** o motor de fluxo, sobre o calendário da 0.2 e a chefia da 0.12. Depois vem a Fase 1, com férias e licenças como primeiro módulo novo.
-5. **Fase M:** o restante da renomeação (M3b) fica nos nomes internos, de propósito.
-6. **Trilha B:** marcar a consulta com o advogado (P0).
+5. **0.3 e 0.4:** o cadastro único de pessoas e as tabelas nacionais, que a Fase 1 e a folha usam.
+6. **0.5:** o motor de fluxo, sobre o calendário da 0.2 e a chefia da 0.12. Depois vem a Fase 1, com férias e licenças como primeiro módulo novo.
+7. **Trilha B:** marcar a consulta com o advogado (P0), já com a questão do SIAFIC da câmara (ADR 097).
