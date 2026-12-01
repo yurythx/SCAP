@@ -6,7 +6,7 @@
 # (vários pacotes de teste somados: o mesmo bloco aparece uma vez por binário,
 # então vale a MAIOR contagem de cada bloco) e exige 100% de cobertura de
 # instruções em cada diretório de internal/modules/<plugin>, em cada pacote de
-# internal/platform/<pacote> (menos os dublês dbtest/storagetest) e em
+# internal/platform/<pacote> (menos os dublês dbtest/storagetest/tenancytest) e em
 # internal/app (composição) e em pkg/<pacote>. Lista as linhas descobertas quando falha.
 #
 # Catraca (ADR 064): scripts/coverage-floor.txt lista o piso dos módulos que
@@ -48,7 +48,7 @@ END {
         } else if (match(file, /internal\/platform\/[^\/]+\//)) {
             mod = "platform/" substr(file, RSTART + 18, RLENGTH - 19)
             # dublês de teste (fakes de banco/armazenamento), não produção
-            if (file ~ /\/(dbtest|storagetest)\//) continue
+            if (file ~ /\/(dbtest|storagetest|tenancytest)\//) continue
         } else if (file ~ /internal\/app\//) {
             mod = "app"
         } else if (match(file, /\/pkg\/[^\/]+\//)) {

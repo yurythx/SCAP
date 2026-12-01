@@ -2,7 +2,6 @@ package audit
 
 import (
 	"context"
-	"os"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -11,26 +10,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/yurythx/scap/internal/platform/database/dbtest"
-	"github.com/yurythx/scap/internal/platform/tenancy"
+	"github.com/yurythx/scap/internal/platform/tenancy/tenancytest"
 )
 
 func testPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL not set; skipping live audit integration test")
-	}
-	cfg, err := pgxpool.ParseConfig(dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tenancy.PrepararPool(cfg) // o cliente do contexto escolhe a corrente
-	pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
-	if err != nil {
-		t.Fatalf("pgxpool.New: %v", err)
-	}
-	t.Cleanup(pool.Close)
-	return pool
+	return tenancytest.Pool(t) // o cliente do contexto escolhe a corrente
 }
 
 func TestWriter_Record(t *testing.T) {

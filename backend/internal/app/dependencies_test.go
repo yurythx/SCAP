@@ -28,6 +28,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/yurythx/scap/internal/domain/events"
 	"github.com/yurythx/scap/internal/platform/config"
+	"github.com/yurythx/scap/internal/platform/database/dbtest"
 	"github.com/yurythx/scap/internal/platform/keycloakconfig"
 	"github.com/yurythx/scap/internal/platform/messaging"
 	"github.com/yurythx/scap/internal/platform/redisx"
@@ -174,6 +175,7 @@ func TestBuildFailsFastOnEachRequiredDependency(t *testing.T) {
 // quebraControle renomeia uma tabela do schema controle: o mapa dos
 // clientes não carrega e a montagem falha. Tudo volta ao fim.
 func quebraControle(t *testing.T, _ *config.Config) {
+	dbtest.ExigeDono(t) // renomeia uma tabela do controle
 	t.Helper()
 	db := testDeps(t).DB
 	ctx := context.Background()
@@ -188,6 +190,7 @@ func quebraControle(t *testing.T, _ *config.Config) {
 // recusaLigarModulo desliga o blog e põe no banco um gatilho que recusa
 // religá-lo: ligar os plug-ins no boot de teste falha. Tudo volta ao fim.
 func recusaLigarModulo(t *testing.T, _ *config.Config) {
+	dbtest.ExigeDono(t) // mexe no schema
 	t.Helper()
 	db := testDeps(t).DB
 	ctx := context.Background()

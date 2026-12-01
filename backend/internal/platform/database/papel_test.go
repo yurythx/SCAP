@@ -9,6 +9,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/yurythx/scap/internal/platform/config"
+	"github.com/yurythx/scap/internal/platform/database/dbtest"
 )
 
 func abrirSQL(t *testing.T, cfg config.DatabaseConfig) *sql.DB {
@@ -24,6 +25,7 @@ func abrirSQL(t *testing.T, cfg config.DatabaseConfig) *sql.DB {
 // O papel da aplicação lê e grava as tabelas, só lê o controle e não faz
 // DDL; não é superusuário, então o RLS vale para ele (ADR 093).
 func TestGarantirPapelDaAplicacao(t *testing.T) {
+	dbtest.ExigeDono(t)
 	ctx := context.Background()
 	cfg := testConfig(t)
 	dono := abrirSQL(t, cfg)
@@ -65,6 +67,7 @@ func TestGarantirPapelDaAplicacao(t *testing.T) {
 }
 
 func TestGarantirPapelDaAplicacaoRecusa(t *testing.T) {
+	dbtest.ExigeDono(t)
 	ctx := context.Background()
 	cfg := testConfig(t)
 	dono := abrirSQL(t, cfg)

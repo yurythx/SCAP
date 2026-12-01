@@ -26,7 +26,9 @@ jobs:
   backend:
     name: Backend (testes, migrations, cobertura)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # Duas rodadas da suíte: como dono (com race e cobertura) e com o papel
+    # da aplicação.
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:16-bookworm
@@ -99,6 +101,18 @@ jobs:
       - name: Cobertura por módulo
         working-directory: .
         run: bash scripts/coverage-gate.sh backend/coverage.out
+      # A mesma suíte com o papel da aplicação (sem superusuário, sujeito ao
+      # RLS estrito — ADR 093), criado pelo migrate como em produção. Os
+      # testes que exigem o dono das tabelas se pulam (dbtest.ExigeDono).
+      - name: Testes com o papel da aplicação (RLS estrito)
+        env:
+          DB_APP_USER: scap_app
+          DB_APP_PASSWORD: scap_app_ci_password_0123
+        run: |
+          go run ./cmd/migrate up
+          TEST_PAPEL_APLICACAO=1 \
+          TEST_DATABASE_URL="postgres://scap_app:scap_app_ci_password_0123@localhost:5432/nova_test?sslmode=disable" \
+            go test -p 1 -count=1 ./...
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -12,7 +12,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -58,6 +57,7 @@ import (
 	wikiInfra "github.com/yurythx/scap/internal/modules/wiki/infrastructure"
 	"github.com/yurythx/scap/internal/platform/audit"
 	"github.com/yurythx/scap/internal/platform/auth"
+	"github.com/yurythx/scap/internal/platform/database/dbtest"
 	"github.com/yurythx/scap/internal/platform/iam"
 	"github.com/yurythx/scap/internal/platform/kernel"
 	"github.com/yurythx/scap/internal/platform/netguard"
@@ -88,15 +88,7 @@ var gestaoGlobal = auth.Identity{Roles: []string{auth.RoleAdmin}}
 
 func setup(t *testing.T) *env {
 	t.Helper()
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL não definido — pulando teste de integração")
-	}
-	pool, err := pgxpool.New(context.Background(), dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(pool.Close)
+	pool := dbtest.Pool(t)
 	e := &env{pool: pool, ctx: context.Background(), store: newMemStorage(),
 		logger: slog.New(slog.NewTextHandler(io.Discard, nil)), ob: outbox.NewWriter("nova.test")}
 

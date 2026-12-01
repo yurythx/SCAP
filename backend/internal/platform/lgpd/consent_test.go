@@ -6,29 +6,20 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/yurythx/scap/internal/platform/auth"
+	"github.com/yurythx/scap/internal/platform/database/dbtest"
 )
 
 // Consentimento de usuário FEDERADO (Keycloak -> AD): o subject não é o id
 // interno. Antes, status respondia "aceito" fixo e o aceite nunca era
 // gravado — o modal LGPD simplesmente não aparecia para esses usuários.
 func TestConsentForFederatedUser(t *testing.T) {
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL não definido")
-	}
-	pool, err := pgxpool.New(context.Background(), dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer pool.Close()
+	pool := dbtest.Pool(t)
 	s := NewService(pool, slog.New(slog.NewTextHandler(io.Discard, nil)), nil)
 
 	sub := "kc-" + uuid.NewString()

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"os"
 	"strings"
 	"testing"
 
@@ -18,6 +17,7 @@ import (
 	"github.com/yurythx/scap/internal/modules/example/application"
 	"github.com/yurythx/scap/internal/modules/example/domain"
 	"github.com/yurythx/scap/internal/modules/example/infrastructure"
+	"github.com/yurythx/scap/internal/platform/database/dbtest"
 	"github.com/yurythx/scap/internal/platform/outbox"
 )
 
@@ -30,16 +30,7 @@ import (
 // ver a tabela example_items em migrations/000001_base.sql.
 func testPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL not set; skipping live example module test")
-	}
-	pool, err := pgxpool.New(context.Background(), dsn)
-	if err != nil {
-		t.Fatalf("pgxpool.New: %v", err)
-	}
-	t.Cleanup(pool.Close)
-	return pool
+	return dbtest.Pool(t)
 }
 
 func testLogger() *slog.Logger {

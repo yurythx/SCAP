@@ -79,3 +79,14 @@ func Exclusivo(t testing.TB, pool *pgxpool.Pool, nome string) {
 		conn.Release()
 	})
 }
+
+// ExigeDono pula o teste na rodada com o papel da aplicação
+// (TEST_PAPEL_APLICACAO=1): ele faz o que só o dono das tabelas pode
+// (criar papéis e clientes, mexer no schema), e o papel da aplicação é
+// recusado nisso de propósito (ADR 093).
+func ExigeDono(t testing.TB) {
+	t.Helper()
+	if os.Getenv("TEST_PAPEL_APLICACAO") == "1" {
+		t.Skip("exige o dono das tabelas; esta rodada usa o papel da aplicação")
+	}
+}

@@ -99,6 +99,7 @@ func poolDoPapel(t *testing.T) *pgxpool.Pool {
 // Com dois clientes, cada requisição só vê e só grava o que é do seu
 // cliente; a chave natural vale por cliente; o modo sistema vê os dois.
 func TestRLSIsolaOsClientes(t *testing.T) {
+	dbtest.ExigeDono(t)
 	_, dono := resolverDeTeste(t)
 	app := poolDoPapel(t)
 	bg := context.Background()
