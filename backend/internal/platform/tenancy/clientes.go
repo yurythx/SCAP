@@ -127,7 +127,8 @@ SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 // copiarTabela grava as linhas do cliente numa tabela em CSV (com
 // cabeçalho); arquivo vazio de linhas é apagado.
 func copiarTabela(ctx context.Context, conn *pgxpool.Conn, tabela string, cliente uuid.UUID, caminho string) (int64, error) {
-	f, err := os.OpenFile(caminho, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	// #nosec G304 -- caminho é a pasta que o operador passou em -dir mais o nome de uma tabela do catálogo
+	f, err := os.OpenFile(filepath.Clean(caminho), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
 		return 0, err
 	}
