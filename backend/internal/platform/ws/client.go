@@ -12,6 +12,7 @@ import (
 
 	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/metrics"
+	"github.com/yurythx/scap/internal/platform/tenancy"
 )
 
 const (
@@ -77,6 +78,11 @@ func (c *Client) close() {
 }
 
 func (c *Client) run(ctx context.Context) {
+	// O /ws fica fora do middleware de cliente: o cliente vem do ticket. As
+	// assinaturas e os frames recebidos consultam e gravam com ele (ADR 093).
+	if cliente, err := uuid.Parse(c.info.Cliente); err == nil {
+		ctx = tenancy.ComCliente(ctx, cliente)
+	}
 	c.hub.register(c)
 	go c.writePump()
 	c.readPump(ctx)

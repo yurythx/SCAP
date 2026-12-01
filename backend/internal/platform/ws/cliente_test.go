@@ -75,3 +75,44 @@ func TestTicketLevaOCliente(t *testing.T) {
 		t.Fatalf("ticket com o cliente: %+v %v", info, err)
 	}
 }
+
+// O /ws fica fora do middleware de cliente: a conexão recebe o cliente do
+// ticket, e a autorização das assinaturas roda com ele (ADR 093).
+func TestConexaoRodaComOClienteDoTicket(t *testing.T) {
+	h := newHarness(t)
+	cliente := uuid.New()
+	visto := make(chan uuid.UUID, 2)
+	h.hub.RegisterModule("sala", func(ctx context.Context, _ ClientInfo, _ string) error {
+		c, _ := tenancy.Cliente(ctx)
+		visto <- c
+		return nil
+	}, nil)
+	assinar := func(info ClientInfo) uuid.UUID {
+		t.Helper()
+		tk, err := h.tickets.Issue(context.Background(), info)
+		if err != nil {
+			t.Fatal(err)
+		}
+		conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(h.srv.URL, "http")+"/ws?ticket="+tk.Value, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = conn.Close() }()
+		if err := conn.WriteJSON(Frame{Type: "subscribe", Topic: "sala:1"}); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case c := <-visto:
+			return c
+		case <-time.After(2 * time.Second):
+			t.Fatal("a assinatura não chegou ao autorizador")
+		}
+		return uuid.Nil
+	}
+	if c := assinar(ClientInfo{UserID: uuid.NewString(), Cliente: cliente.String()}); c != cliente {
+		t.Fatalf("cliente do ticket no contexto: %v", c)
+	}
+	if c := assinar(ClientInfo{UserID: uuid.NewString()}); c != uuid.Nil {
+		t.Fatalf("ticket sem cliente: %v", c)
+	}
+}
