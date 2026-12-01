@@ -44,3 +44,47 @@ func TestWorkerPorCliente(t *testing.T) {
 		t.Fatal("o da plataforma roda em modo sistema, sem cliente")
 	}
 }
+
+// O Supervise roda o worker de módulo uma vez por cliente e o da
+// plataforma em modo sistema (o teste passa pelo supervisor de verdade).
+func TestSuperviseRodaOsWorkersPorCliente(t *testing.T) {
+	a, b := uuid.New(), uuid.New()
+	vistos := make(chan string, 8)
+	registrar := func(ctx context.Context) error {
+		c, ok := tenancy.Cliente(ctx)
+		switch {
+		case ok:
+			vistos <- c.String()
+		case tenancy.Sistema(ctx):
+			vistos <- "sistema"
+		default:
+			vistos <- "sem cliente"
+		}
+		<-ctx.Done()
+		return nil
+	}
+	p := &fakePlugin{m: Manifest{Key: "egress", DefaultEnabled: true}, workers: []Worker{
+		{Name: "comum", Process: ProcessWorker, Run: registrar},
+		{Name: "plataforma", Process: ProcessWorker, Run: registrar, Plataforma: true},
+	}}
+	k, _ := newKernel(t, p)
+	k.ComClientes(func() []uuid.UUID { return []uuid.UUID{a, b} })
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { _ = k.Supervise(ctx, ProcessWorker, nil, nil); close(done) }()
+
+	got := map[string]int{}
+	for range 3 {
+		select {
+		case v := <-vistos:
+			got[v]++
+		case <-time.After(2 * time.Second):
+			t.Fatalf("workers não iniciaram: %v", got)
+		}
+	}
+	cancel()
+	<-done
+	if got[a.String()] != 1 || got[b.String()] != 1 || got["sistema"] != 1 || got["sem cliente"] != 0 {
+		t.Fatalf("um por cliente e um em modo sistema: %v", got)
+	}
+}

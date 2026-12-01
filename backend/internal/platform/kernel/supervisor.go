@@ -41,7 +41,7 @@ func (k *Kernel) Supervise(ctx context.Context, process Process, consume Consume
 		if wp, ok := p.(WorkerProvider); ok {
 			for _, w := range wp.Workers() {
 				if w.Process == process {
-					units = append(units, unit{module: key, name: w.Name, run: w.Run})
+					units = append(units, unit{module: key, name: w.Name, run: k.porCliente(w)})
 				}
 			}
 		}
