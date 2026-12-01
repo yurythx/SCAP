@@ -81,8 +81,9 @@ func TestEventosPropagamFalhas(t *testing.T) {
 		"SalvarOfertaDosEventos": func(db database.DBTX) error {
 			return r.SalvarOfertaDosEventos(ctx, db, nil, uuid.New(), time.Now())
 		},
-		"TravarEvento": func(db database.DBTX) error { _, err := r.TravarEvento(ctx, db, "f"); return err },
-		"SalvarEvento": func(db database.DBTX) error { return r.SalvarEvento(ctx, db, domain.EventoVinculado{}) },
+		"TravarEvento":         func(db database.DBTX) error { _, err := r.TravarEvento(ctx, db, "f"); return err },
+		"SalvarEvento":         func(db database.DBTX) error { return r.SalvarEvento(ctx, db, domain.EventoVinculado{}) },
+		"ContaDoMonitoramento": func(db database.DBTX) error { _, err := r.ContaDoMonitoramento(ctx, db); return err },
 	}
 	for name, call := range calls {
 		if err := call(dbtest.Fail{}); !errors.Is(err, dbtest.ErrInjected) {

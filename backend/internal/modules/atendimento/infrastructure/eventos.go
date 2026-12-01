@@ -48,6 +48,17 @@ func (r *Repository) TravarEvento(ctx context.Context, db database.DBTX, fingerp
 	return e, nil
 }
 
+// ContaDoMonitoramento acha a conta técnica do monitoramento do cliente
+// da conexão pelo subject simbólico (cada cliente tem a sua, criada no
+// provisionamento).
+func (r *Repository) ContaDoMonitoramento(ctx context.Context, db database.DBTX) (uuid.UUID, error) {
+	var id uuid.UUID
+	err := db.QueryRow(ctx, `SELECT id FROM users
+		WHERE keycloak_subject = 'sistema:monitoramento' AND controle.ve_cliente(cliente_id)
+		ORDER BY created_at, id LIMIT 1`).Scan(&id)
+	return id, mapDB(err)
+}
+
 // SalvarEvento liga a fingerprint ao chamado (o novo substitui o antigo).
 func (r *Repository) SalvarEvento(ctx context.Context, db database.DBTX, e domain.EventoVinculado) error {
 	_, err := db.Exec(ctx, `INSERT INTO atendimento_eventos (fingerprint, solicitacao_id, alerta, ultimo_disparo)

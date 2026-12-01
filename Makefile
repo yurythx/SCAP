@@ -1,5 +1,5 @@
 .PHONY: dev up down logs build test lint format \
-	deploy prod-seed-admin prod-ps prod-logs prod-limpeza prod-down iam-scope-report ia-modelo estrutura-gerar estrutura-aplicar \
+	deploy prod-seed-admin prod-clientes prod-ps prod-logs prod-limpeza prod-down iam-scope-report ia-modelo estrutura-gerar estrutura-aplicar \
 	demo-keycloak demo-generate demo-seed demo-test demo-popular \
 	migrate-up migrate-down migrate-status migrate-redo seed-admin \
 	backend-shell frontend-shell rabbitmq-status clean \
@@ -44,6 +44,9 @@ iam-protocolo: ## Mapeia os grupos do AD do Protocolo ao perfil Protocolo
 
 prod-seed-admin: ## Cria/reseta o admin local dentro do container (sem Go no host)
 	$(COMPOSE_PROD) run --rm --no-deps --entrypoint ./seedadmin backend-api
+
+prod-clientes: ## Administra os clientes (ARGS="listar|criar|exportar|apagar ..."), com o dono das tabelas
+	$(COMPOSE_PROD) run --rm --no-deps --entrypoint ./clientes migrate $(ARGS)
 
 prod-ps: ## Estado dos serviços de produção
 	$(COMPOSE_PROD) ps

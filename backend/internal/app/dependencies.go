@@ -122,7 +122,8 @@ func build(ctx context.Context, cfg *config.Config, component string) (*Dependen
 	}
 
 	d.telemetryShutdown = telemetry.Setup(ctx, serviceName, cfg.App.Env, cfg.OTELExporterOTLPURL, logger)
-	if d.DB, err = database.New(ctx, cfg.Database, tenancy.PrepararPool, tenancy.ObservarSemCliente(avisoSemCliente(logger, time.Minute))); err != nil {
+	// O ping inicial é da plataforma: não conta como conexão sem cliente.
+	if d.DB, err = database.New(tenancy.ComoSistema(ctx), cfg.Database, tenancy.PrepararPool, tenancy.ObservarSemCliente(avisoSemCliente(logger, time.Minute))); err != nil {
 		return fail("connect database", err)
 	}
 	d.closers = append(d.closers, d.DB.Close)

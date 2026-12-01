@@ -216,6 +216,9 @@ type EventosRepository interface {
 	// devolve o vínculo (ErrNaoEncontrado quando o alerta é novo).
 	TravarEvento(ctx context.Context, db database.DBTX, fingerprint string) (EventoVinculado, error)
 	SalvarEvento(ctx context.Context, db database.DBTX, e EventoVinculado) error
+	// ContaDoMonitoramento devolve a conta técnica que abre os incidentes
+	// dos alertas, a do cliente da conexão (ADR 093).
+	ContaDoMonitoramento(ctx context.Context, db database.DBTX) (uuid.UUID, error)
 }
 
 // IARepository guarda as sugestões da IA e o que quem atende decidiu

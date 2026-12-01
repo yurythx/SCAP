@@ -12,7 +12,7 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api && \
     CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/migrate ./cmd/migrate && \
-    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/seedadmin ./cmd/seedadmin
+    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/seedadmin ./cmd/seedadmin &&     CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/clientes ./cmd/clientes
 
 # ---- runtime ----
 FROM debian:bookworm-slim AS runtime
@@ -28,6 +28,9 @@ COPY --from=builder --chown=nix:nix /out/migrate ./migrate
 # seedadmin: cria/reseta o admin local num servidor sem Go instalado
 # (`make prod-seed-admin`, ver docs/DEPLOY.md).
 COPY --from=builder --chown=nix:nix /out/seedadmin ./seedadmin
+# clientes: provisiona, lista, exporta e apaga clientes (ADR 093), com o
+# dono das tabelas (`make prod-clientes ARGS="listar"`).
+COPY --from=builder --chown=nix:nix /out/clientes ./clientes
 # docs/openapi.json é servido em runtime por GET /openapi.json e /docs
 # (router.go, http.ServeFile com caminho relativo ao WORKDIR) — sem esta
 # linha, o binário sobe normalmente mas as duas rotas sempre devolviam 404

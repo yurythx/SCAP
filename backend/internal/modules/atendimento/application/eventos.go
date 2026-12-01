@@ -72,6 +72,10 @@ func (s *Service) receberAlerta(ctx context.Context, o domain.Oferta, a domain.A
 	efeito := "ignorado"
 	var enviadas []notificacoes.Enviada
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		conta, err := s.repo.ContaDoMonitoramento(ctx, tx)
+		if err != nil {
+			return err
+		}
 		ev, err := s.repo.TravarEvento(ctx, tx, a.Fingerprint)
 		if err != nil && !errors.Is(err, domain.ErrNaoEncontrado) {
 			return err
@@ -89,14 +93,14 @@ func (s *Service) receberAlerta(ctx context.Context, o domain.Oferta, a domain.A
 						a.Nome(), a.EndsAt.In(fuso).Format(horaDoAlerta))
 				}
 				efeito = "anotado"
-				enviadas, err = s.notaDoMonitoramento(ctx, tx, sol, texto)
+				enviadas, err = s.notaDoMonitoramento(ctx, tx, conta, sol, texto)
 				return err
 			}
 		}
 		if a.Status != domain.AlertaDisparando {
 			return nil
 		}
-		nova, err := domain.NovaSolicitacao(o, a.Titulo(), a.Descricao(), domain.ContaMonitoramento)
+		nova, err := domain.NovaSolicitacao(o, a.Titulo(), a.Descricao(), conta)
 		if err != nil {
 			return err
 		}
@@ -106,7 +110,7 @@ func (s *Service) receberAlerta(ctx context.Context, o domain.Oferta, a domain.A
 				sol.Impacto, sol.Urgencia = 3, 3
 			}
 		}
-		aberta, avisos, err := s.abrirNa(ctx, tx, nova, auth.Identity{UserID: domain.ContaMonitoramento}, severidade)
+		aberta, avisos, err := s.abrirNa(ctx, tx, nova, auth.Identity{UserID: conta}, severidade)
 		if err != nil {
 			return err
 		}
@@ -124,8 +128,8 @@ func (s *Service) receberAlerta(ctx context.Context, o domain.Oferta, a domain.A
 
 // notaDoMonitoramento registra a nota interna do alerta e avisa quem é
 // responsável, como uma nota da equipe.
-func (s *Service) notaDoMonitoramento(ctx context.Context, tx pgx.Tx, sol domain.Solicitacao, texto string) ([]notificacoes.Enviada, error) {
-	nota, err := domain.NovoComentario(sol, domain.ContaMonitoramento, texto, true, true)
+func (s *Service) notaDoMonitoramento(ctx context.Context, tx pgx.Tx, conta uuid.UUID, sol domain.Solicitacao, texto string) ([]notificacoes.Enviada, error) {
+	nota, err := domain.NovoComentario(sol, conta, texto, true, true)
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +145,7 @@ func (s *Service) notaDoMonitoramento(ctx context.Context, tx pgx.Tx, sol domain
 	if sol.ResponsavelID == nil {
 		return nil, nil
 	}
-	return s.avisar(ctx, tx, sol, []uuid.UUID{*sol.ResponsavelID}, domain.ContaMonitoramento, "comentario:"+c.ID.String(),
+	return s.avisar(ctx, tx, sol, []uuid.UUID{*sol.ResponsavelID}, conta, "comentario:"+c.ID.String(),
 		fmt.Sprintf("Alerta na solicitação #%d", sol.Numero), texto)
 }
 

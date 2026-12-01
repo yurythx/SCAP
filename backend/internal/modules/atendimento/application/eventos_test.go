@@ -37,6 +37,12 @@ func (f falhaRepo) TravarEvento(ctx context.Context, db database.DBTX, fp string
 	}
 	return f.Repository.TravarEvento(ctx, db, fp)
 }
+func (f falhaRepo) ContaDoMonitoramento(ctx context.Context, db database.DBTX) (uuid.UUID, error) {
+	if f.falha["ContaDoMonitoramento"] {
+		return uuid.Nil, errFalha
+	}
+	return f.Repository.ContaDoMonitoramento(ctx, db)
+}
 func (f falhaRepo) SalvarEvento(ctx context.Context, db database.DBTX, e domain.EventoVinculado) error {
 	if f.falha["SalvarEvento"] {
 		return errFalha
@@ -154,6 +160,7 @@ func TestEventosCaminhosDeErro(t *testing.T) {
 		"falha ao ler a oferta":     {com("OfertaDosEventos"), ok, errFalha},
 		"falha na oferta":           {com("GetOferta"), ok, errFalha},
 		"falha ao travar":           {com("TravarEvento"), ok, errFalha},
+		"falha ao achar a conta":    {com("ContaDoMonitoramento"), ok, errFalha},
 		"falha ao abrir":            {com("InsertSolicitacao"), ok, errFalha},
 		"falha ao ligar o alerta":   {com("SalvarEvento"), ok, errFalha},
 		"falha no evento do outbox": {c.com(falhando(), eventosFalham{application.EventoSolicitacaoAberta}), ok, errFalha},

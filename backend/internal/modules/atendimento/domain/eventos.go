@@ -12,7 +12,9 @@ import (
 )
 
 // ContaMonitoramento é a conta de sistema que abre o incidente do alerta
-// (ADR 067; criada pela migration 000022, inativa e sem senha).
+// no primeiro cliente (ADR 067; criada pela migration 000022, inativa e
+// sem senha). Cada cliente tem a sua (subject sistema:monitoramento): o
+// serviço a busca pelo repositório (ContaDoMonitoramento).
 var ContaMonitoramento = uuid.MustParse("6d6f6e69-746f-4072-a000-6d656e746f00")
 
 // Estados do alerta no webhook do Alertmanager.
