@@ -161,8 +161,9 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
 - **Feito:**
   - **Fuso da instalação** (`SCAP_FUSO`, `app_fuso` no Ansible) num pacote só (`internal/platform/fuso`). Saíram do código o Cuiabá fixo do protocolo e da fazenda, o Brasília do atendimento e do SQL de projetos e o UTC−3 da chefia. Um fuso inválido impede a subida.
   - **Feriados nacionais calculados** (fixos e móveis pela Páscoa, com a Consciência Negra desde 2024), somados aos cadastrados no protocolo e no atendimento.
+  - **Tabela única de feriados** (`public.feriados`, migração 000087): os estaduais e municipais de todo o órgão ou de uma unidade. O protocolo e o atendimento leem e gravam nela.
 - **Falta:**
-  - a tabela única de feriados (estaduais e municipais, com abrangência por unidade), no lugar das duas atuais;
+  - uma tela única de feriados na Configuração; hoje o calendário é editado pelas telas do protocolo e do atendimento;
   - a numeração por série e exercício, os modelos de documento e os parâmetros por módulo;
   - o `entidade_id` nas tabelas de negócio.
 
@@ -312,7 +313,7 @@ Aplicativo de celular (o PWA já existe), relatórios pelo gerador da 0.7 e impo
 
 1. **Produção:** implantar o fuso da instalação e os feriados nacionais (ADR 095) na instalação de referência.
 2. **0.2:** terminar a configuração:
-   - a tabela única de feriados, no lugar das duas atuais;
+   - a tela única de feriados na Configuração;
    - a numeração por série, exercício e entidade, que traz o `entidade_id`;
    - os parâmetros por módulo e os modelos de documento.
 3. **0.10:** fechar a operação das instalações:

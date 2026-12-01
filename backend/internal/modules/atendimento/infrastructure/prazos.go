@@ -88,7 +88,7 @@ func (r *Repository) SalvarPolitica(ctx context.Context, db database.DBTX, p dom
 
 // ListFeriados devolve os feriados cadastrados na própria unidade, por data.
 func (r *Repository) ListFeriados(ctx context.Context, db database.DBTX, unidade *uuid.UUID) ([]domain.Feriado, error) {
-	rows, err := db.Query(ctx, `SELECT `+feriadoCols+` FROM atendimento_feriados
+	rows, err := db.Query(ctx, `SELECT `+feriadoCols+` FROM feriados
 		WHERE unidade_id IS NOT DISTINCT FROM $1 ORDER BY data`, unidade)
 	if err != nil {
 		return nil, mapDB(err)
@@ -98,7 +98,7 @@ func (r *Repository) ListFeriados(ctx context.Context, db database.DBTX, unidade
 
 // FeriadosVigentes devolve os feriados que valem para a unidade no período.
 func (r *Repository) FeriadosVigentes(ctx context.Context, db database.DBTX, unidade *uuid.UUID, de, ate string) ([]domain.Feriado, error) {
-	rows, err := db.Query(ctx, acima+`SELECT `+feriadoCols+` FROM atendimento_feriados
+	rows, err := db.Query(ctx, acima+`SELECT `+feriadoCols+` FROM feriados
 		WHERE (unidade_id IS NULL OR unidade_id IN (SELECT id FROM acima))
 			AND data BETWEEN $2::date AND $3::date
 		ORDER BY data`, unidade, de, ate)
@@ -110,7 +110,7 @@ func (r *Repository) FeriadosVigentes(ctx context.Context, db database.DBTX, uni
 
 // GetFeriado busca um feriado.
 func (r *Repository) GetFeriado(ctx context.Context, db database.DBTX, id uuid.UUID) (domain.Feriado, error) {
-	f, err := scanFeriado(db.QueryRow(ctx, `SELECT `+feriadoCols+` FROM atendimento_feriados WHERE id = $1`, id))
+	f, err := scanFeriado(db.QueryRow(ctx, `SELECT `+feriadoCols+` FROM feriados WHERE id = $1`, id))
 	if err != nil {
 		return domain.Feriado{}, mapDB(err)
 	}
@@ -119,7 +119,7 @@ func (r *Repository) GetFeriado(ctx context.Context, db database.DBTX, id uuid.U
 
 // InsertFeriado grava o feriado; a mesma data na mesma unidade é recusada.
 func (r *Repository) InsertFeriado(ctx context.Context, db database.DBTX, f domain.Feriado) (domain.Feriado, error) {
-	out, err := scanFeriado(db.QueryRow(ctx, `INSERT INTO atendimento_feriados (id, unidade_id, data, nome, tipo, created_at)
+	out, err := scanFeriado(db.QueryRow(ctx, `INSERT INTO feriados (id, unidade_id, data, nome, tipo, created_at)
 		VALUES ($1, $2, $3::date, $4, $5, $6) RETURNING `+feriadoCols,
 		f.ID, f.UnidadeID, f.Data, f.Nome, f.Tipo, f.CreatedAt))
 	var pgErr *pgconn.PgError
@@ -134,7 +134,7 @@ func (r *Repository) InsertFeriado(ctx context.Context, db database.DBTX, f doma
 
 // DeleteFeriado remove o feriado.
 func (r *Repository) DeleteFeriado(ctx context.Context, db database.DBTX, id uuid.UUID) error {
-	tag, err := db.Exec(ctx, `DELETE FROM atendimento_feriados WHERE id = $1`, id)
+	tag, err := db.Exec(ctx, `DELETE FROM feriados WHERE id = $1`, id)
 	if err != nil {
 		return mapDB(err)
 	}

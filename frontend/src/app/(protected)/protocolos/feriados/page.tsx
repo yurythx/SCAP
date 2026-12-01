@@ -72,8 +72,8 @@ export default function FeriadosPage() {
     <div className="mx-auto flex w-full max-w-[1000px] flex-col">
       <CabecalhoDaTela
         icone={CalendarOff}
-        titulo="Feriados Municipais"
-        descricao="O feriado não conta como dia útil nos prazos do protocolo e não abre horário de atendimento."
+        titulo="Feriados do órgão"
+        descricao="Estaduais e municipais, para todo o órgão: não contam como dia útil nos prazos (do protocolo e do atendimento) nem abrem horário. Os nacionais já são calculados e não precisam de cadastro."
       >
         <Link href="/protocolos" className={BOTAO_SECUNDARIO}>
           <ArrowLeft className="h-4 w-4" aria-hidden />
@@ -116,7 +116,7 @@ export default function FeriadosPage() {
         {feriados.length === 0 ? (
           <Vazio
             titulo="Nenhum feriado cadastrado"
-            texto="Sem feriados, só sábado e domingo ficam fora da conta dos prazos."
+            texto="Sem feriados cadastrados, ficam fora da conta dos prazos o sábado, o domingo e os feriados nacionais."
           />
         ) : (
           <ul className={`${CARTAO} divide-y divide-gray-100 dark:divide-slate-700`}>

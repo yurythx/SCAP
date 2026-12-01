@@ -72,7 +72,7 @@ var cadastros = []struct {
 		 OR EXISTS (SELECT 1 FROM atendimento_tarefas x WHERE x.equipe_id = c.id)
 		 OR EXISTS (SELECT 1 FROM atendimento_atribuicoes x WHERE x.equipe_id = c.id AND x.inicio > k.em)`},
 	{"politica", "atendimento_politicas", "politica", `false`},
-	{"feriado", "atendimento_feriados", "feriado", `false`},
+	{"feriado", "feriados", "feriado", `false`},
 }
 
 // Desfazer remove o que a carga do GLPI trouxe e ninguém mexeu aqui
@@ -135,7 +135,7 @@ func Desfazer(ctx context.Context, pool *pgxpool.Pool, gravar bool, progresso fu
 			WHEN 'categoria' THEN EXISTS (SELECT 1 FROM atendimento_categorias x WHERE x.id = i.destino)
 			WHEN 'equipe' THEN EXISTS (SELECT 1 FROM atendimento_equipes x WHERE x.id = i.destino)
 			WHEN 'politica' THEN EXISTS (SELECT 1 FROM atendimento_politicas x WHERE x.id = i.destino)
-			WHEN 'feriado' THEN EXISTS (SELECT 1 FROM atendimento_feriados x WHERE x.id = i.destino)
+			WHEN 'feriado' THEN EXISTS (SELECT 1 FROM feriados x WHERE x.id = i.destino)
 			WHEN 'acompanhamento' THEN EXISTS (SELECT 1 FROM atendimento_comentarios x WHERE x.id = i.destino)
 			ELSE true END`); err != nil {
 		return r, fmt.Errorf("registro: %w", err)

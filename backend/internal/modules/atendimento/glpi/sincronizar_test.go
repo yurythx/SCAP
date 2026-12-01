@@ -31,7 +31,7 @@ func TestSincronizarComOGLPI(t *testing.T) {
 		_, _ = pool.Exec(ctx, `DELETE FROM atendimento_ofertas WHERE unidade_id = $1`, u)
 		_, _ = pool.Exec(ctx, `DELETE FROM atendimento_equipes WHERE unidade_id = $1`, u)
 		_, _ = pool.Exec(ctx, `DELETE FROM atendimento_politicas WHERE unidade_id IS NULL`)
-		_, _ = pool.Exec(ctx, `DELETE FROM atendimento_feriados WHERE unidade_id IS NULL AND nome = $1`, feriado)
+		_, _ = pool.Exec(ctx, `DELETE FROM feriados WHERE unidade_id IS NULL AND nome = $1`, feriado)
 		_, _ = pool.Exec(ctx, `DELETE FROM atendimento_importacao WHERE origem = 'glpi'`)
 	}
 	limpar()

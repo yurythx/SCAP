@@ -42,7 +42,7 @@ func TestDesfazerCarga(t *testing.T) {
 		_, _ = pool.Exec(ctx, `DELETE FROM atendimento_categorias WHERE nome IN ($1, $2)`, c7, c8)
 		_, _ = pool.Exec(ctx, `DELETE FROM atendimento_equipes WHERE unidade_id = $1`, u)
 		_, _ = pool.Exec(ctx, `DELETE FROM atendimento_politicas WHERE unidade_id IS NULL`)
-		_, _ = pool.Exec(ctx, `DELETE FROM atendimento_feriados WHERE unidade_id IS NULL AND nome = $1`, feriado)
+		_, _ = pool.Exec(ctx, `DELETE FROM feriados WHERE unidade_id IS NULL AND nome = $1`, feriado)
 		_, _ = pool.Exec(ctx, `DELETE FROM atendimento_importacao WHERE origem = 'glpi'`)
 	}
 	limpar()
@@ -128,7 +128,7 @@ func TestDesfazerCarga(t *testing.T) {
 		contar(`SELECT count(*) FROM atendimento_categorias WHERE nome IN ($1, $2)`, c7, c8) != 1 ||
 		contar(`SELECT count(*) FROM atendimento_equipes WHERE unidade_id = $1`, u) != 0 ||
 		contar(`SELECT count(*) FROM atendimento_politicas WHERE unidade_id IS NULL`) != 0 ||
-		contar(`SELECT count(*) FROM atendimento_feriados WHERE nome = $1`, feriado) != 0 {
+		contar(`SELECT count(*) FROM feriados WHERE nome = $1`, feriado) != 0 {
 		t.Fatal("o que ficou")
 	}
 	// No registro fica só o que ainda existe: uma carga nova traz o resto.

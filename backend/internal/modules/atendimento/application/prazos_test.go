@@ -52,7 +52,7 @@ func (c cenario) comPolitica(t *testing.T) {
 	t.Cleanup(func() {
 		ctx := context.Background()
 		_, _ = c.pool.Exec(ctx, `DELETE FROM atendimento_politicas WHERE unidade_id = $1`, c.unidade)
-		_, _ = c.pool.Exec(ctx, `DELETE FROM atendimento_feriados WHERE unidade_id = $1`, c.unidade)
+		_, _ = c.pool.Exec(ctx, `DELETE FROM feriados WHERE unidade_id = $1`, c.unidade)
 	})
 }
 

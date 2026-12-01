@@ -1,6 +1,6 @@
 # 095 — Fuso e calendário da instalação
 
-- **Status:** Aceito. Feitos o fuso e os feriados nacionais calculados; falta a tabela única de feriados
+- **Status:** Aceito e implementado (fuso, feriados nacionais calculados e tabela única de feriados, migração 000087)
 - **Data:** 2026-12-01
 - **Decorre de:** [ADR 094](094-instalacao-dedicada-por-contratante.md) (uma instalação por contratante)
 - **Relacionado:** [ADR 051](051-fuso-da-serie-e-inventario-local.md) (fuso da série), [ADR 091](091-motor-de-fluxo-e-aprovacao.md) (prazos em dias úteis), [Roadmap do SCAP](../ROADMAP_SCAP.md) (entrega 0.2)
@@ -26,7 +26,7 @@ Para o motor de fluxo (0.5), um prazo em dias úteis precisa de um fuso e de um 
 5. **Os feriados terão um calendário só da plataforma.** O primeiro passo já está feito: `internal/platform/calendario` calcula os nacionais, e o protocolo e o atendimento os somam aos que têm cadastrados:
    - **Nacionais:** calculados no código, incluindo os móveis pela Páscoa (Carnaval e Corpus Christi como ponto facultativo, Sexta-feira Santa como feriado). Ninguém precisa cadastrá-los.
    - **Estaduais e municipais:** cadastrados pelo órgão, com abrangência opcional por unidade.
-   - **Os dois calendários atuais migram para ele,** e o protocolo e o atendimento passam a consultá-lo (falta).
+   - **Os dois calendários atuais migraram para ele** (`public.feriados`, migração 000087). A tabela do atendimento foi renomeada, então os ids não mudam e o desfazer da carga do GLPI continua achando os feriados que importou. Os municipais do protocolo viraram feriados de todo o órgão (`unidade_id` nulo). As telas e rotas dos dois módulos continuam e gravam no mesmo lugar: o protocolo edita os de todo o órgão; o atendimento edita os de cada unidade e também os de todo o órgão.
 
 ## Alternativas descartadas
 

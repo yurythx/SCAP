@@ -469,7 +469,8 @@ export default function AtendimentoPrazosPage() {
             <CardContent className="flex flex-col gap-4 pb-5">
               <p className="text-sm text-muted">
                 Valem para esta unidade e as abaixo dela.
-                {propria ? "" : " Os da unidade acima também valem aqui."}
+                {propria ? "" : " Os da unidade acima também valem aqui."} Os nacionais já são
+                calculados, e os de todo o órgão são os mesmos do protocolo.
               </p>
               <form
                 onSubmit={criarFeriado}

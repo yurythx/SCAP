@@ -200,7 +200,7 @@ func TestCargaDoExpediente(t *testing.T) {
 	limpar := func() {
 		ctx := context.Background()
 		_, _ = pool.Exec(ctx, `DELETE FROM atendimento_politicas WHERE unidade_id IS NULL`)
-		_, _ = pool.Exec(ctx, `DELETE FROM atendimento_feriados WHERE unidade_id IS NULL AND nome = $1`, feriado)
+		_, _ = pool.Exec(ctx, `DELETE FROM feriados WHERE unidade_id IS NULL AND nome = $1`, feriado)
 		_, _ = pool.Exec(ctx, `DELETE FROM atendimento_equipes WHERE unidade_id = $1`, u)
 	}
 	limpar()
@@ -238,7 +238,7 @@ func TestCargaDoExpediente(t *testing.T) {
 		t.Fatalf("política: %+v %v", p, err)
 	}
 	var feriados, membros int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM atendimento_feriados WHERE unidade_id IS NULL AND nome = $1 AND tipo = 'municipal'`, feriado).Scan(&feriados); err != nil || feriados != 2 {
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM feriados WHERE unidade_id IS NULL AND nome = $1 AND tipo = 'municipal'`, feriado).Scan(&feriados); err != nil || feriados != 2 {
 		t.Fatalf("feriados: %d %v", feriados, err)
 	}
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM atendimento_equipe_membros m JOIN atendimento_equipes e ON e.id = m.equipe_id
@@ -330,14 +330,14 @@ func TestCargaDoExpedienteComFalhas(t *testing.T) {
 		Tipo: "incidente", Prioridade: "media"}}})
 	feriado := "Falha " + uuid.NewString()[:6]
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM atendimento_feriados WHERE unidade_id IS NULL AND nome = $1`, feriado)
+		_, _ = pool.Exec(context.Background(), `DELETE FROM feriados WHERE unidade_id IS NULL AND nome = $1`, feriado)
 	})
 	real := infrastructure.NewRepository()
 	for _, caso := range []struct {
 		fonte, repo string
 	}{{"calendarios", ""}, {"grupos", ""}, {"pessoa", ""}, {"", "politica"}, {"", "feriados"}, {"", "feriado"}, {"", "equipe"}} {
 		_, _ = pool.Exec(ctx, `DELETE FROM atendimento_politicas WHERE unidade_id IS NULL`)
-		_, _ = pool.Exec(ctx, `DELETE FROM atendimento_feriados WHERE unidade_id IS NULL AND nome = $1`, feriado)
+		_, _ = pool.Exec(ctx, `DELETE FROM feriados WHERE unidade_id IS NULL AND nome = $1`, feriado)
 		im := &Importador{Fonte: expedienteFalho{&FontePreparo{Leitor: expedienteDeTeste(t, "ninguem-"+uuid.NewString(), feriado)}, caso.fonte},
 			Pool: pool, Repo: repoDoExpedienteFalho{real, caso.repo}, Gravar: true, Fuso: time.UTC, Mapa: mapa}
 		if _, err := im.Executar(ctx); !errors.Is(err, errFonte) {

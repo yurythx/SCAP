@@ -387,7 +387,7 @@ func TestPrazosPropagamFalhas(t *testing.T) {
 	if _, err := r.GetPolitica(ctx, queryDB{row: rowOK{}}, nil); err == nil {
 		t.Error("política com JSON ilegível")
 	}
-	repetido := &pgconn.PgError{Code: "23505", ConstraintName: "atendimento_feriados_dia_uq"}
+	repetido := &pgconn.PgError{Code: "23505", ConstraintName: "feriados_dia_uq"}
 	if _, err := r.InsertFeriado(ctx, queryDB{row: rowErr{repetido}}, domain.Feriado{}); !errors.Is(err, domain.ErrFeriadoRepetido) {
 		t.Errorf("feriado repetido: %v", err)
 	}
@@ -407,7 +407,7 @@ func TestPrazosReal(t *testing.T) {
 	t.Cleanup(func() {
 		ctx := context.Background()
 		_, _ = pool.Exec(ctx, `DELETE FROM atendimento_politicas WHERE unidade_id IN ($1, $2)`, topo, sub)
-		_, _ = pool.Exec(ctx, `DELETE FROM atendimento_feriados WHERE unidade_id IN ($1, $2)`, topo, sub)
+		_, _ = pool.Exec(ctx, `DELETE FROM feriados WHERE unidade_id IN ($1, $2)`, topo, sub)
 		_, _ = pool.Exec(ctx, `DELETE FROM unidades WHERE id = $1`, sub)
 	})
 	if _, err := r.GetPolitica(ctx, pool, &sub); !errors.Is(err, domain.ErrNaoEncontrado) {

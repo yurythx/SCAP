@@ -668,7 +668,7 @@ func (r *PostgresRepository) Pessoas(ctx context.Context, db database.DBTX, unid
 }
 
 func (r *PostgresRepository) ListarFeriados(ctx context.Context, db database.DBTX) ([]domain.Feriado, error) {
-	rows, err := db.Query(ctx, `SELECT to_char(data, 'YYYY-MM-DD'), nome FROM protocolos_feriados ORDER BY data`)
+	rows, err := db.Query(ctx, `SELECT to_char(data, 'YYYY-MM-DD'), nome FROM feriados WHERE unidade_id IS NULL ORDER BY data`)
 	if err != nil {
 		return nil, fmt.Errorf("protocolos.ListarFeriados: %w", err)
 	}
@@ -685,8 +685,9 @@ func (r *PostgresRepository) ListarFeriados(ctx context.Context, db database.DBT
 }
 
 func (r *PostgresRepository) SalvarFeriado(ctx context.Context, db database.DBTX, f domain.Feriado) error {
-	_, err := db.Exec(ctx, `INSERT INTO protocolos_feriados (data, nome) VALUES ($1::date, $2)
-		ON CONFLICT (cliente_id, data) DO UPDATE SET nome = EXCLUDED.nome`, f.Data, f.Nome)
+	// Calendário único (ADR 095): o do protocolo é o de todo o órgão.
+	_, err := db.Exec(ctx, `INSERT INTO feriados (unidade_id, data, nome, tipo) VALUES (NULL, $1::date, $2, 'municipal')
+		ON CONFLICT ON CONSTRAINT feriados_dia_uq DO UPDATE SET nome = EXCLUDED.nome`, f.Data, f.Nome)
 	if err != nil {
 		return fmt.Errorf("protocolos.SalvarFeriado: %w", err)
 	}
@@ -694,7 +695,7 @@ func (r *PostgresRepository) SalvarFeriado(ctx context.Context, db database.DBTX
 }
 
 func (r *PostgresRepository) RemoverFeriado(ctx context.Context, db database.DBTX, data string) error {
-	tag, err := db.Exec(ctx, `DELETE FROM protocolos_feriados WHERE data = $1::date`, data)
+	tag, err := db.Exec(ctx, `DELETE FROM feriados WHERE unidade_id IS NULL AND data = $1::date`, data)
 	if err != nil {
 		return fmt.Errorf("protocolos.RemoverFeriado: %w", err)
 	}
