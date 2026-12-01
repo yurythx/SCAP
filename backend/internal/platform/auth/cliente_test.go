@@ -139,3 +139,50 @@ func TestRequireOperador(t *testing.T) {
 		t.Fatalf("vários clientes, operador: %d", c)
 	}
 }
+
+// Cliente com realm próprio: o token vale contra o realm do cliente (o
+// emissor vem do controle, pelo contexto), não contra o da instalação.
+func TestVerifierUsaORealmDoCliente(t *testing.T) {
+	instalacao, realm := newTestOIDCProvider(t), newTestOIDCProvider(t)
+	v := newTestVerifier(t, instalacao, "nova-backend", "nova-backend")
+	exp := time.Now().Add(time.Hour)
+	doRealm := realm.signToken(t, tokenOpts{subject: "s", audience: "nova-backend", expiresAt: exp})
+	daInstalacao := instalacao.signToken(t, tokenOpts{subject: "s", audience: "nova-backend", expiresAt: exp})
+	noRealm := tenancy.ComEmissor(context.Background(), realm.issuer)
+
+	id, err := v.Verify(noRealm, doRealm)
+	if err != nil || id.Emissor != realm.issuer {
+		t.Fatalf("token do realm do cliente: %q %v", id.Emissor, err)
+	}
+	if _, err := v.Verify(noRealm, doRealm); err != nil {
+		t.Fatalf("segunda vez, do cache: %v", err)
+	}
+	if _, err := v.Verify(noRealm, daInstalacao); err == nil {
+		t.Fatal("token da instalação não vale no cliente com realm próprio")
+	}
+	if _, err := v.Verify(context.Background(), doRealm); err == nil {
+		t.Fatal("sem o emissor do cliente, o token de outro realm não vale")
+	}
+}
+
+func TestVerifierRealmForaDoAr(t *testing.T) {
+	instalacao := newTestOIDCProvider(t)
+	v := newTestVerifier(t, instalacao, "nova-backend", "nova-backend")
+	fora := tenancy.ComEmissor(context.Background(), "http://127.0.0.1:1/realms/fora")
+	if _, err := v.Verify(fora, "x.y.z"); err == nil {
+		t.Fatal("realm fora do ar")
+	}
+	r := v.realms["http://127.0.0.1:1/realms/fora"]
+	if r.falha == nil || !r.ate.After(time.Now()) {
+		t.Fatalf("a falha fica guardada: %+v", r)
+	}
+	// Dentro da espera, a falha guardada volta sem novo discovery.
+	if _, err := v.verificadorDoRealm(fora, "http://127.0.0.1:1/realms/fora", "a"); err != r.falha {
+		t.Fatalf("falha do cache: %v", err)
+	}
+	// Passada a espera, tenta de novo.
+	v.realms["http://127.0.0.1:1/realms/fora"] = realmDoCliente{falha: r.falha, ate: time.Now().Add(-time.Second)}
+	if _, err := v.verificadorDoRealm(fora, "http://127.0.0.1:1/realms/fora", "a"); err == nil || err == r.falha {
+		t.Fatalf("nova tentativa: %v", err)
+	}
+}

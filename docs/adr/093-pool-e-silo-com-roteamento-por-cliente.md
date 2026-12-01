@@ -95,7 +95,11 @@ Este é o trabalho que sai caro se for deixado para depois.
 
 - **Operador da plataforma (2026-12-01).** As configurações que valem para a instalação inteira passam a exigir, além da permissão que já pediam, uma de duas condições: a instalação ter um cliente só (o administrador dele é também o operador, como antes) ou o papel `scap-plataforma` no token (`auth.RequireOperador`). São elas o SSO (`keycloak_settings`), os destinos de envio para SIEM (egress) e ligar ou desligar módulos. Com vários clientes, nenhum administrador de órgão altera o que afeta os outros sem receber esse papel de propósito. É a separação usual entre operador do SaaS e administrador do inquilino. Os módulos por cliente (ADR 088) tiram o liga e desliga dessa lista.
 
-- **Pendente antes do segundo cliente.** O login por cliente (vários realms ao mesmo tempo). Reimportar um cliente exportado, conferindo os totais. Índices com o cliente na frente, quando houver volume.
+- **Realm por cliente na API (2026-12-01).** Quando o cliente da requisição tem `emissor_sso` próprio, o token do Keycloak é validado contra esse realm, com verificador descoberto na primeira vez e guardado. Um realm fora do ar fica 30s sem nova tentativa. O emissor vem sempre do controle, pelo contexto, e nunca do `iss` do token. O realm usa o mesmo client e a mesma audiência da instalação.
+
+- **Reimportação (2026-12-01).** `clientes importar` recria o cliente exportado, com o mesmo id, roteamento, domínios e linhas, e confere tabela a tabela. É o caminho para mover um cliente para um silo.
+
+- **Pendente antes do segundo cliente com SSO próprio.** O frontend em vários domínios. O NextAuth v4 usa uma URL pública só, então são necessários opções por requisição, realm por host, refresh e logout no realm guardado no token, e cookies por domínio. Com o SSO da instalação, qualquer cliente já entra. Índices com o cliente na frente, quando houver volume.
 
 ## Consequências
 
