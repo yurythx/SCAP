@@ -4,20 +4,35 @@
 // Aqui o default vive num lugar só e acompanha a porta real da stack.
 //
 // Edge-safe: só lê `process.env` (sem APIs de Node), então pode ser
-// importado por `proxy.ts` (middleware) e por Server/Client Components.
+// importado por `proxy.ts` e por Server Components.
+//
+// Uma imagem para todas as instalações (ADR 094): as URLs públicas vêm das
+// variáveis de execução do servidor (API_PUBLIC_URL, WEBSOCKET_PUBLIC_URL,
+// MINIO_PUBLIC_URL, as mesmas do .env da instalação), e não das NEXT_PUBLIC_*,
+// que o Next congela no build. As NEXT_PUBLIC_* ficam só como reserva para o
+// desenvolvimento. Por isso estas constantes só valem no servidor: o
+// navegador recebe o que precisa por props (o WebSocket, pelo layout).
+
+const semBarra = (v: string | undefined) => v?.replace(/\/$/, "") || undefined;
 
 /** Origem pública da API Go (browser fala com ela só via WebSocket direto;
  * o REST passa pelo proxy BFF same-origin). */
 export const API_PUBLIC_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://localhost:8003";
+  semBarra(process.env.API_PUBLIC_URL) ??
+  semBarra(process.env.NEXT_PUBLIC_API_URL) ??
+  "http://localhost:8003";
 
 /** Endpoint público do WebSocket de notificações (ws(s)://host:porta/ws). */
 export const WS_PUBLIC_URL =
-  process.env.NEXT_PUBLIC_WS_URL || `${API_PUBLIC_URL.replace(/^http/, "ws")}/ws`;
+  process.env.WEBSOCKET_PUBLIC_URL ||
+  process.env.NEXT_PUBLIC_WS_URL ||
+  `${API_PUBLIC_URL.replace(/^http/, "ws")}/ws`;
 
 /** Origem do MinIO/S3 — o browser faz PUT/GET direto nas URLs pré-assinadas. */
 export const MINIO_PUBLIC_URL =
-  process.env.NEXT_PUBLIC_MINIO_URL?.replace(/\/$/, "") || "http://localhost:9004";
+  semBarra(process.env.MINIO_PUBLIC_URL) ??
+  semBarra(process.env.NEXT_PUBLIC_MINIO_URL) ??
+  "http://localhost:9004";
 
 /** Endereço interno do backend Go, usado só server-side (Server Components
  * e o proxy BFF). Nunca chega ao browser. */

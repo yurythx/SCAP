@@ -201,6 +201,13 @@ voltar pede uma migration de correção.
 Com `app_image_tag: ""`, a VM compila tudo, como antes. Isso vale para o
 primeiro deploy, antes de existir release.
 
+A imagem do frontend é a mesma para todas as instalações
+(`frontend:sha-<commit>`, [ADR 094](adr/094-instalacao-dedicada-por-contratante.md)):
+as URLs públicas vêm do `.env` na execução (`API_PUBLIC_URL`,
+`WEBSOCKET_PUBLIC_URL`, `MINIO_PUBLIC_URL`, `FRONTEND_URL`). Para voltar a um
+commit anterior a `sha-c21db2b`, quando o frontend saía por ambiente, defina
+também `app_frontend_tag: producao-sha-<commit>`.
+
 ### Segredos do Ansible
 
 `secrets.yml` e `cloudflare.secrets.yml` ficam em texto puro na máquina de
@@ -486,7 +493,60 @@ memória e a geração caiu a 0,3 palavra/s — use ≥ 8 GB, uma máquina
 dedicada (a conexão "IA local" aceita qualquer endereço da rede, ex.
 `http://<servidor-ia>:11434`) ou um fornecedor externo.
 
+## Instalações dedicadas (uma por contratante)
+
+O padrão é uma instalação por prefeitura, câmara ou autarquia contratante
+([ADR 094](adr/094-instalacao-dedicada-por-contratante.md)): VM, banco,
+arquivos, domínio, SSO, segredos e backup próprios. A produção descrita
+acima é a instalação de referência, mantida neste repositório.
+
+O inventário das instalações dos órgãos **não entra aqui**: o repositório é
+público. Ele fica em `$SCAP_INSTALACOES` (padrão
+`~/.config/scap/instalacoes`), de preferência um repositório Git privado:
+
+```text
+inventory.ini                     um grupo do Ansible por instalação
+group_vars/<nome>/main.yml        domínio, SSO, versão, backup
+group_vars/<nome>/segredos.yml    client secret do SSO e token do túnel (cifrado)
+```
+
+```bash
+# Criar a definição (a VM já existe: Terraform ou a do próprio órgão)
+make instalacao ARGS="nova pm_exemplo 10.0.0.5 exemplo.gov.br"
+# preencher o SSO em main.yml e os segredos, depois cifrar:
+ansible-vault encrypt ~/.config/scap/instalacoes/group_vars/pm_exemplo/segredos.yml
+
+make instalacao ARGS="implantar pm_exemplo"   # primeira subida
+make instalacao ARGS="listar"                 # nome, host, domínio e versão
+```
+
+**Atualizar uma versão** para todas as instalações:
+
+```bash
+make instalacao ARGS="atualizar sha-<commit> --todas"
+```
+
+Para cada instalação, uma de cada vez, o comando faz quatro passos:
+
+1. faz o backup;
+2. grava a versão;
+3. roda o playbook só nela (`--limit`);
+4. confere o site e a API pelo domínio dela.
+
+A instalação marcada com `instalacao_teste: true` vai primeiro. Na primeira
+falha ele para, e as seguintes ficam na versão anterior. Também aceita nomes:
+`atualizar sha-<commit> pm_exemplo cm_exemplo`.
+
+Os segredos da instalação de referência (`secrets.yml`, `secrets.vault.yml`)
+entram no Ansible como extra-vars e venceriam os de qualquer outra. Por
+isso `implantar` e `atualizar` rodam com `SEM_SEGREDOS_DO_REPO=1`: uma
+instalação dedicada só enxerga as próprias variáveis.
+
 ## Clientes (órgãos) na mesma instalação
+
+> Modo compartilhado, opcional desde o ADR 094: para órgãos pequenos que
+> dividem uma instalação por escolha. O padrão é a instalação dedicada
+> (seção anterior).
 
 Cada órgão atendido é um **cliente** (ADR 089 e ADR 093). Os dados de um
 nunca aparecem para outro: o banco aplica RLS em modo estrito, e a API e o

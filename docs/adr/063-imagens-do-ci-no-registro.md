@@ -32,4 +32,4 @@ A versão em produção é um commit que passou por testes, análise de seguran�
 
 O repositório é público, e as imagens também; a VM baixa sem credencial. Se o repositório fechar, a VM precisa de `docker login ghcr.io` com um token só de leitura.
 
-Uma imagem de frontend com o domínio errado sobe sem erro e não fala com a API. O ambiente do Ansible (`app_frontend_ambiente`) e o domínio (`app_domain`) precisam bater com a matriz do workflow `Release`.
+Uma imagem de frontend com o domínio errado sobe sem erro e não fala com a API. ~~O ambiente do Ansible (`app_frontend_ambiente`) e o domínio (`app_domain`) precisam bater com a matriz do workflow `Release`.~~ Desde o ADR 094, o frontend lê as URLs públicas na execução, do `.env` da instalação, e há uma imagem só (`frontend:sha-<commit>`): o risco deixou de existir.

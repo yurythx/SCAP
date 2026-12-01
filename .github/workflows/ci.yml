@@ -197,10 +197,11 @@ jobs:
             prom/prometheus:v2.54.0 check config prometheus.yml
           docker run --rm --entrypoint amtool -v "$PWD:/c" \
             prom/alertmanager:v0.27.0 check-config /c/alertmanager.yml
-      - name: Scripts (shellcheck e o teste do gate de cobertura)
+      - name: Scripts (shellcheck e os testes do gate de cobertura e das instalações)
         run: |
           shellcheck -S warning scripts/*.sh deploy/infra/*.sh
           bash scripts/coverage-gate.test.sh
+          bash scripts/instalacao.test.sh
 
   imagens:
     name: Imagens Docker (build)

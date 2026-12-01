@@ -143,18 +143,21 @@ function ShellBody({
  * tempo real, cabeçalho/rodapé DSGov e menu montado pelo Kernel. */
 export function DashboardShell({
   userLabel,
+  wsUrl,
   initialTheme,
   initialCollapsed = false,
   children,
 }: {
   userLabel: string;
+  /** WebSocket público da instalação, lido no servidor. */
+  wsUrl: string;
   initialTheme?: "light" | "dark";
   initialCollapsed?: boolean;
   children: ReactNode;
 }) {
   return (
     <PlataformaProvider>
-      <RealtimeProvider>
+      <RealtimeProvider wsUrl={wsUrl}>
         <ToastProvider>
           <NotificationHistoryProvider>
             <ShellBody

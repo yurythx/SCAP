@@ -5,6 +5,10 @@ import { listPublishedServices } from "@/lib/catalog/catalog";
 import { APP_URL } from "@/lib/env";
 import { getFeatures } from "@/lib/features/getFeatures";
 
+// Gerado na requisição, e não no build: o endereço é o da instalação
+// (FRONTEND_URL / NEXTAUTH_URL na execução, ADR 094).
+export const dynamic = "force-dynamic";
+
 // Só páginas públicas. As seções de plug-ins entram apenas quando o
 // módulo está ativo no Kernel (GET /system/public-modules) — um módulo
 // desativado responde 404 e não deve ser anunciado a crawlers.

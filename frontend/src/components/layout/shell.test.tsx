@@ -65,7 +65,7 @@ describe("DashboardShell", () => {
     render(
       withBrand(
         <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
-          <DashboardShell userLabel="maria@x.gov.br" initialTheme="dark">
+          <DashboardShell userLabel="maria@x.gov.br" wsUrl="ws://teste/ws" initialTheme="dark">
             <p>conteúdo</p>
           </DashboardShell>
         </SWRConfig>,
@@ -119,7 +119,7 @@ describe("DashboardShell", () => {
     });
     const tela = (
       <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
-        <DashboardShell userLabel="ana@x.gov.br">
+        <DashboardShell userLabel="ana@x.gov.br" wsUrl="ws://teste/ws">
           <p>conteúdo</p>
         </DashboardShell>
       </SWRConfig>

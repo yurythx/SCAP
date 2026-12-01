@@ -11,15 +11,13 @@ FROM node:22-bookworm-slim AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-# NEXT_PUBLIC_* vars are inlined into the client bundle at build time, not
-# read at container startup — they MUST come in as build args, not just
-# runtime `environment:` in docker-compose.yml.
+# Uma imagem para todas as instalações (ADR 094): as URLs públicas (API,
+# WebSocket, MinIO na CSP) são lidas na execução, de API_PUBLIC_URL,
+# WEBSOCKET_PUBLIC_URL e MINIO_PUBLIC_URL do .env (lib/env.ts). Os ARGs
+# NEXT_PUBLIC_* abaixo são opcionais, só uma reserva para builds locais:
+# o Next os congela no bundle, então a imagem do registro vem sem eles.
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_WS_URL
-# NEXT_PUBLIC_MINIO_URL entra na CSP (img-src/connect-src, montada no
-# proxy.ts, também inlinado no build) — sem este ARG o build de produção
-# caía no fallback de lib/env.ts e a CSP bloqueava o PUT/GET direto nas
-# URLs pré-assinadas do MinIO (upload/download de arquivos quebrado).
 ARG NEXT_PUBLIC_MINIO_URL
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL} \
     NEXT_PUBLIC_WS_URL=${NEXT_PUBLIC_WS_URL} \

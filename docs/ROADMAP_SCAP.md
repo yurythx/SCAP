@@ -116,6 +116,17 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
   - **`entidade_id` nas tabelas de negócio:** chega com a 0.2.
 - **Fora do caminho (ADR 094):** o login com vários realms no frontend só volta se o modo compartilhado for usado com SSO próprio por órgão. No padrão, cada instalação dedicada tem o seu domínio e o seu realm.
 
+**Andamento da 0.10 (2026-12-01).** Veja a seção "Instalações dedicadas" do [DEPLOY.md](DEPLOY.md).
+
+- **Feito:**
+  - **Imagem única do frontend** (`frontend:sha-<commit>`): as URLs públicas, a CSP, o robots e o sitemap saem do `.env` da instalação na execução.
+  - **Inventário fora do repositório público** (`$SCAP_INSTALACOES`), juntado ao do repositório pelo Ansible.
+  - **`scripts/instalacao.sh`:** `nova`, `listar`, `implantar` e `atualizar`. `atualizar` faz backup, grava a versão, implanta e confere uma instalação por vez, a de teste primeiro, e para na primeira falha. Os segredos da instalação de referência ficam fora das dedicadas.
+- **Falta:**
+  - backup externo cifrado ligado em cada instalação, com a restauração testada e cronometrada;
+  - um painel com a versão e a saúde de todas as instalações;
+  - o dimensionamento mínimo de uma VM para município pequeno.
+
 **Andamento da 0.12 (2026-12-01).** Feito no backend e na tela de Organização (migração 000086):
 
 - **Designação:** titular e substitutos (com ordem) por unidade e por departamento, com início, fim e ato. O banco recusa dois titulares ao mesmo tempo e a mesma pessoa duas vezes na mesma posição.

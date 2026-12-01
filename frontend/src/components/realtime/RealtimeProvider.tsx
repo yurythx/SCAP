@@ -11,7 +11,6 @@ import {
 } from "react";
 
 import { apiClient } from "@/lib/api/client";
-import { WS_PUBLIC_URL } from "@/lib/env";
 import { RealtimeClient, type ConnectionState, type Frame } from "@/lib/websocket/client";
 
 interface RealtimeContextValue {
@@ -21,13 +20,14 @@ interface RealtimeContextValue {
 
 const RealtimeContext = createContext<RealtimeContextValue>({ client: null, state: "idle" });
 
-/** Uma única conexão WebSocket para toda a área autenticada. */
-export function RealtimeProvider({ children }: { children: ReactNode }) {
+/** Uma única conexão WebSocket para toda a área autenticada. A URL vem do
+ * servidor (variável de execução da instalação, ADR 094). */
+export function RealtimeProvider({ wsUrl, children }: { wsUrl: string; children: ReactNode }) {
   const [state, setState] = useState<ConnectionState>("idle");
   const [client] = useState(
     () =>
       new RealtimeClient({
-        wsBaseUrl: WS_PUBLIC_URL,
+        wsBaseUrl: wsUrl,
         getTicket: async () =>
           (await apiClient.post<{ ticket: string }>("v1/ws/ticket")).data.ticket,
         onStateChange: setState,

@@ -6,7 +6,7 @@
 	backend-build backend-test backend-lint backend-sec backend-format test-db-reset \
 	frontend-build frontend-test frontend-lint frontend-format \
 	infra-init infra-plan infra-apply infra-destroy infra-deploy infra-deploy-docker \
-	infra-segredos infra-segredos-migrar
+	infra-segredos infra-segredos-migrar instalacao
 
 ifneq (,$(wildcard .env))
 include .env
@@ -225,6 +225,9 @@ infra-deploy: ## Docker + stack + backup + monitoramento na VM (Ansible; no Wind
 
 infra-deploy-docker: ## O mesmo infra-deploy com o Ansible num container (só precisa do Docker)
 	bash scripts/infra-deploy.sh $(ANSIBLE_ARGS)
+
+instalacao: ## Instalações dedicadas (ADR 094): ARGS="nova|listar|implantar|atualizar ..." (ver docs/DEPLOY.md)
+	bash scripts/instalacao.sh $(ARGS)
 
 infra-segredos: ## Abre (ou cria) o cofre cifrado deploy/infra/ansible/secrets.vault.yml
 	cd deploy/infra/ansible && if [ -f secrets.vault.yml ]; then \

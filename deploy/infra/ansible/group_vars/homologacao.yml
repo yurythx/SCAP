@@ -9,7 +9,6 @@
 app_domain: scap-homolog.projetonova.cloud
 app_api_host: api-scap-homolog.projetonova.cloud
 app_files_host: arquivos-scap-homolog.projetonova.cloud
-app_frontend_ambiente: homologacao
 app_image_tag: ""
 
 cloudflare_tunnel_token: "{{ cloudflare_tunnel_token_homologacao | default('') }}"

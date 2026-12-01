@@ -7,6 +7,7 @@ import { SessionKeepAlive } from "@/components/auth/SessionKeepAlive";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { SWRProvider } from "@/lib/api/SWRProvider";
 import { authOptions } from "@/lib/auth/options";
+import { WS_PUBLIC_URL } from "@/lib/env";
 import { SIDEBAR_COOKIE, THEME_COOKIE } from "@/lib/prefs/cookies";
 
 // Grupo de rotas (protected) — sem segmento próprio na URL — compartilhado
@@ -50,6 +51,7 @@ export default async function ProtectedLayout({ children }: { children: ReactNod
     <SWRProvider>
       <DashboardShell
         userLabel={userLabel}
+        wsUrl={WS_PUBLIC_URL}
         initialTheme={initialTheme}
         initialCollapsed={initialCollapsed}
       >

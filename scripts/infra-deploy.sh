@@ -10,6 +10,10 @@
 #   PLAYBOOK       playbook a rodar (padrão site.yml; base.yml só prepara o host)
 #   VAULT_PASS     arquivo com a senha do cofre (padrão
 #                  ~/.config/projeto-nova/vault-pass); sem ele, o Ansible pergunta
+#   SCAP_INSTALACOES  pasta do inventário das instalações dedicadas (ADR 094),
+#                  fora deste repositório; entra como segundo inventário
+#   SEM_SEGREDOS_DO_REPO=1  não carrega os segredos da instalação de
+#                  referência (extra-vars venceriam os da instalação dedicada)
 set -euo pipefail
 
 raiz="$(cd "$(dirname "$0")/.." && pwd)"
@@ -28,12 +32,27 @@ caminho() { if command -v cygpath >/dev/null; then cygpath -m "$1"; else printf 
 export MSYS_NO_PATHCONV=1
 
 segredos=()
-for f in secrets.yml cloudflare.secrets.yml; do
-  [ -f "$ansible_dir/$f" ] && segredos+=(-e "@$f")
-done
 montagens=(-v "$(caminho "$raiz"):/work" -v "$(caminho "$chave"):/chave:ro")
-if [ -f "$ansible_dir/secrets.vault.yml" ]; then
-  segredos+=(-e @secrets.vault.yml)
+cofre=false
+if [ "${SEM_SEGREDOS_DO_REPO:-0}" != 1 ]; then
+  for f in secrets.yml cloudflare.secrets.yml; do
+    [ -f "$ansible_dir/$f" ] && segredos+=(-e "@$f")
+  done
+  if [ -f "$ansible_dir/secrets.vault.yml" ]; then
+    segredos+=(-e @secrets.vault.yml)
+    cofre=true
+  fi
+fi
+# Instalações dedicadas (ADR 094): o inventário delas, com group_vars ao
+# lado, entra como segundo inventário; os segredos delas são cifrados.
+instalacoes="${SCAP_INSTALACOES:-$HOME/.config/scap/instalacoes}"
+if [ -f "$instalacoes/inventory.ini" ]; then
+  montagens+=(-v "$(caminho "$instalacoes"):/instalacoes:ro")
+  segredos+=(-i inventory.ini -i /instalacoes/inventory.ini)
+  # Sem o arquivo da senha, o Ansible só reclama se achar um cofre.
+  [ -f "$vault_pass" ] && cofre=true
+fi
+if $cofre; then
   if [ -f "$vault_pass" ]; then
     montagens+=(-v "$(caminho "$vault_pass"):/vault-pass:ro")
     segredos+=(--vault-password-file /vault-pass)

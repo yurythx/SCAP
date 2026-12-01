@@ -214,7 +214,7 @@ export const wsTicketRoute: Record<string, Route> = {
 function RealtimeProviders({ children }: { children: ReactNode }) {
   return (
     <Providers>
-      <RealtimeProvider>{children}</RealtimeProvider>
+      <RealtimeProvider wsUrl="ws://localhost:8003/ws">{children}</RealtimeProvider>
     </Providers>
   );
 }

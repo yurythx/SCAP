@@ -147,7 +147,10 @@
   loop:
     - { key: NOVA_REGISTRY, value: "{{ app_registry }}" }
     - { key: NOVA_IMAGE_TAG, value: "{{ app_image_tag }}" }
-    - { key: NOVA_FRONTEND_TAG, value: "{{ app_frontend_ambiente }}-{{ app_image_tag }}" }
+    # Uma imagem do frontend para todas as instalações (ADR 094), com a
+    # mesma tag da API. app_frontend_tag só para voltar a uma versão de
+    # antes disso (producao-sha-...).
+    - { key: NOVA_FRONTEND_TAG, value: "{{ app_frontend_tag | default(app_image_tag, true) }}" }
 
 # As portas que o Docker publica não passam pelo INPUT do UFW: vão direto
 # para o FORWARD. A cadeia DOCKER-USER, que o Docker consulta antes das
