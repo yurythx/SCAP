@@ -122,10 +122,14 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
   - **Imagem única do frontend** (`frontend:sha-<commit>`): as URLs públicas, a CSP, o robots e o sitemap saem do `.env` da instalação na execução.
   - **Inventário fora do repositório público** (`$SCAP_INSTALACOES`), juntado ao do repositório pelo Ansible.
   - **`scripts/instalacao.sh`:** `nova`, `listar`, `implantar` e `atualizar`. `atualizar` faz backup, grava a versão, implanta e confere uma instalação por vez, a de teste primeiro, e para na primeira falha. Os segredos da instalação de referência ficam fora das dedicadas.
+  - **Backup externo obrigatório:** instalação de órgão não sobe sem a cópia de fora cifrada (age), e cada uma tem a sua pasta.
+  - **`ensaiar`:** restaura a cópia de fora mais recente num banco temporário e cronometra. A chave privada fica com quem opera, e o conteúdo aberto só passa por canos.
+  - **`situacao`:** painel da frota com versão, serviços, idade do backup, da verificação e do ensaio, e disco; sai com 1 quando algo pede atenção.
+  - **Tamanho da VM:** mínimo 2 vCPU, 4 GB e 60 GB; recomendado 4 vCPU, 8 GB e 100 GB. Medido na instalação de referência.
 - **Falta:**
-  - backup externo cifrado ligado em cada instalação, com a restauração testada e cronometrada;
-  - um painel com a versão e a saúde de todas as instalações;
-  - o dimensionamento mínimo de uma VM para município pequeno.
+  - o destino externo da instalação de referência (`backup_remote`, hoje vazio) e o primeiro ensaio cronometrado de verdade;
+  - rever o tamanho da VM com a carga do primeiro órgão;
+  - levar o resultado do `situacao` a um alerta (cron na máquina de quem opera ou no monitoramento).
 
 **Andamento da 0.12 (2026-12-01).** Feito no backend e na tela de Organização (migração 000086):
 

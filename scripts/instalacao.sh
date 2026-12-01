@@ -17,8 +17,16 @@
 #                                                      para na primeira falha
 #   scripts/instalacao.sh atualizar <tag> --todas      todas, a de teste primeiro
 #                                                      (instalacao_teste: true)
+#   scripts/instalacao.sh situacao [<nome>...]         painel da frota: versão,
+#                                                      serviços, backups, disco;
+#                                                      sai com 1 se algo pede atenção
+#   scripts/instalacao.sh ensaiar <nome>               restaura a cópia de fora
+#                                                      mais recente (cifrada) e
+#                                                      cronometra; não altera nada
 #
 # O nome é o do grupo no Ansible: minúsculas, dígitos e _ (pm_exemplo).
+# A chave privada age dos backups fica nesta máquina, nunca nas VMs:
+# $SCAP_AGE_IDENTITY (padrão ~/.config/scap/age/chave.txt).
 set -euo pipefail
 
 raiz="$(cd "$(dirname "$0")/.." && pwd)"
@@ -28,9 +36,14 @@ inventario="$dir/inventory.ini"
 implantar_cmd="${INSTALACAO_IMPLANTAR:-$raiz/scripts/infra-deploy.sh}"
 ssh_cmd="${INSTALACAO_SSH:-ssh}"
 curl_cmd="${INSTALACAO_CURL:-curl}"
+age_cmd="${INSTALACAO_AGE:-age}"
+identidade="${SCAP_AGE_IDENTITY:-$HOME/.config/scap/age/chave.txt}"
 chave="${NOVA_SSH_KEY:-$HOME/.ssh/id_ed25519_scap_deploy}"
 
 erro() { echo "instalacao: $*" >&2; exit 1; }
+
+# remoto <host> <comando>: roda na VM, na pasta da aplicação.
+remoto() { "$ssh_cmd" -i "$chave" -o BatchMode=yes "root@$1" "cd /opt/scap && $2"; }
 
 nome_valido() { [[ "$1" =~ ^[a-z][a-z0-9_]{1,40}$ ]]; }
 
@@ -38,7 +51,8 @@ nome_valido() { [[ "$1" =~ ^[a-z][a-z0-9_]{1,40}$ ]]; }
 valor() {
   local arq="$dir/group_vars/$1/main.yml"
   [ -f "$arq" ] || return 0
-  awk -v k="$2" -F': *' '$1 == k { v = $2; gsub(/^"|"$/, "", v); print v }' "$arq"
+  # Só o primeiro ": " separa: o valor pode ter ":" (fora:/scap/pm_x).
+  awk -v k="$2" 'index($0, k ":") == 1 { v = substr($0, length(k) + 2); sub(/^ +/, "", v); sub(/ +#.*$/, "", v); gsub(/^"|"$/, "", v); print v }' "$arq"
 }
 
 # host <nome>: o ansible_host da instalação no inventário.
@@ -79,6 +93,7 @@ app_files_host: arquivos.$dominio
 # Versão: a tag sha-<commit> de Actions > Release (scripts/instalacao.sh atualizar).
 app_image_tag: ""
 # A de teste recebe as versões antes das demais em "atualizar --todas".
+# Só ela pode subir sem a cópia de fora do backup.
 instalacao_teste: false
 
 # SSO do órgão: realm próprio ou o SSO dele.
@@ -90,7 +105,11 @@ keycloak_realm: scap
 cloudflare_conector_ip: ""
 cloudflare_tunnel_token: "{{ cloudflare_tunnel_token_instalacao | default('') }}"
 
+# Cópia de fora do backup, cifrada com age: uma pasta SÓ desta instalação
+# (ex.: "fora:/scap/$nome"); o destino com credencial vai em segredos.yml
+# (backup_rclone_conf). A chave pública é a do operador (age-keygen -y).
 backup_remote: ""
+backup_age_recipient: ""
 monitoring_enabled: true
 EOF
   cat >"$dir/group_vars/$nome/segredos.yml" <<'EOF'
@@ -98,6 +117,8 @@ EOF
 # Cifre antes de versionar: ansible-vault encrypt segredos.yml
 keycloak_client_secret: ""
 cloudflare_tunnel_token_instalacao: ""
+# Conteúdo do rclone.conf do destino de backup_remote.
+backup_rclone_conf: ""
 EOF
   echo "Instalação $nome criada em $dir."
   echo "Próximos passos: preencha o SSO e os segredos, cifre segredos.yml e rode:"
@@ -113,11 +134,34 @@ cmd_listar() {
   done < <(instalacoes)
 }
 
+# backup_fora_ok <nome>: instalação de órgão não sobe sem a cópia de fora,
+# e cada uma tem a sua pasta (a retenção e o ensaio olham a pasta inteira).
+backup_fora_ok() {
+  local remoto_ n
+  [ "$(valor "$1" instalacao_teste)" = true ] && return 0
+  [ "${INSTALACAO_SEM_BACKUP_EXTERNO:-}" = 1 ] && return 0
+  remoto_="$(valor "$1" backup_remote)"
+  if [ -z "$remoto_" ]; then
+    echo "instalacao: $1 sem backup_remote: os dados do órgão ficariam só no disco da VM." >&2
+    echo "  Preencha backup_remote e backup_age_recipient em main.yml e backup_rclone_conf" >&2
+    echo "  em segredos.yml (ou INSTALACAO_SEM_BACKUP_EXTERNO=1, ciente do risco)." >&2
+    return 1
+  fi
+  while read -r n; do
+    if [ "$n" != "$1" ] && [ "$(valor "$n" backup_remote)" = "$remoto_" ]; then
+      echo "instalacao: $1 e $n usam o mesmo backup_remote ($remoto_)" >&2
+      return 1
+    fi
+  done < <(instalacoes)
+  return 0
+}
+
 # implantar <nome>: o playbook só nela, sem os segredos da instalação de
 # referência deste repositório (são extra-vars e venceriam os dela).
 cmd_implantar() {
   [ $# -eq 1 ] || erro "uso: implantar <nome>"
   existe "$1" || erro "instalação desconhecida: $1"
+  backup_fora_ok "$1" || exit 1
   SCAP_INSTALACOES="$dir" SEM_SEGREDOS_DO_REPO=1 "$implantar_cmd" --limit "$1"
 }
 
@@ -135,9 +179,9 @@ atualizar_uma() {
   local nome="$1" tag="$2" arq="$dir/group_vars/$1/main.yml" h
   h="$(host "$nome")"
   [ -n "$h" ] || erro "sem ansible_host para $nome"
+  backup_fora_ok "$nome" || return 1
   echo "== $nome: backup"
-  "$ssh_cmd" -i "$chave" -o BatchMode=yes "root@$h" \
-    'cd /opt/scap && BACKUP_DIR=/root/backups/scap bash scripts/backup.sh' >/dev/null ||
+  remoto "$h" 'BACKUP_DIR=/root/backups/scap bash scripts/backup.sh' >/dev/null ||
     { echo "instalacao: o backup de $nome falhou; nada foi alterado" >&2; return 1; }
   echo "== $nome: $tag"
   sed -i.bak "s/^app_image_tag:.*/app_image_tag: $tag/" "$arq" && rm -f "$arq.bak"
@@ -165,10 +209,111 @@ cmd_atualizar() {
   echo "Todas em $tag: ${alvo[*]}"
 }
 
+# idade <epoch> <agora>: "3h", "2d" ou "nunca".
+idade() {
+  [[ "$1" =~ ^[0-9]+$ ]] || { echo nunca; return; }
+  local s=$(($2 - $1))
+  if [ "$s" -lt 172800 ]; then echo "$((s / 3600))h"; else echo "$((s / 86400))d"; fi
+}
+
+# recente <epoch> <agora> <limite>: o evento aconteceu e não está velho.
+recente() { [[ "$1" =~ ^[0-9]+$ ]] && [ $(($2 - $1)) -le "$3" ]; }
+
+# Limites do painel: backup diário, verificação semanal, ensaio mensal.
+LIMITE_BACKUP=$((26 * 3600))
+LIMITE_VERIFICACAO=$((8 * 86400))
+LIMITE_ENSAIO=$((35 * 86400))
+LIMITE_DISCO=85
+LINHA='%-20s %-14s %-9s %-7s %-7s %-12s %-6s %s\n'
+
+cmd_situacao() {
+  local alvo=() n h saida agora atencao=0 problemas k v duracao
+  local versao servicos backup verificacao ensaio fora disco
+  if [ $# -gt 0 ]; then alvo=("$@"); else while read -r n; do alvo+=("$n"); done < <(instalacoes); fi
+  [ ${#alvo[@]} -gt 0 ] || erro "nenhuma instalação em $inventario"
+  for n in "${alvo[@]}"; do existe "$n" || erro "instalação desconhecida: $n"; done
+  agora="${INSTALACAO_AGORA:-$(date +%s)}"
+  # shellcheck disable=SC2059
+  printf "$LINHA" NOME VERSÃO SERVIÇOS BACKUP VERIF ENSAIO DISCO ATENÇÃO
+  for n in "${alvo[@]}"; do
+    h="$(host "$n")"
+    versao="" servicos="" backup="" verificacao="" ensaio="" fora="" disco="" problemas=""
+    if ! saida="$(remoto "$h" 'bash scripts/situacao.sh' 2>/dev/null)"; then
+      # shellcheck disable=SC2059
+      printf "$LINHA" "$n" ? ? ? ? ? ? inacessível
+      atencao=1
+      continue
+    fi
+    while IFS='=' read -r k v; do
+      case "$k" in
+        versao) versao="$v" ;;
+        servicos) servicos="$v" ;;
+        backup) backup="$v" ;;
+        verificacao) verificacao="$v" ;;
+        ensaio) ensaio="$v" ;;
+        fora) fora="$v" ;;
+        disco) disco="$v" ;;
+      esac
+    done <<<"$saida"
+    [ "$versao" = "$(valor "$n" app_image_tag)" ] || problemas+=" versão≠inventário"
+    if [ -z "$servicos" ] || [ "${servicos%%/*}" != "${servicos#*/}" ] || [ "${servicos#*/}" = 0 ]; then
+      problemas+=" serviços"
+    fi
+    recente "$backup" "$agora" $LIMITE_BACKUP || problemas+=" backup"
+    recente "$verificacao" "$agora" $LIMITE_VERIFICACAO || problemas+=" verificação"
+    if [ "$(valor "$n" instalacao_teste)" != true ]; then
+      [ "$fora" = sim ] || problemas+=" sem-cópia-fora"
+      recente "${ensaio%% *}" "$agora" $LIMITE_ENSAIO || problemas+=" ensaio"
+    fi
+    if ! [[ "$disco" =~ ^[0-9]+$ ]] || [ "$disco" -ge $LIMITE_DISCO ]; then problemas+=" disco"; fi
+    duracao=""
+    read -r _ duracao _ <<<"$ensaio"
+    [[ "$duracao" =~ ^[0-9]+$ ]] && duracao=" ($((duracao / 60))min)" || duracao=""
+    # shellcheck disable=SC2059
+    printf "$LINHA" "$n" "${versao:-?}" "${servicos:-?}" "$(idade "$backup" "$agora")" \
+      "$(idade "$verificacao" "$agora")" "$(idade "${ensaio%% *}" "$agora")$duracao" \
+      "${disco:-?}%" "${problemas# }"
+    [ -z "$problemas" ] || atencao=1
+  done
+  return $atencao
+}
+
+# ensaiar <nome>: baixa a cópia de fora mais recente (cifrada, pela própria
+# VM), decifra AQUI com a chave privada e devolve o conteúdo à VM, que o
+# restaura num banco temporário (restore.sh --verify). O conteúdo aberto só
+# passa por canos (ssh), nunca por disco fora da VM. Grava hora e duração
+# em .ultimo-ensaio, que o painel cobra todo mês.
+cmd_ensaiar() {
+  [ $# -eq 1 ] || erro "uso: ensaiar <nome>"
+  existe "$1" || erro "instalação desconhecida: $1"
+  local nome="$1" h fora_ arquivo inicio fim pasta=/root/ensaio-restauracao
+  h="$(host "$nome")"
+  fora_="$(valor "$nome" backup_remote)"
+  [ -n "$fora_" ] || erro "$nome sem backup_remote: não há cópia de fora para ensaiar"
+  [ -f "$identidade" ] || erro "sem a chave privada age em $identidade (SCAP_AGE_IDENTITY)"
+  arquivo="$(remoto "$h" "rclone lsf --include 'projeto-nova-*.tar.age' $(printf %q "$fora_") | sort | tail -1")" ||
+    erro "não consegui listar $fora_ a partir de $nome"
+  [[ "$arquivo" =~ ^projeto-nova-[0-9-]+\.tar\.age$ ]] || erro "nenhuma cópia em $fora_"
+  echo "== $nome: ensaio com $arquivo"
+  inicio="$(date +%s)"
+  remoto "$h" "rclone cat $(printf %q "$fora_/$arquivo")" |
+    "$age_cmd" -d -i "$identidade" |
+    remoto "$h" "rm -rf $pasta && mkdir -m 700 $pasta && tar -x -C $pasta" ||
+    erro "falhou ao baixar, decifrar ou extrair $arquivo"
+  remoto "$h" "d=\$(ls -d $pasta/2* | head -1) && bash scripts/restore.sh --verify \"\$d\"; rc=\$?; rm -rf $pasta; exit \$rc" ||
+    erro "a restauração de teste de $nome falhou"
+  fim="$(date +%s)"
+  remoto "$h" "echo '$fim $((fim - inicio)) $arquivo' >/root/backups/scap/.ultimo-ensaio" ||
+    erro "ensaio ok, mas não consegui registrá-lo em $nome"
+  echo "== $nome: ensaio ok em $(((fim - inicio) / 60))min$(((fim - inicio) % 60))s"
+}
+
 case "${1:-}" in
   nova) shift; cmd_nova "$@" ;;
   listar) cmd_listar ;;
   implantar) shift; cmd_implantar "$@" ;;
   atualizar) shift; cmd_atualizar "$@" ;;
-  *) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  situacao) shift; cmd_situacao "$@" ;;
+  ensaiar) shift; cmd_ensaiar "$@" ;;
+  *) sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

@@ -507,8 +507,35 @@ público. Ele fica em `$SCAP_INSTALACOES` (padrão
 ```text
 inventory.ini                     um grupo do Ansible por instalação
 group_vars/<nome>/main.yml        domínio, SSO, versão, backup
-group_vars/<nome>/segredos.yml    client secret do SSO e token do túnel (cifrado)
+group_vars/<nome>/segredos.yml    client secret do SSO, token do túnel e
+                                  destino do backup (cifrado)
 ```
+
+**Tamanho da VM.** Medido na instalação de referência, com pouco uso: a
+stack inteira (com o monitoramento) ocupa ~1 GB de RAM parada, e o sistema
+com o Docker cerca de 10 GB de disco. Para um município pequeno (até ~300
+servidores usando):
+
+| | Mínimo | Recomendado |
+|---|---|---|
+| vCPU | 2 | 4 |
+| RAM | 4 GB | 8 GB |
+| Disco | 60 GB | 100 GB+ (documentos e anexos crescem sem parar) |
+
+A margem de RAM serve para a restauração de teste semanal, que sobe um
+segundo banco enquanto o primeiro está em uso. A IA local precisa de outra
+máquina, ou de 8 GB a mais (seção "Inteligência artificial"). Revise estes
+números com a carga real do primeiro órgão: `situacao` mostra o disco, e o
+Grafana mostra a memória.
+
+**Backup fora da VM é obrigatório** numa instalação de órgão: `implantar` e
+`atualizar` recusam uma instalação sem `backup_remote`. Só a marcada como
+`instalacao_teste: true` sobe sem ele. Cada instalação tem a sua pasta lá
+fora, porque a retenção e o ensaio olham a pasta inteira, e o script recusa
+duas instalações com o mesmo destino. A chave privada `age` fica na máquina
+de quem opera, em `~/.config/scap/age/chave.txt` (ou em `SCAP_AGE_IDENTITY`),
+e no cofre de senhas. A pública vai em `backup_age_recipient`. O passo a
+passo do destino está em "Cópia fora da VM e verificação".
 
 ```bash
 # Criar a definição (a VM já existe: Terraform ou a do próprio órgão)
@@ -541,6 +568,49 @@ Os segredos da instalação de referência (`secrets.yml`, `secrets.vault.yml`)
 entram no Ansible como extra-vars e venceriam os de qualquer outra. Por
 isso `implantar` e `atualizar` rodam com `SEM_SEGREDOS_DO_REPO=1`: uma
 instalação dedicada só enxerga as próprias variáveis.
+
+**Painel da frota.** Entra por ssh em cada VM, sem alterar nada, e roda
+`scripts/situacao.sh`:
+
+```bash
+make instalacao ARGS="situacao"            # todas; ou ARGS="situacao pm_exemplo"
+```
+
+```text
+NOME     VERSÃO       SERVIÇOS BACKUP VERIF ENSAIO      DISCO ATENÇÃO
+pm_ex    sha-2de1f58  8/8      9h     2d    12d (12min) 23%
+cm_ex    sha-2de1f58  8/8      31h    2d    nunca       88%   backup ensaio disco
+```
+
+A coluna ATENÇÃO aponta o que precisa de cuidado:
+
+- versão diferente da gravada no inventário;
+- serviço parado ou `unhealthy`;
+- backup com mais de 26 horas;
+- verificação com mais de 8 dias;
+- falta da cópia de fora, ou ensaio com mais de 35 dias (não vale para a de teste);
+- disco a partir de 85%.
+
+O comando sai com 1 quando há algo, e assim serve num cron ou num alerta.
+
+**Ensaio de restauração.** Uma vez por mês, por instalação,
+restaure a cópia de fora:
+
+```bash
+make instalacao ARGS="ensaiar pm_exemplo"
+```
+
+O ensaio segue estes passos:
+
+1. A VM baixa a cópia cifrada mais recente.
+2. Esta máquina decifra a cópia com a chave privada e a devolve à VM pelo
+   ssh, só por canos, sem gravar em disco fora da VM.
+3. A VM a restaura num banco temporário (`restore.sh --verify`) e apaga a
+   pasta.
+
+O banco em uso não muda. O ensaio grava a hora e a duração em
+`.ultimo-ensaio`, e o painel mostra a duração: é o tempo mínimo para voltar
+o serviço de um órgão a partir da cópia de fora.
 
 ## Clientes (órgãos) na mesma instalação
 
