@@ -6,6 +6,7 @@ package tenancy
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/google/uuid"
 )
@@ -60,4 +61,18 @@ func Sistema(ctx context.Context) bool {
 // de números aleatórios do sistema falhar, e então não há o que fazer.
 func NovoID() uuid.UUID {
 	return uuid.Must(uuid.NewV7())
+}
+
+// ComClienteDoTexto põe no contexto o cliente informado num comando de
+// administração (-cliente <uuid>). Vazio deixa o contexto como está: com
+// um cliente só, o banco usa o único cliente como padrão.
+func ComClienteDoTexto(ctx context.Context, texto string) (context.Context, error) {
+	if texto == "" {
+		return ctx, nil
+	}
+	c, err := uuid.Parse(texto)
+	if err != nil || c == uuid.Nil {
+		return ctx, fmt.Errorf("-cliente precisa ser o id (uuid) do cliente: %q", texto)
+	}
+	return ComCliente(ctx, c), nil
 }

@@ -45,3 +45,20 @@ func TestBancoUnico(t *testing.T) {
 		t.Fatal("o banco único serve leitura e escrita")
 	}
 }
+
+func TestComClienteDoTexto(t *testing.T) {
+	bg := context.Background()
+	if ctx, err := ComClienteDoTexto(bg, ""); err != nil || ctx != bg {
+		t.Fatal("vazio mantém o contexto")
+	}
+	c := uuid.New()
+	ctx, err := ComClienteDoTexto(bg, c.String())
+	if got, ok := Cliente(ctx); err != nil || !ok || got != c {
+		t.Fatalf("com o cliente: %v %v", got, err)
+	}
+	for _, ruim := range []string{"x", uuid.Nil.String()} {
+		if _, err := ComClienteDoTexto(bg, ruim); err == nil {
+			t.Errorf("%q deveria ser recusado", ruim)
+		}
+	}
+}

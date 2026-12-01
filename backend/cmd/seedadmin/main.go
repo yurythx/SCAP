@@ -42,6 +42,7 @@ import (
 	"github.com/yurythx/scap/internal/platform/database"
 
 	"github.com/yurythx/scap/internal/platform/passwords"
+	"github.com/yurythx/scap/internal/platform/tenancy"
 )
 
 // passwordBytes: 18 bytes aleatórios (144 bits de entropia) codificados em
@@ -63,23 +64,28 @@ func main() {
 	// deixado vazio (o padrão), uma senha aleatória de verdade é gerada.
 	// Nunca documentado como o jeito recomendado de uso interativo.
 	password := flag.String("password", "", "senha a usar em vez de gerar uma aleatória (só para automação — ex.: CI de E2E)")
+	cliente := flag.String("cliente", "", "id do cliente (órgão) da conta; vazio = o único cliente da instalação")
 	flag.Parse()
 
-	if err := run(*username, *email, *displayName, *rolesCSV, *password); err != nil {
+	if err := run(*username, *email, *displayName, *rolesCSV, *password, *cliente); err != nil {
 		fmt.Fprintln(os.Stderr, "seedadmin:", err)
 		os.Exit(1)
 	}
 }
 
-func run(username, email, displayName, rolesCSV, passwordOverride string) error {
+func run(username, email, displayName, rolesCSV, passwordOverride, cliente string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
+	ctx, err := tenancy.ComClienteDoTexto(ctx, cliente)
+	if err != nil {
+		return err
+	}
 
 	dbCfg, err := config.LoadDatabase()
 	if err != nil {
 		return fmt.Errorf("load database config (DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD): %w", err)
 	}
-	pool, err := database.New(ctx, dbCfg)
+	pool, err := database.New(ctx, dbCfg, tenancy.PrepararPool)
 	if err != nil {
 		return fmt.Errorf("connect to database: %w", err)
 	}

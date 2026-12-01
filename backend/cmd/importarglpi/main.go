@@ -32,6 +32,7 @@ import (
 	"github.com/yurythx/scap/internal/modules/atendimento/infrastructure"
 	"github.com/yurythx/scap/internal/platform/config"
 	"github.com/yurythx/scap/internal/platform/database"
+	"github.com/yurythx/scap/internal/platform/tenancy"
 )
 
 // opcoes é o que a linha de comando e o ambiente dizem.
@@ -43,6 +44,7 @@ type opcoes struct {
 	gravar                   bool
 	fuso                     *time.Location
 	pagina                   int
+	cliente                  string // id do cliente (órgão); vazio = o único
 }
 
 func main() {
@@ -64,11 +66,12 @@ func ler(args []string, env func(string) string) (opcoes, error) {
 	fuso := fs.String("fuso", "America/Sao_Paulo", "fuso das datas do GLPI")
 	pagina := fs.Int("pagina", glpi.PaginaPadrao, "chamados por página da API")
 	mapa := fs.String("mapa", "", "tabela de-para revisada (CSV com ;): categoria -> oferta, unidade e prioridade (ADR 075)")
+	cliente := fs.String("cliente", "", "id do cliente (órgão) que recebe a importação; vazio = o único cliente")
 	if err := fs.Parse(args); err != nil {
 		return opcoes{}, err
 	}
 	op := opcoes{url: env("GLPI_URL"), appToken: env("GLPI_APP_TOKEN"), userToken: env("GLPI_USER_TOKEN"),
-		login: env("GLPI_LOGIN"), senha: env("GLPI_PASSWORD"), perfil: env("GLPI_PERFIL"), mapa: *mapa, gravar: *gravar, pagina: *pagina}
+		login: env("GLPI_LOGIN"), senha: env("GLPI_PASSWORD"), perfil: env("GLPI_PERFIL"), mapa: *mapa, gravar: *gravar, pagina: *pagina, cliente: *cliente}
 	if op.url == "" || (op.userToken == "" && (op.login == "" || op.senha == "")) {
 		return opcoes{}, errors.New("defina GLPI_URL e GLPI_USER_TOKEN, ou GLPI_LOGIN e GLPI_PASSWORD (e GLPI_APP_TOKEN, se o GLPI pedir)")
 	}
@@ -88,11 +91,15 @@ func ler(args []string, env func(string) string) (opcoes, error) {
 }
 
 func rodar(ctx context.Context, op opcoes, saida io.Writer) error {
+	ctx, err := tenancy.ComClienteDoTexto(ctx, op.cliente)
+	if err != nil {
+		return err
+	}
 	dbCfg, err := config.LoadDatabase()
 	if err != nil {
 		return fmt.Errorf("configuração do banco (DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD): %w", err)
 	}
-	pool, err := database.New(ctx, dbCfg)
+	pool, err := database.New(ctx, dbCfg, tenancy.PrepararPool)
 	if err != nil {
 		return err
 	}
