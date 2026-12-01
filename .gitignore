@@ -97,3 +97,6 @@ deploy/iam/
 docs/fazenda/
 # Segredos de clientes OIDC (ex.: keycloak_scap_client.secret)
 secrets/*.secret
+
+# Saída da suíte local (scripts de CI)
+backend/test-full.log
