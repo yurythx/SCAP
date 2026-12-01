@@ -21,19 +21,18 @@ import (
 
 // ClienteCadastrado é uma linha do controle, para a listagem.
 type ClienteCadastrado struct {
-	ID         uuid.UUID `json:"id"`
-	Nome       string    `json:"nome"`
-	Ativo      bool      `json:"ativo"`
-	Hosts      []string  `json:"hosts"`
-	EmissorSSO string    `json:"emissor_sso,omitempty"`
-	CriadoEm   time.Time `json:"criado_em"`
+	ID       uuid.UUID `json:"id"`
+	Nome     string    `json:"nome"`
+	Ativo    bool      `json:"ativo"`
+	Hosts    []string  `json:"hosts"`
+	CriadoEm time.Time `json:"criado_em"`
 }
 
 // Provisionar cria o cliente com os domínios e o realm do SSO, e copia do
 // primeiro cliente os dados de produto (controle.provisionar_cliente).
-func Provisionar(ctx context.Context, db *pgxpool.Pool, nome string, hosts []string, emissorSSO string) (uuid.UUID, error) {
+func Provisionar(ctx context.Context, db *pgxpool.Pool, nome string, hosts []string) (uuid.UUID, error) {
 	var id uuid.UUID
-	err := db.QueryRow(ComoSistema(ctx), `SELECT controle.provisionar_cliente($1, $2, $3)`, nome, hosts, emissorSSO).Scan(&id)
+	err := db.QueryRow(ComoSistema(ctx), `SELECT controle.provisionar_cliente($1, $2)`, nome, hosts).Scan(&id)
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("provisionar o cliente: %w", err)
 	}
@@ -55,13 +54,13 @@ func AdicionarDominio(ctx context.Context, db *pgxpool.Pool, cliente uuid.UUID, 
 func ListarClientes(ctx context.Context, db *pgxpool.Pool) ([]ClienteCadastrado, error) {
 	// O erro da consulta chega pelo CollectRows (o pgx o adia para as linhas).
 	rows, _ := db.Query(ComoSistema(ctx), `
-SELECT c.id, c.nome, c.ativo, coalesce(c.emissor_sso, ''), c.created_at,
+SELECT c.id, c.nome, c.ativo, c.created_at,
        coalesce(array_agg(d.host ORDER BY d.host) FILTER (WHERE d.host IS NOT NULL), '{}')
   FROM controle.clientes c LEFT JOIN controle.dominios d ON d.cliente_id = c.id
  GROUP BY c.id ORDER BY c.created_at, c.id`)
 	lista, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (ClienteCadastrado, error) {
 		var c ClienteCadastrado
-		return c, r.Scan(&c.ID, &c.Nome, &c.Ativo, &c.EmissorSSO, &c.CriadoEm, &c.Hosts)
+		return c, r.Scan(&c.ID, &c.Nome, &c.Ativo, &c.CriadoEm, &c.Hosts)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("listar os clientes: %w", err)
@@ -162,9 +161,9 @@ func ApagarCliente(ctx context.Context, db *pgxpool.Pool, cliente uuid.UUID, con
 	return n, nil
 }
 
-// ImportarCliente recria num banco (o mesmo, depois de apagado, ou outro,
-// para um silo) o cliente exportado em dir por ExportarCliente: a ficha no
-// controle (mesmo id, roteamento e domínios) e as linhas de cada tabela,
+// ImportarCliente recria num banco (o mesmo, depois de apagado, ou o de
+// outra instalação) o cliente exportado em dir por ExportarCliente: a ficha
+// no controle (mesmo id e domínios) e as linhas de cada tabela,
 // pelas colunas do cabeçalho do CSV. Tudo numa transação, com gatilhos e
 // chaves estrangeiras suspensos só nela (a trilha volta com os hashes
 // originais); antes de confirmar, confere que cada tabela tem do cliente
@@ -190,10 +189,8 @@ func ImportarCliente(ctx context.Context, db *pgxpool.Pool, dir string) (map[str
 		if _, err := tx.Exec(ctx, `SET LOCAL session_replication_role = replica`); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `WITH novo AS (
-				INSERT INTO controle.clientes (id, nome, ativo, emissor_sso) VALUES ($1, $2, $3, nullif($4, '')) RETURNING id)
-			INSERT INTO controle.roteamento (cliente_id) SELECT id FROM novo`,
-			c.ID, c.Nome, c.Ativo, c.EmissorSSO); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO controle.clientes (id, nome, ativo) VALUES ($1, $2, $3)`,
+			c.ID, c.Nome, c.Ativo); err != nil {
 			return fmt.Errorf("o cliente %s: %w", c.ID, err)
 		}
 		for _, h := range c.Hosts {

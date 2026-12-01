@@ -179,11 +179,11 @@ func quebraControle(t *testing.T, _ *config.Config) {
 	t.Helper()
 	db := testDeps(t).DB
 	ctx := context.Background()
-	if _, err := db.Exec(ctx, `ALTER TABLE controle.roteamento RENAME TO roteamento_quebrado`); err != nil {
+	if _, err := db.Exec(ctx, `ALTER TABLE controle.dominios RENAME TO dominios_quebrado`); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = db.Exec(ctx, `ALTER TABLE controle.roteamento_quebrado RENAME TO roteamento`)
+		_, _ = db.Exec(ctx, `ALTER TABLE controle.dominios_quebrado RENAME TO dominios`)
 	})
 }
 

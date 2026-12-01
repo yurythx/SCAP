@@ -86,9 +86,8 @@ type Dependencies struct {
 	TrustedProxies []*net.IPNet
 	Kernel         *kernel.Kernel
 	// Clientes resolve o cliente da requisição pelo host, com o mapa do
-	// schema controle em cache (ADR 093); Bancos entrega o banco dele.
+	// schema controle em cache (ADR 093).
 	Clientes *tenancy.Resolver
-	Bancos   tenancy.Provider
 	// Credencial reconhece o bearer da máquina (ativos:reportar). Nil
 	// recusa esse token e o JWT segue valendo.
 	Credencial auth.Credencial
@@ -129,7 +128,6 @@ func build(ctx context.Context, cfg *config.Config, component string) (*Dependen
 		return fail("connect database", err)
 	}
 	d.closers = append(d.closers, d.DB.Close)
-	d.Bancos = tenancy.BancoUnico{Pool: d.DB}
 	d.Clientes = tenancy.NovoResolver(d.DB, logger)
 	if err := d.Clientes.Carregar(ctx); err != nil {
 		return fail("carregar os clientes", err)

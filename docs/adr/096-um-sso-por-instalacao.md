@@ -27,7 +27,11 @@ O ADR 087 já dizia que a instalação usa o SSO do próprio órgão, com um cli
    2. **Um Keycloak dentro da instalação:** para o órgão sem SSO, na mesma VM, com o banco no Postgres da instalação e o realm importado na criação. Ele federa o AD ou LDAP do órgão, se houver, e tem o gov.br como provedor de identidade (0.9). Entra no backup, na atualização e no painel como qualquer outro serviço.
    3. **Nunca um Keycloak central nosso** com um realm por órgão: ele cairia junto para todos os órgãos e juntaria as contas de todos num lugar só. Também não se devolveria a um órgão no fim do contrato com o resto da instalação.
 3. **O login local continua como contingência** (`localauth`, [ADR 003](003-local-auth-rsa-hardening.md)): administrador de emergência quando o SSO estiver fora do ar, e instalação pequena que ainda não ligou o SSO.
-4. **O realm por cliente fica congelado.** A validação por `emissor_sso` continua no código e funciona, mas só serve ao modo compartilhado opcional. Não entra trabalho novo nela, e o login do frontend em vários realms sai do roadmap. A remoção do código fica para uma limpeza, com a confirmação do responsável pelo produto.
+4. **Sai o realm por cliente.** Com a confirmação do responsável pelo produto (2026-12-01), a migração 000088 removeu:
+   - **o realm por cliente:** a coluna `controle.clientes.emissor_sso`, os verificadores de vários realms na API e o parâmetro `-emissor` do comando `clientes`;
+   - **o roteamento entre bancos:** a tabela `controle.roteamento`, o `Provider` de banco por cliente e a janela só leitura.
+
+   O login do frontend em vários realms sai do roadmap. A sessão local continua amarrada ao cliente. Um token do Keycloak vale em qualquer cliente da instalação, porque o verificador só aceita o emissor dela.
 5. **A configuração do SSO pela tela** (`keycloakconfig`, operador da plataforma) continua. Ela configura o único SSO da instalação.
 
 ## Consequências

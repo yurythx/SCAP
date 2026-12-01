@@ -109,22 +109,17 @@ func OptionalAuthentication(verifier *Verifier, enrich Enricher) func(http.Handl
 	}
 }
 
-// doCliente diz se a identidade vale no cliente da requisição (ADR 093,
-// item 13). A sessão local leva o cliente no token; a do Keycloak vale se o
-// emissor é o realm do cliente (ou, sem realm próprio, o da instalação, que
-// é o único que o verificador aceita). Sem cliente no contexto (fora do
-// /api/v1), não há o que conferir.
+// doCliente diz se a identidade vale no cliente da requisição. A sessão
+// local leva o cliente no token. A do Keycloak vale em qualquer cliente da
+// instalação: o SSO é um só (ADR 096) e o verificador só aceita o emissor
+// dela. Sem cliente no contexto (fora do /api/v1), não há o que conferir.
 func doCliente(ctx context.Context, identity Identity) bool {
 	esperado, ok := tenancy.Cliente(ctx)
 	if !ok {
 		return true
 	}
-	switch identity.Source {
-	case SourceLocal:
+	if identity.Source == SourceLocal {
 		return identity.Cliente == esperado
-	case SourceKeycloak:
-		emissor := tenancy.Emissor(ctx)
-		return emissor == "" || emissor == identity.Emissor
 	}
 	return true
 }

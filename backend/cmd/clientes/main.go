@@ -1,7 +1,7 @@
 // Command clientes administra os clientes (órgãos) da instalação (ADR 093).
 //
 //	clientes listar
-//	clientes criar   -nome "Prefeitura de X" -host x.scap.gov.br [-host ...] [-emissor https://sso/realms/x]
+//	clientes criar   -nome "Prefeitura de X" -host x.scap.gov.br [-host ...]
 //	clientes dominio -id <uuid> -host outro.scap.gov.br
 //	clientes exportar -id <uuid> -dir /caminho
 //	clientes importar -dir /caminho   (recria o cliente exportado; confere os totais)
@@ -67,21 +67,20 @@ func run(args []string) error {
 			return err
 		}
 		w := tabwriter.NewWriter(os.Stdout, 0, 2, 2, ' ', 0)
-		fmt.Fprintln(w, "ID\tNOME\tATIVO\tDOMÍNIOS\tSSO")
+		fmt.Fprintln(w, "ID\tNOME\tATIVO\tDOMÍNIOS")
 		for _, c := range lista {
-			fmt.Fprintf(w, "%s\t%s\t%v\t%s\t%s\n", c.ID, c.Nome, c.Ativo, strings.Join(c.Hosts, ","), c.EmissorSSO)
+			fmt.Fprintf(w, "%s\t%s\t%v\t%s\n", c.ID, c.Nome, c.Ativo, strings.Join(c.Hosts, ","))
 		}
 		return w.Flush()
 
 	case "criar":
 		var hs hosts
 		nome := fs.String("nome", "", "nome do órgão")
-		emissor := fs.String("emissor", "", "emissor do SSO (realm do Keycloak); vazio = o da instalação")
 		fs.Var(&hs, "host", "domínio do órgão (repita para vários)")
 		if err := fs.Parse(resto); err != nil {
 			return err
 		}
-		id, err := tenancy.Provisionar(ctx, pool, *nome, hs, *emissor)
+		id, err := tenancy.Provisionar(ctx, pool, *nome, hs)
 		if err != nil {
 			return err
 		}

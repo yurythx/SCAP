@@ -37,9 +37,6 @@ func clienteExtra(t *testing.T, pool *pgxpool.Pool, hosts ...string) uuid.UUID {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM controle.clientes WHERE id = $1`, id) })
-	if _, err := pool.Exec(ctx, `INSERT INTO controle.roteamento (cliente_id) VALUES ($1)`, id); err != nil {
-		t.Fatal(err)
-	}
 	for _, h := range hosts {
 		if _, err := pool.Exec(ctx, `INSERT INTO controle.dominios (host, cliente_id) VALUES ($1, $2)`, h, id); err != nil {
 			t.Fatal(err)
@@ -68,7 +65,7 @@ func TestClienteUnicoAtendeQualquerHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	d, ok := r.PorHost("scap.exemplo.gov.br")
-	if !ok || d.Cliente == uuid.Nil || d.Banco != "principal" || d.SomenteLeitura || !d.Unico {
+	if !ok || d.Cliente == uuid.Nil || !d.Unico {
 		t.Fatalf("o cliente principal atende tudo: %+v %v", d, ok)
 	}
 	if c := r.Clientes(); len(c) != 1 || c[0] != d.Cliente {
@@ -94,17 +91,11 @@ func TestClienteUnicoAtendeQualquerHost(t *testing.T) {
 func TestVariosClientesPeloHost(t *testing.T) {
 	r, pool := resolverDeTeste(t)
 	outro := clienteExtra(t, pool, "orgao-b.scap.test")
-	if _, err := pool.Exec(context.Background(), `UPDATE controle.roteamento SET somente_leitura = true WHERE cliente_id = $1`, outro); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := pool.Exec(context.Background(), `UPDATE controle.clientes SET emissor_sso = 'https://sso.b.test/realms/b' WHERE id = $1`, outro); err != nil {
-		t.Fatal(err)
-	}
 	if err := r.Carregar(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	d, ok := r.PorHost(" ORGAO-B.scap.test:443 ")
-	if !ok || d.Cliente != outro || !d.SomenteLeitura || d.EmissorSSO != "https://sso.b.test/realms/b" || d.Unico {
+	if !ok || d.Cliente != outro || d.Unico {
 		t.Fatalf("host com porta e maiúsculas: %+v %v", d, ok)
 	}
 	if _, ok := r.PorHost("desconhecido.scap.test"); ok {

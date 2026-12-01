@@ -20,10 +20,10 @@ func TestCicloDeVidaDoCliente(t *testing.T) {
 	ctx := context.Background()
 	const nome = "Prefeitura do teste de provisionamento"
 
-	if _, err := Provisionar(ctx, pool, "  ", nil, ""); err == nil {
+	if _, err := Provisionar(ctx, pool, "  ", nil); err == nil {
 		t.Fatal("sem nome não se provisiona")
 	}
-	id, err := Provisionar(ctx, pool, nome, []string{"Prov.SCAP.test", "prov.scap.test"}, "https://sso.prov/realms/p")
+	id, err := Provisionar(ctx, pool, nome, []string{"Prov.SCAP.test", "prov.scap.test"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestCicloDeVidaDoCliente(t *testing.T) {
 	}
 	i := slices.IndexFunc(lista, func(c ClienteCadastrado) bool { return c.ID == id })
 	if i < 0 || lista[i].Nome != nome || !slices.Equal(lista[i].Hosts, []string{"outro.prov.scap.test", "prov.scap.test"}) ||
-		lista[i].EmissorSSO != "https://sso.prov/realms/p" || !lista[i].Ativo || i == 0 {
+		!lista[i].Ativo || i == 0 {
 		t.Fatalf("o cliente novo na lista, depois do primeiro: %+v", lista)
 	}
 	var perfis int

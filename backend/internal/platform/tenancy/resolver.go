@@ -17,20 +17,16 @@ import (
 // Canal do NOTIFY disparado pelos gatilhos do schema controle.
 const canalControle = "controle_alterado"
 
-// Destino é para onde vai a requisição de um cliente.
+// Destino é o cliente de uma requisição.
 type Destino struct {
-	Cliente        uuid.UUID
-	Banco          string
-	SomenteLeitura bool
-	// EmissorSSO é o realm do Keycloak do cliente; vazio = o da instalação.
-	EmissorSSO string
+	Cliente uuid.UUID
 	// Unico: a instalação tem um cliente só (órgão único ou implantação
 	// própria); o administrador dele é também o operador da plataforma.
 	Unico bool
 }
 
-// Resolver guarda em memória o mapa do schema controle (host → cliente →
-// banco): nenhuma requisição consulta o banco para saber de quem é. Uma
+// Resolver guarda em memória o mapa do schema controle (host → cliente):
+// nenhuma requisição consulta o banco para saber de quem é. Uma
 // mudança no mapa chega por NOTIFY e recarrega o cache (ADR 093).
 type Resolver struct {
 	pool       *pgxpool.Pool
@@ -53,13 +49,12 @@ func NovoResolver(pool *pgxpool.Pool, logger *slog.Logger) *Resolver {
 }
 
 const sqlMapa = `
-SELECT c.id, r.banco, r.somente_leitura, coalesce(c.emissor_sso, ''),
+SELECT c.id,
        coalesce(array_agg(d.host ORDER BY d.host) FILTER (WHERE d.host IS NOT NULL), '{}')
   FROM controle.clientes c
-  JOIN controle.roteamento r ON r.cliente_id = c.id
   LEFT JOIN controle.dominios d ON d.cliente_id = c.id
  WHERE c.ativo
- GROUP BY c.id, r.banco, r.somente_leitura, c.emissor_sso`
+ GROUP BY c.id`
 
 // linhaDoMapa é uma linha de sqlMapa.
 type linhaDoMapa struct {
@@ -75,7 +70,7 @@ func (r *Resolver) Carregar(ctx context.Context) error {
 	}
 	linhas, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (linhaDoMapa, error) {
 		var l linhaDoMapa
-		err := row.Scan(&l.Cliente, &l.Banco, &l.SomenteLeitura, &l.EmissorSSO, &l.Hosts)
+		err := row.Scan(&l.Cliente, &l.Hosts)
 		return l, err
 	})
 	if err != nil {
@@ -89,8 +84,8 @@ func (r *Resolver) Carregar(ctx context.Context) error {
 			porHost[h] = l.Destino
 		}
 	}
-	// Com um cliente só, qualquer host entra nele: é a instalação de um
-	// órgão (ou o começo do SaaS), que não precisa cadastrar domínio.
+	// Com um cliente só, qualquer host entra nele: é a instalação dedicada
+	// de um órgão (ADR 094), que não precisa cadastrar domínio.
 	var unico *Destino
 	if len(linhas) == 1 {
 		linhas[0].Unico = true

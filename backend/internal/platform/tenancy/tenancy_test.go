@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func TestContextoDoCliente(t *testing.T) {
@@ -19,9 +18,6 @@ func TestContextoDoCliente(t *testing.T) {
 	c := uuid.New()
 	if got, ok := Cliente(ComCliente(ctx, c)); !ok || got != c {
 		t.Fatalf("cliente = %v %v", got, ok)
-	}
-	if Emissor(ctx) != "" || Emissor(ComEmissor(ctx, "https://sso/realms/a")) != "https://sso/realms/a" {
-		t.Fatal("emissor do SSO no contexto")
 	}
 	if InstalacaoDeUmCliente(ctx) || !InstalacaoDeUmCliente(ComInstalacaoDeUmCliente(ctx, true)) {
 		t.Fatal("instalação de um cliente só quando marcada")
@@ -38,14 +34,6 @@ func TestNovoIDEhVersao7EOrdenado(t *testing.T) {
 	}
 	if a.String() >= b.String() {
 		t.Fatalf("UUIDv7 em ordem de criação: %s >= %s", a, b)
-	}
-}
-
-func TestBancoUnico(t *testing.T) {
-	p := &pgxpool.Pool{}
-	b := BancoUnico{Pool: p}
-	if b.Write(context.Background()) != p || b.Read(context.Background()) != p {
-		t.Fatal("o banco único serve leitura e escrita")
 	}
 }
 

@@ -1,7 +1,8 @@
-// Package tenancy é o multicliente da plataforma (ADR 089 e ADR 093): o
+// Package tenancy é o cliente da plataforma (ADR 089 e ADR 093): o
 // cliente da requisição no contexto, a variável de conexão que as
-// políticas de RLS leem, a escolha do banco do cliente (pool ou silo) e a
-// resolução do cliente pelo host, com o mapa do schema controle em cache.
+// políticas de RLS leem e a resolução do cliente pelo host, com o mapa do
+// schema controle em cache. Numa instalação dedicada (ADR 094) há um
+// cliente só, e o RLS por cliente é a segunda barreira.
 package tenancy
 
 import (
@@ -16,7 +17,6 @@ type ctxKey int
 const (
 	clienteKey ctxKey = iota
 	sistemaKey
-	emissorKey
 	unicoKey
 )
 
@@ -30,18 +30,6 @@ func ComCliente(ctx context.Context, cliente uuid.UUID) context.Context {
 func Cliente(ctx context.Context) (uuid.UUID, bool) {
 	c, ok := ctx.Value(clienteKey).(uuid.UUID)
 	return c, ok && c != uuid.Nil
-}
-
-// ComEmissor guarda o emissor do SSO do cliente da requisição (o realm do
-// Keycloak dele); vazio = o emissor da instalação.
-func ComEmissor(ctx context.Context, emissor string) context.Context {
-	return context.WithValue(ctx, emissorKey, emissor)
-}
-
-// Emissor devolve o emissor do SSO do cliente da requisição.
-func Emissor(ctx context.Context) string {
-	e, _ := ctx.Value(emissorKey).(string)
-	return e
 }
 
 // ComInstalacaoDeUmCliente marca a requisição de uma instalação com um

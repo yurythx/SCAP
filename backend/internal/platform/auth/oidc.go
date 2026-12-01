@@ -3,20 +3,13 @@ package auth
 import (
 	"context"
 	"fmt"
-	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 
 	"github.com/yurythx/scap/internal/platform/config"
-	"github.com/yurythx/scap/internal/platform/tenancy"
 )
-
-// esperaRealmFora é quanto tempo um realm de cliente que falhou no
-// discovery fica sem nova tentativa: um realm fora do ar não segura cada
-// requisição do cliente pelos 10s do discovery.
-var esperaRealmFora = 30 * time.Second
 
 // discoveryTimeout limita quanto tempo NewVerifier espera pelo documento
 // de discovery OIDC. Sem um teto, um issuer configurado errado (DNS que
@@ -33,16 +26,6 @@ const discoveryTimeout = 10 * time.Second
 type verifierState struct {
 	idTokenVerifier *oidc.IDTokenVerifier
 	clientID        string
-	issuer          string
-	audience        string
-}
-
-// realmDoCliente é o verificador do realm de um cliente (ADR 093), ou a
-// falha do discovery dele com a hora em que pode ser tentado de novo.
-type realmDoCliente struct {
-	verifier *oidc.IDTokenVerifier
-	falha    error
-	ate      time.Time
 }
 
 // Verifier valida access tokens contra o realm do Keycloak configurado
@@ -62,12 +45,6 @@ type realmDoCliente struct {
 type Verifier struct {
 	state       atomic.Pointer[verifierState]
 	localSigner *LocalSigner
-
-	// realms guarda os verificadores dos realms dos clientes. O emissor vem
-	// sempre do controle (o middleware de cliente põe no contexto), nunca
-	// do iss do token: um token não escolhe contra quem é validado.
-	realmsMu sync.Mutex
-	realms   map[string]realmDoCliente
 }
 
 // buildState faz o discovery OIDC contra cfg.IssuerURL e monta o
@@ -77,7 +54,7 @@ type Verifier struct {
 // abaixo, feita por quem chama (NewVerifier no boot, Reload em runtime).
 func buildState(ctx context.Context, cfg config.KeycloakConfig, maxAttempts int) (*verifierState, error) {
 	if cfg.IssuerURL == "" {
-		return &verifierState{idTokenVerifier: nil, clientID: cfg.ClientID, audience: cfg.Audience}, nil
+		return &verifierState{idTokenVerifier: nil, clientID: cfg.ClientID}, nil
 	}
 
 	if maxAttempts <= 0 {
@@ -92,7 +69,7 @@ func buildState(ctx context.Context, cfg config.KeycloakConfig, maxAttempts int)
 
 		if err == nil {
 			return &verifierState{idTokenVerifier: verificadorDo(ctx, provider, cfg.Audience),
-				clientID: cfg.ClientID, issuer: cfg.IssuerURL, audience: cfg.Audience}, nil
+				clientID: cfg.ClientID}, nil
 		}
 
 		lastErr = err
@@ -121,32 +98,6 @@ func verificadorDo(ctx context.Context, provider *oidc.Provider, audience string
 		ClientID:             audience,
 		SupportedSigningAlgs: []string{oidc.RS256, oidc.RS384, oidc.RS512, oidc.ES256},
 	})
-}
-
-// verificadorDoRealm devolve o verificador do realm de um cliente (ADR
-// 093), descoberto na primeira vez e guardado. O realm usa o mesmo client
-// e a mesma audiência da instalação. Um discovery que falha fica guardado
-// por esperaRealmFora.
-func (v *Verifier) verificadorDoRealm(ctx context.Context, emissor, audience string) (*oidc.IDTokenVerifier, error) {
-	v.realmsMu.Lock()
-	defer v.realmsMu.Unlock()
-	if r, ok := v.realms[emissor]; ok && (r.verifier != nil || time.Now().Before(r.ate)) {
-		return r.verifier, r.falha
-	}
-	if v.realms == nil {
-		v.realms = map[string]realmDoCliente{}
-	}
-	discovery, cancel := context.WithTimeout(context.WithoutCancel(ctx), discoveryTimeout)
-	defer cancel()
-	provider, err := oidc.NewProvider(discovery, emissor)
-	if err != nil {
-		falha := fmt.Errorf("auth: discovery do realm do cliente %q: %w", emissor, err)
-		v.realms[emissor] = realmDoCliente{falha: falha, ate: time.Now().Add(esperaRealmFora)}
-		return nil, falha
-	}
-	r := realmDoCliente{verifier: verificadorDo(context.WithoutCancel(ctx), provider, audience)}
-	v.realms[emissor] = r
-	return r.verifier, nil
 }
 
 // NewVerifier faz o discovery OIDC contra cfg.IssuerURL. Falha rápido
@@ -213,13 +164,10 @@ func (v *Verifier) Verify(ctx context.Context, rawToken string) (Identity, error
 	// idTokenVerifier de uma geração com o clientID de outra).
 	state := v.state.Load()
 
-	// Cliente com realm próprio (o emissor vem do controle, pelo contexto):
-	// o token do Keycloak é validado contra o realm dele, não o da instalação.
+	// Um SSO por instalação (ADR 096): o token do Keycloak só vale se for
+	// do emissor configurado.
 	verifier := state.idTokenVerifier
 	var keycloakErr error
-	if emissor := tenancy.Emissor(ctx); emissor != "" && emissor != state.issuer {
-		verifier, keycloakErr = v.verificadorDoRealm(ctx, emissor, state.audience)
-	}
 	if verifier != nil {
 		token, err := verifier.Verify(ctx, rawToken)
 		if err == nil {
@@ -227,9 +175,7 @@ func (v *Verifier) Verify(ctx context.Context, rawToken string) (Identity, error
 			if err := token.Claims(&claims); err != nil {
 				return Identity{}, fmt.Errorf("auth: decode token claims: %w", err)
 			}
-			identity := claims.toIdentity(state.clientID)
-			identity.Emissor = token.Issuer
-			return identity, nil
+			return claims.toIdentity(state.clientID), nil
 		}
 		keycloakErr = err
 	}

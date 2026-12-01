@@ -92,7 +92,7 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
 
 | # | Entrega | Detalhe | Critério de pronto |
 |---|---|---|---|
-| 0.1 | **Clientes, entidades e isolamento** ([ADR 089](adr/089-publico-e-modelo-de-cliente.md) e [ADR 093](adr/093-pool-e-silo-com-roteamento-por-cliente.md), revistos pelos ADRs 094 e 096) | **Hierarquia:** Cliente > Entidade (prefeitura, fundo, autarquia, RPPS ou o órgão único) > Unidade > Departamento. Numa instalação há um cliente, o contratante, com as suas entidades. O município do IBGE é atributo do cliente e da entidade. **Isolamento:** `cliente_id` com RLS estrito em toda tabela de negócio, como segunda barreira, e `entidade_id` onde a entidade separa os dados (numeração, folha, orçamento). Escopo e herança do ADR 013 por cima. **Modo compartilhado:** o roteamento por banco, a resolução do cliente pelo domínio e o realm por cliente funcionam, mas ficam para esse modo opcional, sem trabalho novo | Teste automático de vazamento em todo repositório; papel do banco da aplicação sem `BYPASSRLS`; exportar e reimportar um cliente confere os totais (é também a devolução dos dados no fim do contrato) |
+| 0.1 | **Clientes, entidades e isolamento** ([ADR 089](adr/089-publico-e-modelo-de-cliente.md) e [ADR 093](adr/093-pool-e-silo-com-roteamento-por-cliente.md), revistos pelos ADRs 094 e 096) | **Hierarquia:** Cliente > Entidade (prefeitura, fundo, autarquia, RPPS ou o órgão único) > Unidade > Departamento. Numa instalação há um cliente, o contratante, com as suas entidades. O município do IBGE é atributo do cliente e da entidade. **Isolamento:** `cliente_id` com RLS estrito em toda tabela de negócio, como segunda barreira, e `entidade_id` onde a entidade separa os dados (numeração, folha, orçamento). Escopo e herança do ADR 013 por cima. **Removidos (ADR 096, migração 000088):** o realm do Keycloak por cliente e o roteamento do cliente entre bancos. A resolução do cliente pelo domínio continua e ainda permite o modo compartilhado, com o SSO da instalação | Teste automático de vazamento em todo repositório; papel do banco da aplicação sem `BYPASSRLS`; exportar e reimportar um cliente confere os totais (é também a devolução dos dados no fim do contrato) |
 | 0.2 | **Configuração da instalação e do órgão** ([ADR 095](adr/095-fuso-e-calendario-da-instalacao.md)) | **Da instalação** (Ansible): fuso, domínio e SSO. **Do órgão** (no banco, pela tela): marca e white-label (já existe o `branding`), calendário de feriados (os nacionais calculados; os estaduais e municipais cadastrados, com abrangência por unidade), numeração por série, exercício e entidade, modelos de documento e parâmetros por módulo | Nenhum fuso, feriado ou nome de órgão no código; duas instalações com marca, feriados e numeração diferentes, saídas da mesma imagem |
 | 0.3 | **Cadastro único de pessoas** | Pessoa física e jurídica com validação de CPF e CNPJ, endereço com CEP e município do IBGE, contatos e papéis (servidor, fornecedor, contribuinte, cidadão). LGPD: base legal, máscara e anonimização reaproveitando o `lgpd` | Um registro serve a protocolo, compras e RH |
 | 0.4 | **Tabelas nacionais** | Municípios e UFs do IBGE, CBO, CNAE, PCASP e naturezas de receita e despesa (por exercício), bancos (Febraban). Os feriados nacionais já são calculados ([ADR 095](adr/095-fuso-e-calendario-da-instalacao.md)) | Carga versionada por exercício, que chega a cada instalação com a versão e sem migração de código |
@@ -133,11 +133,15 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
   - a medição de conexões sem cliente;
   - a ferramenta de clientes (provisionar, domínio, exportar, importar com conferência dos totais, apagar);
   - o operador da plataforma (papel `scap-plataforma`) para SSO, SIEM e módulos;
-  - o realm por cliente na API;
   - o CI rodando a suíte também com o papel da aplicação.
 - **Falta:**
   - **`entidade_id` nas tabelas de negócio:** chega com a 0.2.
-- **Congelado (ADRs 094 e 096):** o realm por cliente na API (`controle.clientes.emissor_sso`) e o login com vários realms no frontend. Os dois servem só ao modo compartilhado. O padrão é um emissor por instalação (`KEYCLOAK_ISSUER_URL`). Remover esse código pede a confirmação do responsável pelo produto.
+- **Removido em 2026-12-01 (ADR 096, migração 000088):**
+  - o realm por cliente (`controle.clientes.emissor_sso` e os verificadores de vários realms na API);
+  - o roteamento entre bancos (`controle.roteamento`, o `Provider` e a janela só leitura);
+  - o login com vários realms no frontend, que já tinha saído do roadmap.
+
+  Cada instalação tem um emissor (`KEYCLOAK_ISSUER_URL`).
 
 **Andamento da 0.10 (2026-12-01).** Veja a seção "Instalações dedicadas" do [DEPLOY.md](DEPLOY.md).
 
@@ -299,7 +303,6 @@ Aplicativo de celular (o PWA já existe), relatórios pelo gerador da 0.7 e impo
 3. Destino do módulo `fazenda`.
 4. Hospedagem: provedor no Brasil para as instalações hospedadas por nós (o modelo, instalação dedicada, foi decidido no ADR 094).
 5. Órgão pequeno sem SSO: sempre o Keycloak da instalação, ou o login local até ele pedir SSO (o ADR 096 permite os dois).
-6. Remover o código do realm por cliente e do roteamento entre bancos, ou mantê-lo para o modo compartilhado.
 
 **Decididas em 2026-11-30:** chefia na estrutura e motor de fluxo (ADRs 090 e 091); banco em pool e silo com RLS e roteamento por cliente (ADR 093, com o modelo padrão revisto pelo 094); público com prefeitura e órgão único (ADR 089); folha no produto (ADR 092); Pessoas antes de compras e finanças (seção 6); módulos herdados ativáveis por instalação (ADR 088).
 

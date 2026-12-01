@@ -104,7 +104,6 @@ func testDeps(t *testing.T) *Dependencies {
 			Lockout: ratelimit.NewLockout(rdb, 5, time.Minute, time.Hour),
 		},
 	}
-	d.Bancos = tenancy.BancoUnico{Pool: pool}
 	d.Clientes = tenancy.NovoResolver(pool, logger)
 	if err := d.Clientes.Carregar(context.Background()); err != nil {
 		t.Fatal(err)

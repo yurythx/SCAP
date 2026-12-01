@@ -16,25 +16,23 @@ import (
 	"github.com/yurythx/scap/internal/platform/tenancy"
 )
 
-// A sessão só vale no cliente da requisição (ADR 093, item 13).
+// A sessão local só vale no cliente da requisição; a do Keycloak vale em
+// qualquer cliente da instalação, que tem um SSO só (ADR 096).
 func TestDoCliente(t *testing.T) {
 	a, b := uuid.New(), uuid.New()
 	bg := context.Background()
-	noA := tenancy.ComEmissor(tenancy.ComCliente(bg, a), "")
-	noAComRealm := tenancy.ComEmissor(tenancy.ComCliente(bg, a), "https://sso.a.gov.br/realms/a")
+	noA := tenancy.ComCliente(bg, a)
 	for nome, c := range map[string]struct {
 		ctx  context.Context
 		id   Identity
 		quer bool
 	}{
-		"sem cliente na requisição":       {bg, Identity{Source: SourceLocal}, true},
-		"sessão local do mesmo cliente":   {noA, Identity{Source: SourceLocal, Cliente: a}, true},
-		"sessão local de outro cliente":   {noA, Identity{Source: SourceLocal, Cliente: b}, false},
-		"sessão local sem cliente":        {noA, Identity{Source: SourceLocal}, false},
-		"keycloak, emissor da instalação": {noA, Identity{Source: SourceKeycloak, Emissor: "https://qualquer"}, true},
-		"keycloak do realm do cliente":    {noAComRealm, Identity{Source: SourceKeycloak, Emissor: "https://sso.a.gov.br/realms/a"}, true},
-		"keycloak de outro realm":         {noAComRealm, Identity{Source: SourceKeycloak, Emissor: "https://sso.b.gov.br/realms/b"}, false},
-		"credencial de máquina":           {noA, Identity{Source: SourceAgente}, true},
+		"sem cliente na requisição":     {bg, Identity{Source: SourceLocal}, true},
+		"sessão local do mesmo cliente": {noA, Identity{Source: SourceLocal, Cliente: a}, true},
+		"sessão local de outro cliente": {noA, Identity{Source: SourceLocal, Cliente: b}, false},
+		"sessão local sem cliente":      {noA, Identity{Source: SourceLocal}, false},
+		"keycloak da instalação":        {noA, Identity{Source: SourceKeycloak}, true},
+		"credencial de máquina":         {noA, Identity{Source: SourceAgente}, true},
 	} {
 		if got := doCliente(c.ctx, c.id); got != c.quer {
 			t.Errorf("%s: %v, quer %v", nome, got, c.quer)
@@ -70,50 +68,43 @@ func TestTokenLocalLevaOCliente(t *testing.T) {
 	}
 }
 
-func TestMiddlewaresConferemOCliente(t *testing.T) {
-	provider := newTestOIDCProvider(t)
-	verifier := newTestVerifier(t, provider, "nova-backend", "nova-backend")
-	token := provider.signToken(t, tokenOpts{subject: "s", audience: "nova-backend", expiresAt: time.Now().Add(time.Hour)})
-	cliente := uuid.New()
+// Um SSO por instalação (ADR 096): o token do emissor configurado vale em
+// qualquer cliente; o de outro emissor não vale em nenhum.
+func TestUmSSOPorInstalacao(t *testing.T) {
+	instalacao, outro := newTestOIDCProvider(t), newTestOIDCProvider(t)
+	verifier := newTestVerifier(t, instalacao, "nova-backend", "nova-backend")
+	exp := time.Now().Add(time.Hour)
+	daInstalacao := instalacao.signToken(t, tokenOpts{subject: "s", audience: "nova-backend", expiresAt: exp})
+	deOutro := outro.signToken(t, tokenOpts{subject: "s", audience: "nova-backend", expiresAt: exp})
 
-	pedir := func(h http.Handler, emissor string) *httptest.ResponseRecorder {
+	pedir := func(h http.Handler, token string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/me", nil)
 		req.Header.Set("Authorization", "Bearer "+token)
-		req = req.WithContext(tenancy.ComEmissor(tenancy.ComCliente(req.Context(), cliente), emissor))
+		req = req.WithContext(tenancy.ComCliente(req.Context(), uuid.New()))
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
 		return rec
 	}
 
 	exigida := RequireAuthentication(verifier, nil, slog.Default())(testHandlerEchoIdentity())
-	if rec := pedir(exigida, provider.issuer); rec.Code != http.StatusOK {
-		t.Fatalf("realm do cliente: %d %s", rec.Code, rec.Body.String())
+	if rec := pedir(exigida, daInstalacao); rec.Code != http.StatusOK {
+		t.Fatalf("token da instalação: %d %s", rec.Code, rec.Body.String())
 	}
-	if rec := pedir(exigida, "https://outro.realm/realms/x"); rec.Code != http.StatusUnauthorized {
-		t.Fatalf("token de outro realm: %d", rec.Code)
+	if rec := pedir(exigida, deOutro); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("token de outro emissor: %d", rec.Code)
 	}
 
 	var autenticado bool
 	opcional := OptionalAuthentication(verifier, nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, autenticado = IdentityFromContext(r.Context())
 	}))
-	pedir(opcional, provider.issuer)
+	pedir(opcional, daInstalacao)
 	if !autenticado {
-		t.Fatal("rota pública com token do realm do cliente: autenticado")
+		t.Fatal("rota pública com token da instalação: autenticado")
 	}
-	pedir(opcional, "https://outro.realm/realms/x")
+	pedir(opcional, deOutro)
 	if autenticado {
-		t.Fatal("rota pública com token de outro realm: segue anônimo")
-	}
-}
-
-func TestVerifierPreencheOEmissor(t *testing.T) {
-	provider := newTestOIDCProvider(t)
-	verifier := newTestVerifier(t, provider, "nova-backend", "nova-backend")
-	token := provider.signToken(t, tokenOpts{subject: "s", audience: "nova-backend", expiresAt: time.Now().Add(time.Hour)})
-	id, err := verifier.Verify(context.Background(), token)
-	if err != nil || id.Emissor != provider.issuer {
-		t.Fatalf("emissor: %q %v", id.Emissor, err)
+		t.Fatal("rota pública com token de outro emissor: segue anônimo")
 	}
 }
 
@@ -139,53 +130,6 @@ func TestRequireOperador(t *testing.T) {
 	}
 	if c := pedir(false, RoleOperador); c != http.StatusNoContent {
 		t.Fatalf("vários clientes, operador: %d", c)
-	}
-}
-
-// Cliente com realm próprio: o token vale contra o realm do cliente (o
-// emissor vem do controle, pelo contexto), não contra o da instalação.
-func TestVerifierUsaORealmDoCliente(t *testing.T) {
-	instalacao, realm := newTestOIDCProvider(t), newTestOIDCProvider(t)
-	v := newTestVerifier(t, instalacao, "nova-backend", "nova-backend")
-	exp := time.Now().Add(time.Hour)
-	doRealm := realm.signToken(t, tokenOpts{subject: "s", audience: "nova-backend", expiresAt: exp})
-	daInstalacao := instalacao.signToken(t, tokenOpts{subject: "s", audience: "nova-backend", expiresAt: exp})
-	noRealm := tenancy.ComEmissor(context.Background(), realm.issuer)
-
-	id, err := v.Verify(noRealm, doRealm)
-	if err != nil || id.Emissor != realm.issuer {
-		t.Fatalf("token do realm do cliente: %q %v", id.Emissor, err)
-	}
-	if _, err := v.Verify(noRealm, doRealm); err != nil {
-		t.Fatalf("segunda vez, do cache: %v", err)
-	}
-	if _, err := v.Verify(noRealm, daInstalacao); err == nil {
-		t.Fatal("token da instalação não vale no cliente com realm próprio")
-	}
-	if _, err := v.Verify(context.Background(), doRealm); err == nil {
-		t.Fatal("sem o emissor do cliente, o token de outro realm não vale")
-	}
-}
-
-func TestVerifierRealmForaDoAr(t *testing.T) {
-	instalacao := newTestOIDCProvider(t)
-	v := newTestVerifier(t, instalacao, "nova-backend", "nova-backend")
-	fora := tenancy.ComEmissor(context.Background(), "http://127.0.0.1:1/realms/fora")
-	if _, err := v.Verify(fora, "x.y.z"); err == nil {
-		t.Fatal("realm fora do ar")
-	}
-	r := v.realms["http://127.0.0.1:1/realms/fora"]
-	if r.falha == nil || !r.ate.After(time.Now()) {
-		t.Fatalf("a falha fica guardada: %+v", r)
-	}
-	// Dentro da espera, a falha guardada volta sem novo discovery.
-	if _, err := v.verificadorDoRealm(fora, "http://127.0.0.1:1/realms/fora", "a"); err != r.falha {
-		t.Fatalf("falha do cache: %v", err)
-	}
-	// Passada a espera, tenta de novo.
-	v.realms["http://127.0.0.1:1/realms/fora"] = realmDoCliente{falha: r.falha, ate: time.Now().Add(-time.Second)}
-	if _, err := v.verificadorDoRealm(fora, "http://127.0.0.1:1/realms/fora", "a"); err == nil || err == r.falha {
-		t.Fatalf("nova tentativa: %v", err)
 	}
 }
 
