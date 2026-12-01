@@ -105,14 +105,15 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
   - a sessão amarrada ao cliente;
   - eventos, WebSocket, arquivos e busca por cliente;
   - o papel da aplicação sem `BYPASSRLS`;
-  - `cliente_id` e RLS em todas as tabelas de negócio, com o teste de vazamento no CI;
-  - as rotinas de segundo plano por cliente.
-- **Feito, ainda não implantado:** a ferramenta de clientes (provisionar, domínio, exportar, apagar).
+  - `cliente_id` e RLS **em modo estrito** em todas as tabelas de negócio, com o teste de vazamento no CI;
+  - as rotinas de segundo plano por cliente;
+  - a medição de conexões sem cliente;
+  - a ferramenta de clientes (provisionar, domínio, exportar, apagar).
 - **Falta:**
-  - **Modo estrito do RLS:** ligar depois que a medição de conexões sem cliente zerar.
   - **Login por cliente:** vários realms ao mesmo tempo.
-  - **Telas da plataforma:** as de SSO e de envio para SIEM só para o operador.
+  - **Telas da plataforma:** as de SSO e de envio para SIEM só para o operador, que precisa de definição de produto.
   - **Reimportar um cliente exportado:** conferir os totais.
+  - **Job de CI com o papel da aplicação:** antes, ajustar cinco pacotes de teste.
   - **`entidade_id` nas tabelas de negócio:** chega com a 0.2.
   - **A base de migração nova (M6).**
 
