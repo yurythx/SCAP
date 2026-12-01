@@ -4,24 +4,36 @@
 - **Origem:** [Ponto de virada](PONTO_DE_VIRADA.md) e [ADR 086](adr/086-ponto-de-virada-produto-de-gestao-publica.md)
 - **Repositório:** `github.com/yurythx/scap` (público)
 - **Revisão:** este documento muda a cada fase concluída. Cada decisão que ele pede vira um ADR.
+- **Revisto em 2026-12-01** para a instalação dedicada por contratante ([ADR 094](adr/094-instalacao-dedicada-por-contratante.md)), com o fuso e o calendário da instalação ([ADR 095](adr/095-fuso-e-calendario-da-instalacao.md)) e um SSO por instalação ([ADR 096](adr/096-um-sso-por-instalacao.md)). O modelo de SaaS, com vários órgãos numa instalação, virou um modo opcional, sem trabalho novo.
 
 ## 1. O que é o SCAP
 
 **SCAP** significa **Sistema Central de Administração Pública**: o sistema institucional de um órgão público, no nível de um SUAP. Pessoas, documentos, processos, bens, compras, folha e finanças ficam numa plataforma só, com um cadastro de pessoas, uma estrutura organizacional e uma trilha de auditoria.
 
 **Público** ([ADR 089](adr/089-publico-e-modelo-de-cliente.md)):
-- a **prefeitura** com as entidades ligadas a ela (câmara, fundos, autarquias e regime próprio de previdência);
+- a **prefeitura** com as entidades ligadas a ela (fundos, autarquias e regime próprio de previdência);
+- a **câmara**, em instalação própria;
 - o **órgão único**, municipal ou não (uma autarquia, um consórcio, um órgão estadual).
 
-Os dois usam o mesmo modelo: um cliente com uma ou mais entidades. A mesma instalação atende vários clientes, e o produto é vendido por licitação.
+Os dois usam o mesmo modelo: um contratante (o cliente) com uma ou mais entidades, numa **instalação dedicada a ele** ([ADR 094](adr/094-instalacao-dedicada-por-contratante.md)):
+
+- **Próprios:** VM, banco, arquivos, domínio, SSO e backup.
+- **Câmara:** como é outro poder, tem uma instalação só dela.
+
+O produto é vendido por licitação. A instalação fica no datacenter do órgão, na nuvem que ele escolher ou hospedada por nós.
 
 **Princípios:**
 
-1. **Vários clientes desde a primeira migração.** Município e entidade estão em todas as tabelas de negócio, e o isolamento é garantido pelo banco, não só pelo código.
-2. **Nada fixo de um cliente.** Marca, fuso, feriados, numeração, fluxos, modelos de documento e tabelas são configuração.
-3. **Cada módulo é completo.** Ele não depende de outro sistema que o cliente já tenha, e cada fase entrega algo que se pode vender e atestar.
-4. **A integração com os órgãos de controle faz parte do produto:** eSocial, PNCP, SICONFI, Tribunal de Contas, NFS-e, gov.br e ICP-Brasil. *(Pendente de confirmação, conforme o ADR 086.)*
-5. **As convenções do Nova v2 continuam:**
+1. **Uma instalação por contratante.** Nada é compartilhado entre órgãos: nem banco, nem arquivos, nem SSO. Dentro da instalação, a entidade está nas tabelas de negócio. O RLS por cliente fica no banco como segunda barreira.
+2. **Nada fixo de um órgão.** Tudo é configuração, de dois tipos:
+   - **Da instalação**, decidida na implantação: fuso, domínio e SSO.
+   - **Do banco**, que o órgão muda pela tela: marca, feriados, numeração, fluxos, modelos de documento e tabelas.
+
+   Todas as instalações rodam a mesma imagem.
+3. **Operação por comando.** Com uma instalação por órgão, cada operação (criar, atualizar, fazer backup, ensaiar a restauração e conferir a saúde) é um comando para todas (0.10). Nada é feito à mão em cada órgão.
+4. **Cada módulo é completo.** Ele não depende de outro sistema que o cliente já tenha, e cada fase entrega algo que se pode vender e atestar.
+5. **A integração com os órgãos de controle faz parte do produto:** eSocial, PNCP, SICONFI, Tribunal de Contas, NFS-e, gov.br e ICP-Brasil. *(Pendente de confirmação, conforme o ADR 086.)*
+6. **As convenções do Nova v2 continuam:**
    - um ADR para cada decisão;
    - regras de negócio documentadas na mesma mudança;
    - catraca de cobertura de 100% nos módulos críticos;
@@ -42,7 +54,7 @@ O repositório começa como cópia do Projeto Nova v2, com o módulo Go já reno
 
 | Destino | Itens | Observação |
 |---|---|---|
-| **Fica no núcleo** | Plataforma: kernel e modkit, outbox, audit, iam, localauth, auth, lgpd, transparency, govbr, ratelimit, idempotency, storage, notificacoes, canais, mail, search e typesense, secretcrypto, telemetry e metrics, branding; módulos `iam` e `auditoria` | Vira multi-cliente na Fase 0 |
+| **Fica no núcleo** | Plataforma: kernel e modkit, outbox, audit, iam, localauth, auth, lgpd, transparency, govbr, ratelimit, idempotency, storage, notificacoes, canais, mail, search e typesense, secretcrypto, telemetry e metrics, branding; módulos `iam` e `auditoria` | Ganha cliente e RLS na 0.1 (segunda barreira); a operação por instalação vem na 0.10 |
 | **Base de módulo do produto** | `protocolos` (5,1 mil linhas), `tramite`, `signum`, `ativos`, `contratos`, `calendar` (base de reservas), `files`, `busca`, `directory`, `catalog` (carta de serviços), `contact` | Reescritos sobre a fundação nas Fases 1 a 3 |
 | **Módulos complementares** (ativáveis por instalação, [ADR 088](adr/088-modulos-ativaveis-por-instalacao.md)) | `atendimento` (com GLPI), `problemas`, `mudancas`, `ocorrencias`, `riscos`, `produtos`, `projetos`, `quadros`, `mercurio`, `blog`, `wiki`, `cofre`, `integracoes` | Ficam no produto, desligados por padrão; cada órgão liga o que contratar |
 | **Decidir** | `fazenda` (regras de um decreto municipal), `egress`, `example` | `example` fica como modelo; `fazenda` vira regra configurável |
@@ -55,7 +67,7 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
 |---|---|
 | **A. Engenharia** | Fases M e 0 a 7 (seções 4 e 5) |
 | **B. Jurídico e empresa** | Parecer sobre a propriedade do software (Lei 9.609/98, art. 4º) e o impedimento (Lei 14.133/21, art. 9º); CNPJ com CNAE de software; certidões; capital mínimo; contrato-modelo; política de privacidade e encarregado de dados |
-| **C. Infra e operação** | Ambientes de desenvolvimento, homologação e produção; data center no Brasil; backup externo com restauração testada; monitoramento; SLA; teste de invasão; plano de continuidade |
+| **C. Infra e operação** | Uma instalação por órgão, criada e atualizada por comando, com uma instalação de teste que recebe cada versão primeiro; SSO da instalação; data center no Brasil para as hospedadas por nós; backup externo cifrado com restauração cronometrada; painel e alerta da frota; SLA; teste de invasão; plano de continuidade; devolução dos dados no fim do contrato |
 | **D. Comercial e implantação** | Ambiente de demonstração com município fictício; roteiro de prova de conceito; manuais; treinamento; plano de implantação; atestados de capacidade técnica |
 
 ## 4. Fase M — Migração do repositório (de Nova v2 a SCAP)
@@ -80,22 +92,33 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
 
 | # | Entrega | Detalhe | Critério de pronto |
 |---|---|---|---|
-| 0.1 | **Clientes e entidades** ([ADR 089](adr/089-publico-e-modelo-de-cliente.md)) | Hierarquia Cliente > Entidade (prefeitura, câmara, fundo, autarquia, RPPS ou o órgão único) > Unidade > Departamento. O município do IBGE é atributo do cliente e da entidade, não a raiz. `cliente_id` e `entidade_id` em toda tabela de negócio, inclusive nos módulos complementares. Banco em pool e silo com RLS em todos ([ADR 093](adr/093-pool-e-silo-com-roteamento-por-cliente.md)): variável de sessão por transação, índices e chaves únicas começando pelo cliente, UUIDv7, contadores de número por cliente, corrente de auditoria por cliente, estado fora do Postgres (MinIO, Typesense, Redis, RabbitMQ, WebSocket, realm do Keycloak) marcado pelo cliente, conexão pelo `TenantDBProvider`, schema `controle` com o cliente resolvido pelo domínio ou pelo SSO e em cache, e a ferramenta de exportar e excluir um cliente. Escopo e herança do ADR 013 por cima | Teste automático de vazamento entre clientes em todo repositório; papel do banco da aplicação sem `BYPASSRLS`; exportar e reimportar um cliente confere os totais |
-| 0.2 | **Configuração por cliente** | Marca e white-label (já existe o `branding`), fuso, calendário de feriados (nacionais, estaduais e municipais), numeração por série e exercício, modelos de documento, parâmetros por módulo | Nenhum `America/Cuiaba` nem nome de cliente no código |
+| 0.1 | **Clientes, entidades e isolamento** ([ADR 089](adr/089-publico-e-modelo-de-cliente.md) e [ADR 093](adr/093-pool-e-silo-com-roteamento-por-cliente.md), revistos pelos ADRs 094 e 096) | **Hierarquia:** Cliente > Entidade (prefeitura, fundo, autarquia, RPPS ou o órgão único) > Unidade > Departamento. Numa instalação há um cliente, o contratante, com as suas entidades. O município do IBGE é atributo do cliente e da entidade. **Isolamento:** `cliente_id` com RLS estrito em toda tabela de negócio, como segunda barreira, e `entidade_id` onde a entidade separa os dados (numeração, folha, orçamento). Escopo e herança do ADR 013 por cima. **Modo compartilhado:** o roteamento por banco, a resolução do cliente pelo domínio e o realm por cliente funcionam, mas ficam para esse modo opcional, sem trabalho novo | Teste automático de vazamento em todo repositório; papel do banco da aplicação sem `BYPASSRLS`; exportar e reimportar um cliente confere os totais (é também a devolução dos dados no fim do contrato) |
+| 0.2 | **Configuração da instalação e do órgão** ([ADR 095](adr/095-fuso-e-calendario-da-instalacao.md)) | **Da instalação** (Ansible): fuso, domínio e SSO. **Do órgão** (no banco, pela tela): marca e white-label (já existe o `branding`), calendário de feriados (os nacionais calculados; os estaduais e municipais cadastrados, com abrangência por unidade), numeração por série, exercício e entidade, modelos de documento e parâmetros por módulo | Nenhum fuso, feriado ou nome de órgão no código; duas instalações com marca, feriados e numeração diferentes, saídas da mesma imagem |
 | 0.3 | **Cadastro único de pessoas** | Pessoa física e jurídica com validação de CPF e CNPJ, endereço com CEP e município do IBGE, contatos e papéis (servidor, fornecedor, contribuinte, cidadão). LGPD: base legal, máscara e anonimização reaproveitando o `lgpd` | Um registro serve a protocolo, compras e RH |
-| 0.4 | **Tabelas nacionais** | Municípios e UFs do IBGE, CBO, CNAE, PCASP e naturezas de receita e despesa (por exercício), feriados nacionais, bancos (Febraban) | Carga versionada por exercício, com atualização sem migração de código |
+| 0.4 | **Tabelas nacionais** | Municípios e UFs do IBGE, CBO, CNAE, PCASP e naturezas de receita e despesa (por exercício), bancos (Febraban). Os feriados nacionais já são calculados ([ADR 095](adr/095-fuso-e-calendario-da-instalacao.md)) | Carga versionada por exercício, que chega a cada instalação com a versão e sem migração de código |
 | 0.5 | **Motor de fluxo e aprovação** ([ADR 091](adr/091-motor-de-fluxo-e-aprovacao.md)) | Etapas, alçadas, prazos em dias úteis (com os feriados da 0.2), delegação e trilha na auditoria. O aprovador pode ser "a chefia imediata", resolvida pela 0.12 | Usado por férias e licenças (Fase 1) e pelo protocolo |
 | 0.6 | **Documento eletrônico como serviço** | Tipos de documento (ofício, memorando, portaria, despacho) com numeração por setor e exercício, modelos, PDF/A, assinatura ICP-Brasil (PAdES, com certificado A1 e A3), carimbo do tempo e verificação pública (evolução do `signum` e de `/verificar`). Qualquer módulo emite documentos por ele | Documento assinado validado no validador do ITI |
 | 0.7 | **Gerador de relatórios** | Relatórios parametrizados por módulo, exportação em PDF, CSV e XLSX, agendamento | Os relatórios exigidos na Fase 1 saem por ele |
 | 0.8 | **Importador de migração** | Área de preparação, mapeamento de colunas, validação, conferência com totais e relatório de divergências, reexecução idempotente | Importação de exemplo de pessoas e processos de um sistema fictício |
-| 0.9 | **Login gov.br** para o cidadão e para o servidor | O gov.br entra como provedor de identidade federado no realm do Keycloak de cada cliente (ADR 093, item 13), e a porta direta atual (`platform/govbr`) migra para ele; credencial de homologação; níveis bronze, prata e ouro | Login gov.br em homologação |
-| 0.10 | **Instalações dedicadas e operação** ([ADR 094](adr/094-instalacao-dedicada-por-contratante.md), trilha C) | Uma imagem para todas as instalações (o frontend lê as URLs na execução); inventário das instalações fora do repositório público; criar uma instalação com um comando, com segredos gerados; atualizar todas para uma versão (primeiro a de teste, backup antes, parada na primeira falha); backup externo cifrado por instalação com restauração testada mensalmente; monitoramento que avise de cada instalação | Uma instalação nova sobe do zero com um comando, e a restauração é cronometrada e documentada |
+| 0.9 | **Login gov.br** para o cidadão e para o servidor | O gov.br entra como provedor de identidade federado no SSO da instalação ([ADR 096](adr/096-um-sso-por-instalacao.md)): no Keycloak da instalação, ou no SSO do órgão quando é ele que autentica. A porta direta atual (`platform/govbr`) migra para esse caminho. Credencial de homologação; níveis bronze, prata e ouro | Login gov.br em homologação |
+| 0.10 | **Instalações dedicadas e operação** ([ADR 094](adr/094-instalacao-dedicada-por-contratante.md), trilha C) | Uma imagem para todas as instalações (o frontend lê as URLs na execução); inventário das instalações fora do repositório público; criar uma instalação com um comando, com segredos gerados; atualizar todas para uma versão (primeiro a de teste, backup antes, parada na primeira falha); backup externo cifrado por instalação com restauração testada mensalmente; monitoramento que avise de cada instalação; SSO da instalação ([ADR 096](adr/096-um-sso-por-instalacao.md)), com um Keycloak de produção dentro dela para o órgão sem SSO, copiado e atualizado pelo mesmo comando; devolução dos dados no fim do contrato (banco, arquivos e realm) | Uma instalação nova sobe do zero com um comando, com o login funcionando; a restauração é cronometrada e documentada |
 | 0.12 | **Chefia na estrutura** ([ADR 090](adr/090-chefia-na-estrutura-organizacional.md)) | Cada unidade tem titular e substituto com vigência; a chefia imediata de uma pessoa sai da lotação dela; substituição nas férias e afastamentos | "Enviar para a chefia imediata" funciona sem configurar cada fluxo |
 | 0.11 | **Demonstração** (trilha D) | Município fictício com dados gerados (reaproveita `scripts/demo-data`), reconstruído com um comando | `make demo` sobe tudo do zero |
 
-**Saída da fase:** uma prefeitura com câmara e fundo e um órgão único, fictícios, na mesma instalação sem vazamento, com marca, feriados e numeração diferentes; um documento assinado em ICP-Brasil e verificado; backup externo restaurado.
+**Saída da fase:**
 
-**Ordem dentro da fase:** 0.1 → 0.10, 0.2 e 0.12 → 0.3 e 0.4 → 0.5 → 0.6, 0.7 e 0.8. A 0.9 corre em paralelo, e a 0.11 vem no fim. A 0.10 subiu de prioridade com o ADR 094: sem ela, cada instalação dedicada é operação manual.
+- **Duas instalações fictícias,** criadas por comando a partir da mesma imagem:
+  - uma prefeitura com fundo e RPPS como entidades;
+  - a câmara, ou um órgão único.
+- **Em cada uma:** o seu SSO, a sua marca, os seus feriados e a sua numeração.
+- **Documento:** um documento assinado em ICP-Brasil e verificado.
+- **Backup:** a cópia externa de cada uma restaurada, com o tempo medido.
+
+**Ordem dentro da fase:** 0.1 → 0.10, 0.2 e 0.12 → 0.3 e 0.4 → 0.5 → 0.6, 0.7 e 0.8. A 0.9 corre em paralelo, e a 0.11 vem no fim.
+
+- **Feitas:** a 0.1 e a 0.12.
+- **Em andamento:** a 0.10 e a 0.2.
+- **Por que a 0.10 subiu:** com o ADR 094, sem ela cada instalação dedicada seria operação manual.
 
 **Andamento da 0.1 (2026-12-01).** Detalhes nas notas de implementação do [ADR 093](adr/093-pool-e-silo-com-roteamento-por-cliente.md).
 
@@ -114,7 +137,7 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
   - o CI rodando a suíte também com o papel da aplicação.
 - **Falta:**
   - **`entidade_id` nas tabelas de negócio:** chega com a 0.2.
-- **Fora do caminho (ADR 094):** o login com vários realms no frontend só volta se o modo compartilhado for usado com SSO próprio por órgão. No padrão, cada instalação dedicada tem o seu domínio e o seu realm.
+- **Congelado (ADRs 094 e 096):** o realm por cliente na API (`controle.clientes.emissor_sso`) e o login com vários realms no frontend. Os dois servem só ao modo compartilhado. O padrão é um emissor por instalação (`KEYCLOAK_ISSUER_URL`). Remover esse código pede a confirmação do responsável pelo produto.
 
 **Andamento da 0.10 (2026-12-01).** Veja a seção "Instalações dedicadas" do [DEPLOY.md](DEPLOY.md).
 
@@ -127,6 +150,8 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
   - **`situacao`:** painel da frota com versão, serviços, idade do backup, da verificação e do ensaio, e disco; sai com 1 quando algo pede atenção.
   - **Tamanho da VM:** mínimo 2 vCPU, 4 GB e 60 GB; recomendado 4 vCPU, 8 GB e 100 GB. Medido na instalação de referência.
 - **Falta:**
+  - o Keycloak de produção dentro da instalação para o órgão sem SSO ([ADR 096](adr/096-um-sso-por-instalacao.md)), com o realm importado na criação e entrando no backup, na atualização e no painel;
+  - a devolução dos dados no fim do contrato, a partir da ferramenta de exportar cliente;
   - o destino externo da instalação de referência (`backup_remote`, hoje vazio) e o primeiro ensaio cronometrado de verdade;
   - rever o tamanho da VM com a carga do primeiro órgão;
   - levar o resultado do `situacao` a um alerta (cron na máquina de quem opera ou no monitoramento).
@@ -148,7 +173,7 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
 - **Chefia imediata:** `GET /me/chefia` e `GET /users/{id}/chefia?data=` resolvem pela lotação principal: departamento, unidade e unidades acima. A própria pessoa nunca é chefe de si mesma, e conta desativada não chefia.
 - **Substituição automática:** com o titular ausente, responde o primeiro substituto presente. A consulta de ausência é uma porta que a Fase 1 (férias e afastamentos) preenche; até lá, ninguém está ausente.
 - **Permissão própria:** `chefias:manage`, que vale na área em que foi concedida.
-- **Falta:** o ato emitido pelo documento eletrônico (0.6), por ora um texto, e o fuso de "hoje" por cliente (0.2), por ora o de Brasília.
+- **Falta:** o ato emitido pelo documento eletrônico (0.6), por ora um texto. O "hoje" já segue o fuso da instalação ([ADR 095](adr/095-fuso-e-calendario-da-instalacao.md)).
 
 ## 6. Fases de produto
 
@@ -185,7 +210,7 @@ O módulo que faz todo servidor entrar no sistema todo dia. O cadastro já nasce
 
 A folha entra no produto ([ADR 092](adr/092-folha-de-pagamento-no-produto.md)).
 
-- **Cálculo:** rubricas e fórmulas configuráveis por cliente, folha mensal, férias, 13º, rescisão, adiantamentos e folhas complementares.
+- **Cálculo:** rubricas e fórmulas configuráveis pelo órgão (por entidade, quando o fundo ou a autarquia tem folha própria), folha mensal, férias, 13º, rescisão, adiantamentos e folhas complementares.
 - **Previdência:** RPPS (o fundo de previdência como entidade) e RGPS.
 - **Consignados:** margem consignável e arquivos das consignatárias.
 - **Obrigações:** eSocial, EFD-Reinf e DCTFWeb, com os leiautes como dados versionados (0.4).
@@ -262,7 +287,9 @@ Aplicativo de celular (o PWA já existe), relatórios pelo gerador da 0.7 e impo
 | A legislação muda todo ano (eSocial, TCE, reforma tributária) | Manutenção contínua | Tabelas e leiautes como dados versionados (0.4); testes com arquivos oficiais de exemplo |
 | Vazamento de dados entre clientes | Incidente LGPD e perda de contrato | Instalação dedicada por contratante (ADR 094); RLS no banco mais teste de vazamento no CI (0.1) como segunda barreira |
 | Prova de conceito pede de 90% a 100% dos requisitos ao vivo | Desclassificação | Ambiente de demonstração (0.11) e roteiro por edital |
-| Operação de uma pessoa só | SLA que não se cumpre | Hospedagem gerenciada, monitoramento com alerta e, no médio prazo, parceiro de suporte |
+| Operação de uma pessoa só, multiplicada pelo número de instalações | SLA que não se cumpre; instalações esquecidas numa versão antiga | Cada operação é um comando para todas (0.10); painel `situacao` com alerta; a instalação de teste recebe cada versão primeiro; no médio prazo, parceiro de suporte |
+| SSO da instalação fora do ar | Ninguém daquele órgão entra | Falha isolada num órgão só (ADR 096); login local de contingência; o Keycloak da instalação no painel e no backup |
+| Custo de uma VM por município pequeno | Proposta cara para quem tem poucos servidores | Tamanho mínimo medido (0.10); o modo compartilhado como saída para quem não paga a VM |
 
 ## 9. Decisões pendentes
 
@@ -270,14 +297,29 @@ Aplicativo de celular (o PWA já existe), relatórios pelo gerador da 0.7 e impo
 2. Repositório público ou privado até o parecer jurídico.
 3. Destino do módulo `fazenda`.
 4. Hospedagem: provedor no Brasil para as instalações hospedadas por nós (o modelo, instalação dedicada, foi decidido no ADR 094).
+5. Órgão pequeno sem SSO: sempre o Keycloak da instalação, ou o login local até ele pedir SSO (o ADR 096 permite os dois).
+6. Remover o código do realm por cliente e do roteamento entre bancos, ou mantê-lo para o modo compartilhado.
 
-**Decididas em 2026-11-30:** chefia na estrutura e motor de fluxo (ADRs 090 e 091); banco em pool e silo com RLS e roteamento por cliente (ADR 093); público com prefeitura e órgão único (ADR 089); folha no produto (ADR 092); Pessoas antes de compras e finanças (seção 6); módulos herdados ativáveis por instalação (ADR 088).
+**Decididas em 2026-11-30:** chefia na estrutura e motor de fluxo (ADRs 090 e 091); banco em pool e silo com RLS e roteamento por cliente (ADR 093, com o modelo padrão revisto pelo 094); público com prefeitura e órgão único (ADR 089); folha no produto (ADR 092); Pessoas antes de compras e finanças (seção 6); módulos herdados ativáveis por instalação (ADR 088).
 
-**Decidida em 2026-12-01:** instalação dedicada por contratante como padrão (ADR 094).
+**Decididas em 2026-12-01:**
+
+- instalação dedicada por contratante como padrão (ADR 094);
+- fuso e calendário da instalação (ADR 095);
+- um SSO por instalação (ADR 096).
 
 ## 10. Próximos passos
 
-1. Fase 0: a 0.10 (instalações dedicadas e operação) agora, começando pela imagem única do frontend e pelo inventário fora do repositório; a 0.1 e a 0.12 estão feitas; depois a configuração por cliente (0.2) e o motor de fluxo (0.5).
-2. Fase M: o restante da renomeação (M3b) fica nos nomes internos, de propósito.
-3. Fase 1: o primeiro módulo novo é férias e licenças, que exercita a chefia, o fluxo, o documento e o aviso.
-4. Trilha B: marcar a consulta com o advogado (P0).
+1. **Produção:** implantar o fuso da instalação e os feriados nacionais (ADR 095) na instalação de referência.
+2. **0.2:** terminar a configuração:
+   - a tabela única de feriados, no lugar das duas atuais;
+   - a numeração por série, exercício e entidade, que traz o `entidade_id`;
+   - os parâmetros por módulo e os modelos de documento.
+3. **0.10:** fechar a operação das instalações:
+   - o Keycloak de produção dentro da instalação para o órgão sem SSO (ADR 096);
+   - a devolução dos dados no fim do contrato;
+   - o destino externo do backup da referência e o primeiro ensaio;
+   - o alerta do painel.
+4. **0.5:** o motor de fluxo, sobre o calendário da 0.2 e a chefia da 0.12. Depois vem a Fase 1, com férias e licenças como primeiro módulo novo.
+5. **Fase M:** o restante da renomeação (M3b) fica nos nomes internos, de propósito.
+6. **Trilha B:** marcar a consulta com o advogado (P0).

@@ -1,6 +1,6 @@
 # 087 — Fundação do SCAP: repositório, identidade, primeira instalação e isolamento
 
-- **Status:** Aceito (itens 1 a 4); item 5 substituído pelo [ADR 093](093-pool-e-silo-com-roteamento-por-cliente.md)
+- **Status:** Aceito (itens 1 a 4); item 5 substituído pelo [ADR 093](093-pool-e-silo-com-roteamento-por-cliente.md); o órgão sem SSO (item 4) resolvido pelo [ADR 096](096-um-sso-por-instalacao.md)
 - **Data:** 2026-11-30
 - **Relacionado:** [ADR 086](086-ponto-de-virada-produto-de-gestao-publica.md), [ADR 046](046-produto-novo.md), [ADR 013](013-permissao-com-escopo-e-heranca.md), [Roadmap do SCAP](../ROADMAP_SCAP.md)
 

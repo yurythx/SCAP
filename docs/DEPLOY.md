@@ -522,7 +522,9 @@ servidores usando):
 | RAM | 4 GB | 8 GB |
 | Disco | 60 GB | 100 GB+ (documentos e anexos crescem sem parar) |
 
-A margem de RAM serve para a restauração de teste semanal, que sobe um
+Com um Keycloak dentro da instalação, para o órgão sem SSO
+([ADR 096](adr/096-um-sso-por-instalacao.md)), some 0,5 a 1 GB: use o
+recomendado. A margem de RAM serve para a restauração de teste semanal, que sobe um
 segundo banco enquanto o primeiro está em uso. A IA local precisa de outra
 máquina, ou de 8 GB a mais (seção "Inteligência artificial"). Revise estes
 números com a carga real do primeiro órgão: `situacao` mostra o disco, e o
