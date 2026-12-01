@@ -190,7 +190,7 @@ func (s *Service) Abrir(ctx context.Context, quem auth.Identity, a domain.Abertu
 		return domain.Processo{}, apperrors.Forbidden("protocolar em nome de outra pessoa exige a permissão da unidade")
 	}
 	a.Agora = s.agora()
-	a.Ano = a.Agora.In(domain.Cuiaba).Year()
+	a.Ano = a.Agora.In(domain.Fuso()).Year()
 	var out domain.Processo
 	var enviadas []notificacoes.Enviada
 	err := s.transacao(ctx, func(ctx context.Context, tx pgx.Tx) error {

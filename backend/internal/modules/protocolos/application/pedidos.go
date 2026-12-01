@@ -150,7 +150,7 @@ func (s *Service) horario(ctx context.Context, serv domain.Servico, in Abertura,
 	if domain.BloqueioPorFaltas(faltas, ultima, agora) {
 		return nil, domain.ErrBloqueio
 	}
-	hoje := agora.In(domain.Cuiaba).Format("2006-01-02")
+	hoje := agora.In(domain.Fuso()).Format("2006-01-02")
 	data, hora := in.Data, domain.NormalizarHora(in.Hora)
 	if in.Data == "" || in.Hora == "" {
 		data, hora, err = domain.ProcurarVaga(serv.Agenda, agora, func(dia string) ([]string, error) {
@@ -160,7 +160,7 @@ func (s *Service) horario(ctx context.Context, serv domain.Servico, in Abertura,
 			return nil, err
 		}
 	} else {
-		dia, err := time.ParseInLocation("2006-01-02", data, domain.Cuiaba)
+		dia, err := time.ParseInLocation("2006-01-02", data, domain.Fuso())
 		if err != nil || !serv.Agenda.Cabe(dia) || cal.Feriado(dia) || !serv.Agenda.HoraNaGrade(hora) {
 			return nil, domain.ErrInvalido
 		}

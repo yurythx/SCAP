@@ -9,7 +9,7 @@ import (
 )
 
 func TestAceiteETransferencia(t *testing.T) {
-	agora := time.Date(2026, 11, 27, 10, 0, 0, 0, Cuiaba)
+	agora := time.Date(2026, 11, 27, 10, 0, 0, 0, Fuso())
 	ana, bia := uuid.New(), uuid.New()
 	novo := Pedido{Status: StatusNovo, UnidadeID: uuid.New()}
 
@@ -58,7 +58,7 @@ func TestAceiteETransferencia(t *testing.T) {
 }
 
 func TestEncaminhamento(t *testing.T) {
-	agora := time.Date(2026, 11, 27, 10, 0, 0, 0, Cuiaba)
+	agora := time.Date(2026, 11, 27, 10, 0, 0, 0, Fuso())
 	origem, destino, ana := uuid.New(), uuid.New(), uuid.New()
 	dep := uuid.New()
 	p := Pedido{Status: StatusAndamento, UnidadeID: origem, DepartamentoID: &dep, ResponsavelID: &ana, ResponsavelNome: "Ana"}
@@ -118,7 +118,7 @@ func TestEncaminhamento(t *testing.T) {
 }
 
 func TestAjusteEAprovacao(t *testing.T) {
-	agora := time.Date(2026, 11, 27, 10, 0, 0, 0, Cuiaba)
+	agora := time.Date(2026, 11, 27, 10, 0, 0, 0, Fuso())
 	p := Pedido{Status: StatusAndamento, Prioridade: "normal", CreatedAt: agora}
 
 	ajustado, err := p.Ajustar("urgente", "2026-12-10", agora)

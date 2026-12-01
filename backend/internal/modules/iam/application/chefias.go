@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/yurythx/scap/internal/platform/fuso"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
@@ -32,14 +34,10 @@ func (s *Service) WithAusencias(a Ausencias) *Service {
 	return s
 }
 
-// fusoDoDia é o fuso em que "hoje" é contado. A configuração por cliente
-// (entrega 0.2) o substitui; o Brasil não tem mais horário de verão.
-var fusoDoDia = time.FixedZone("BRT", -3*60*60)
-
 // Dia reduz um instante ao dia civil (meia-noite em UTC, como o tipo date
 // do banco volta).
 func Dia(t time.Time) time.Time {
-	y, m, d := t.In(fusoDoDia).Date()
+	y, m, d := t.In(fuso.Local()).Date() // o "hoje" da instalação (ADR 095)
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }
 

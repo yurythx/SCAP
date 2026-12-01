@@ -7,6 +7,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/yurythx/scap/internal/platform/fuso"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
@@ -17,13 +19,8 @@ import (
 
 const tetoRegras = 30
 
-func fusoBrasilia() *time.Location {
-	loc, err := time.LoadLocation("America/Sao_Paulo")
-	if err != nil {
-		return time.UTC
-	}
-	return loc
-}
+// fusoBrasilia é o da instalação (SCAP_FUSO, ADR 095); o nome ficou.
+func fusoBrasilia() *time.Location { return fuso.Local() }
 
 func unidadesDo(identity auth.Identity) []uuid.UUID {
 	vistos := map[uuid.UUID]bool{}
@@ -339,7 +336,7 @@ func (s *Service) abrirRecorrencia(ctx context.Context, item domain.ChamadoMensa
 }
 
 func (s *Service) fusoDa(ctx context.Context, unidade *uuid.UUID) *time.Location {
-	nome := "America/Sao_Paulo"
+	nome := fuso.Nome()
 	p, err := s.repo.ResolverPolitica(ctx, s.pool, unidade)
 	if err == nil && p.Fuso != "" {
 		nome = p.Fuso

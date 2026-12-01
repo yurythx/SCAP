@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/yurythx/scap/internal/platform/fuso"
+
 	"github.com/google/uuid"
 
 	"github.com/yurythx/scap/internal/modules/projetos/domain"
@@ -49,16 +51,16 @@ func (r *Repository) ListarPrazos(ctx context.Context, db database.DBTX, mes str
 		WHERE t.data_limite IS NOT NULL
 		  AND p.estado NOT IN ('concluido', 'cancelado')
 		  AND (
-		    to_char(t.data_limite AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM') = $1
+		    to_char(t.data_limite AT TIME ZONE $2, 'YYYY-MM') = $1
 		    OR (
 		      t.estado <> 'concluida'
-		      AND (t.data_limite AT TIME ZONE 'America/Sao_Paulo')::date < (now() AT TIME ZONE 'America/Sao_Paulo')::date
-		      AND to_char(t.data_limite AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM') <> $1
+		      AND (t.data_limite AT TIME ZONE $2)::date < (now() AT TIME ZONE $2)::date
+		      AND to_char(t.data_limite AT TIME ZONE $2, 'YYYY-MM') <> $1
 		    )
 		  )`
-	args := []any{mes}
+	args := []any{mes, fuso.Nome()}
 	if restrito {
-		q += clausulaUnidade(true, 2)
+		q += clausulaUnidade(true, 3)
 		args = append(args, unidades)
 	}
 	q += ` ORDER BY t.data_limite, p.numero, t.ordem`

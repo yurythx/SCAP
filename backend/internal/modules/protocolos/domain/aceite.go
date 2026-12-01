@@ -176,11 +176,11 @@ func (p Pedido) Ajustar(prioridade, prazo string, agora time.Time) (Pedido, erro
 		p.Prioridade = prioridade
 	}
 	if prazo != "" {
-		dia, err := time.ParseInLocation("2006-01-02", prazo, Cuiaba)
-		if err != nil || dia.Before(diaCivil(p.CreatedAt.In(Cuiaba))) {
+		dia, err := time.ParseInLocation("2006-01-02", prazo, Fuso())
+		if err != nil || dia.Before(diaCivil(p.CreatedAt.In(Fuso()))) {
 			return Pedido{}, ErrInvalido
 		}
-		limite := time.Date(dia.Year(), dia.Month(), dia.Day(), 23, 59, 0, 0, Cuiaba)
+		limite := time.Date(dia.Year(), dia.Month(), dia.Day(), 23, 59, 0, 0, Fuso())
 		p.PrazoEm = &limite
 	}
 	p.UpdatedAt = agora

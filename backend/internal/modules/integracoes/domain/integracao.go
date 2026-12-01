@@ -17,6 +17,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+
+	instalacao "github.com/yurythx/scap/internal/platform/fuso"
 )
 
 const (
@@ -137,7 +139,7 @@ func NovaConexao(tipo, nome, modo, endereco, perfil, fuso string) (Conexao, erro
 	c := Conexao{Tipo: strings.TrimSpace(tipo), Nome: strings.TrimSpace(nome), Modo: strings.TrimSpace(modo),
 		URL: strings.TrimRight(strings.TrimSpace(endereco), "/"), Perfil: strings.TrimSpace(perfil), Fuso: strings.TrimSpace(fuso)}
 	if c.Fuso == "" {
-		c.Fuso = "America/Sao_Paulo"
+		c.Fuso = instalacao.Nome() // o da instalação (ADR 095)
 	}
 	switch {
 	case c.Tipo != TipoGLPI && c.Tipo != TipoConsulta:

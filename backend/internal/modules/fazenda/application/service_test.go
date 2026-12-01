@@ -197,7 +197,7 @@ func TestPainel(t *testing.T) {
 	if n, err := s.Alertar(ctx, fiscal()); err != nil || n != 0 {
 		t.Fatal(err)
 	}
-	despacho := time.Date(2026, 4, 1, 12, 0, 0, 0, domain.Cuiaba)
+	despacho := time.Date(2026, 4, 1, 12, 0, 0, 0, domain.Fuso())
 	s.agora = func() time.Time { return despacho.AddDate(0, 0, 70) }
 	id := uuid.New()
 	m.itens[id] = domain.Processo{ID: id, Numero: "000001/2026", Programa: domain.ProgramaAvanca, Titular: "ana", DespachoEm: despacho}
@@ -274,7 +274,7 @@ func docsAvanca() []domain.Documento {
 	for i, tipo := range tipos {
 		out[i] = domain.Documento{Tipo: tipo, Presente: true}
 		if tipo == "matricula" {
-			out[i].EmitidaEm = time.Date(2026, 6, 1, 0, 0, 0, 0, domain.Cuiaba)
+			out[i].EmitidaEm = time.Date(2026, 6, 1, 0, 0, 0, 0, domain.Fuso())
 		}
 	}
 	return out
@@ -559,13 +559,13 @@ func TestAtos(t *testing.T) {
 	if _, err := s.AbrirCassacao(ctx, cid, p.ID); err == nil {
 		t.Fatal("cassação da pessoa")
 	}
-	if _, err := s.EmitirCertidao(ctx, fiscal, p.ID, domain.DadosCertidao{Adquirente: "Ana", Transmitente: "Bia", Inscricao: "1", Matricula: "2", Aliquota: "1%", DataInstrumento: time.Date(2026, 1, 2, 0, 0, 0, 0, domain.Cuiaba)}); err == nil {
+	if _, err := s.EmitirCertidao(ctx, fiscal, p.ID, domain.DadosCertidao{Adquirente: "Ana", Transmitente: "Bia", Inscricao: "1", Matricula: "2", Aliquota: "1%", DataInstrumento: time.Date(2026, 1, 2, 0, 0, 0, 0, domain.Fuso())}); err == nil {
 		t.Fatal("certidão do avança")
 	}
 	if _, err := s.AssinarTQC(ctx, fiscal, p.ID, time.Time{}); err == nil {
 		t.Fatal("TQC sem data")
 	}
-	if _, err := s.AssinarTQC(ctx, fiscal, p.ID, time.Date(2026, 6, 2, 0, 0, 0, 0, domain.Cuiaba)); err != nil {
+	if _, err := s.AssinarTQC(ctx, fiscal, p.ID, time.Date(2026, 6, 2, 0, 0, 0, 0, domain.Fuso())); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.GuardarSelo(ctx, fiscal, p.ID, 0); err == nil {

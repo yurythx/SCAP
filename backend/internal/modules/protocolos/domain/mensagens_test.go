@@ -24,7 +24,7 @@ func TestSeguidasDoCidadao(t *testing.T) {
 }
 
 func TestMensagens(t *testing.T) {
-	agora := time.Date(2026, 11, 27, 10, 0, 0, 0, Cuiaba)
+	agora := time.Date(2026, 11, 27, 10, 0, 0, 0, Fuso())
 	p := Pedido{Status: StatusAndamento}
 	prox, texto, err := p.MensagemDoCidadao("  e aí?  ", 0, agora)
 	if err != nil || !prox.MensagemNova || texto != "e aí?" || !prox.UpdatedAt.Equal(agora) {

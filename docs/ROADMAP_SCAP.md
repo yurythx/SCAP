@@ -131,6 +131,16 @@ O produto não sai só do código. Quatro trilhas andam juntas, e cada fase de e
   - rever o tamanho da VM com a carga do primeiro órgão;
   - levar o resultado do `situacao` a um alerta (cron na máquina de quem opera ou no monitoramento).
 
+**Andamento da 0.2 (2026-12-01).** Veja o [ADR 095](adr/095-fuso-e-calendario-da-instalacao.md).
+
+- **Feito:**
+  - **Fuso da instalação** (`SCAP_FUSO`, `app_fuso` no Ansible) num pacote só (`internal/platform/fuso`). Saíram do código o Cuiabá fixo do protocolo e da fazenda, o Brasília do atendimento e do SQL de projetos e o UTC−3 da chefia. Um fuso inválido impede a subida.
+  - **Feriados nacionais calculados** (fixos e móveis pela Páscoa, com a Consciência Negra desde 2024), somados aos cadastrados no protocolo e no atendimento.
+- **Falta:**
+  - a tabela única de feriados (estaduais e municipais, com abrangência por unidade), no lugar das duas atuais;
+  - a numeração por série e exercício, os modelos de documento e os parâmetros por módulo;
+  - o `entidade_id` nas tabelas de negócio.
+
 **Andamento da 0.12 (2026-12-01).** Feito no backend e na tela de Organização (migração 000086):
 
 - **Designação:** titular e substitutos (com ordem) por unidade e por departamento, com início, fim e ato. O banco recusa dois titulares ao mesmo tempo e a mesma pessoa duas vezes na mesma posição.

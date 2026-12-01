@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/yurythx/scap/internal/platform/fuso"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
@@ -342,7 +344,7 @@ func (im *Importador) politica(ctx context.Context, cal Calendario, metas []doma
 	for _, t := range cal.Turnos {
 		turnos = append(turnos, domain.Turno{Dia: t.Dia, Inicio: hhmm(t.Inicio), Fim: hhmm(t.Fim)})
 	}
-	p, err := domain.NovaPolitica(nil, cmp.Or(im.Fuso.String(), "America/Cuiaba"), turnos, matrizUsual(), metas)
+	p, err := domain.NovaPolitica(nil, cmp.Or(im.Fuso.String(), fuso.Nome()), turnos, matrizUsual(), metas)
 	if err != nil {
 		return fmt.Errorf("política do calendário %q: %w", cal.Nome, err)
 	}

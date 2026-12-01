@@ -387,7 +387,7 @@ func servicoTeste(m *mem) *Service {
 	s.run = func(ctx context.Context, fn func(context.Context, pgx.Tx) error) error {
 		return fn(ctx, &stubTx{})
 	}
-	s.agora = func() time.Time { return time.Date(2026, 11, 16, 15, 0, 0, 0, domain.Cuiaba) }
+	s.agora = func() time.Time { return time.Date(2026, 11, 16, 15, 0, 0, 0, domain.Fuso()) }
 	n := 0
 	s.sorteio = func() int { n++; return n }
 	return s

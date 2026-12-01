@@ -465,7 +465,7 @@ func (h *Handlers) Certidao(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	quando, err := time.ParseInLocation("2006-01-02", req.DataInstrumento, domain.Cuiaba)
+	quando, err := time.ParseInLocation("2006-01-02", req.DataInstrumento, domain.Fuso())
 	if err != nil {
 		h.fail(w, r, apperrors.Validation("informe a data do instrumento"))
 		return
@@ -495,7 +495,7 @@ func (h *Handlers) TQC(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	quando, err := time.ParseInLocation("2006-01-02", req.AssinadoEm, domain.Cuiaba)
+	quando, err := time.ParseInLocation("2006-01-02", req.AssinadoEm, domain.Fuso())
 	if err != nil {
 		h.fail(w, r, apperrors.Validation("informe a data da assinatura"))
 		return

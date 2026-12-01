@@ -4,23 +4,23 @@ import (
 	"strings"
 	"time"
 
+	"github.com/yurythx/scap/internal/platform/fuso"
+
 	"github.com/google/uuid"
 )
 
-// FusoPadrao é o fuso do expediente quando a unidade ainda não tem política.
-const FusoPadrao = "America/Sao_Paulo"
+// FusoPadrao é o fuso do expediente quando a unidade ainda não tem
+// política: o da instalação (SCAP_FUSO, ADR 095).
+func FusoPadrao() string { return fuso.Nome() }
 
 // DiaNoFuso devolve o dia civil de agora. O instante volta à meia-noite
 // UTC dessa data, para gravar um DATE sem depender do fuso da sessão.
 // Fuso vazio, "Local" ou desconhecido cai em FusoPadrao.
-func DiaNoFuso(agora time.Time, fuso string) time.Time {
-	fuso = strings.TrimSpace(fuso)
-	loc, err := time.LoadLocation(fuso)
-	if err != nil || fuso == "" || fuso == "Local" {
-		loc, err = time.LoadLocation(FusoPadrao)
-		if err != nil {
-			loc = time.UTC
-		}
+func DiaNoFuso(agora time.Time, nome string) time.Time {
+	nome = strings.TrimSpace(nome)
+	loc, err := time.LoadLocation(nome)
+	if err != nil || nome == "" || nome == "Local" {
+		loc = fuso.Local()
 	}
 	ano, mes, dia := agora.In(loc).Date()
 	return time.Date(ano, mes, dia, 0, 0, 0, 0, time.UTC)

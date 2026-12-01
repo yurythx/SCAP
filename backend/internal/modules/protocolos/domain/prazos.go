@@ -12,12 +12,12 @@ type Calendario map[string]bool
 
 // Feriado diz se o dia é feriado. O calendário nulo não tem feriado.
 func (c Calendario) Feriado(t time.Time) bool {
-	return c[t.In(Cuiaba).Format(time.DateOnly)]
+	return c[t.In(Fuso()).Format(time.DateOnly)]
 }
 
 // util é o dia que não é sábado, domingo nem feriado.
 func (c Calendario) util(t time.Time) bool {
-	dia := t.In(Cuiaba).Weekday()
+	dia := t.In(Fuso()).Weekday()
 	return dia != time.Saturday && dia != time.Sunday && !c.Feriado(t)
 }
 
@@ -44,7 +44,7 @@ type Feriado struct {
 // NovoFeriado confere a data (AAAA-MM-DD) e o nome.
 func NovoFeriado(data, nome string) (Feriado, error) {
 	data, nome = strings.TrimSpace(data), strings.TrimSpace(nome)
-	if _, err := time.ParseInLocation(time.DateOnly, data, Cuiaba); err != nil {
+	if _, err := time.ParseInLocation(time.DateOnly, data, Fuso()); err != nil {
 		return Feriado{}, ErrInvalido
 	}
 	if n := utf8.RuneCountInString(nome); n < 2 || n > 120 {
@@ -122,7 +122,7 @@ func (p Pedido) PrazoDaComplementacao(dias int, agora time.Time, cal ...Calendar
 	p.ComplementoAvisado = false
 	if dias > 0 {
 		dia := diaCivil(SomarDiasUteis(agora, dias, cal...))
-		limite := time.Date(dia.Year(), dia.Month(), dia.Day(), 23, 59, 0, 0, Cuiaba)
+		limite := time.Date(dia.Year(), dia.Month(), dia.Day(), 23, 59, 0, 0, Fuso())
 		p.ComplementoPrazo = &limite
 	}
 	return p, nil

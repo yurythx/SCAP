@@ -60,6 +60,9 @@ keycloak_frontend_client_id: scap
 keycloak_client_secret: ""
 keycloak_frontend_client_secret: ""
 
+# Fuso da instalação (SCAP_FUSO, ADR 095): "hoje", prazos e datas legais.
+app_fuso: America/Sao_Paulo
+
 # Backup (scripts/backup.sh): local todo dia às 02:30, verificação aos
 # domingos. A cópia de fora só sai cifrada com a chave pública age; a
 # privada fica fora da VM (gere com age-keygen na máquina de quem opera).

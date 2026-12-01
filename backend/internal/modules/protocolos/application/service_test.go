@@ -513,7 +513,7 @@ func TestRamosRestantes(t *testing.T) {
 	if _, err := s.Abrir(ctx, Abertura{ServicoID: serv.ID, Nome: "Maria Souza", CPF: "12345678900", Data: "2026-11-15", Hora: "08:00"}, false); err == nil {
 		t.Fatal("dia")
 	}
-	m.faltas, m.ultima = 2, time.Date(2026, 11, 16, 0, 0, 0, 0, domain.Cuiaba)
+	m.faltas, m.ultima = 2, time.Date(2026, 11, 16, 0, 0, 0, 0, domain.Fuso())
 	if _, err := s.Abrir(ctx, Abertura{ServicoID: serv.ID, Nome: "Maria Souza", CPF: "12345678900"}, false); !errors.Is(err, domain.ErrBloqueio) {
 		t.Fatal(err)
 	}

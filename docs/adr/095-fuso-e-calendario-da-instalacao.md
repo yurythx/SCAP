@@ -1,0 +1,41 @@
+# 095 — Fuso e calendário da instalação
+
+- **Status:** Aceito. Feitos o fuso e os feriados nacionais calculados; falta a tabela única de feriados
+- **Data:** 2026-12-01
+- **Decorre de:** [ADR 094](094-instalacao-dedicada-por-contratante.md) (uma instalação por contratante)
+- **Relacionado:** [ADR 051](051-fuso-da-serie-e-inventario-local.md) (fuso da série), [ADR 091](091-motor-de-fluxo-e-aprovacao.md) (prazos em dias úteis), [Roadmap do SCAP](../ROADMAP_SCAP.md) (entrega 0.2)
+
+## Contexto
+
+O código fixava o fuso em três lugares diferentes:
+
+- **Cuiabá (UTC−4):** o protocolo e a fazenda (recibo, prazo, agendamento, data legal).
+- **Brasília:** o atendimento (série e deflexão) e os prazos de projetos. Nos projetos, o fuso estava escrito no SQL.
+- **UTC−3 fixo:** o "hoje" da chefia (0.12).
+
+Os feriados também aparecem duas vezes, com regras diferentes. O protocolo tem uma lista municipal só com a data. O atendimento tem feriados por unidade, com tipo (nacional, estadual, municipal e ponto facultativo). Nenhum dos dois conhece os feriados nacionais sem que alguém os cadastre.
+
+Para o motor de fluxo (0.5), um prazo em dias úteis precisa de um fuso e de um calendário só.
+
+## Decisão
+
+1. **O fuso é da instalação.** Como cada instalação atende um contratante (ADR 094), o fuso vem de `SCAP_FUSO` (nome IANA, ex.: `America/Cuiaba`), em `app_fuso` no Ansible. Sem a variável, vale Brasília.
+2. **Um pacote só responde pelo fuso:** `internal/platform/fuso`. O pacote expõe `fuso.Local()`, `fuso.Nome()` (para o `AT TIME ZONE` do SQL, sempre por parâmetro) e `fuso.Hoje()`. Nenhum módulo fixa fuso no código.
+3. **Um fuso inválido para a subida.** `config.Load` recusa um nome desconhecido ou fora do Brasil: um fuso trocado mudaria todo prazo sem nenhum erro visível.
+4. **O fuso da unidade continua onde já existia.** A política de prazo do atendimento pode ter fuso próprio (ADR 051), útil para um órgão com unidades em outro estado. Sem política, vale o da instalação.
+5. **Os feriados terão um calendário só da plataforma.** O primeiro passo já está feito: `internal/platform/calendario` calcula os nacionais, e o protocolo e o atendimento os somam aos que têm cadastrados:
+   - **Nacionais:** calculados no código, incluindo os móveis pela Páscoa (Carnaval e Corpus Christi como ponto facultativo, Sexta-feira Santa como feriado). Ninguém precisa cadastrá-los.
+   - **Estaduais e municipais:** cadastrados pelo órgão, com abrangência opcional por unidade.
+   - **Os dois calendários atuais migram para ele,** e o protocolo e o atendimento passam a consultá-lo (falta).
+
+## Alternativas descartadas
+
+- **Fuso por cliente numa coluna de `controle.clientes`.** Só faria diferença no modo compartilhado, que o ADR 094 tornou opcional. E obrigaria cada função de data a receber o cliente. Se o modo compartilhado tiver órgãos em fusos diferentes, a coluna volta como sobreposição do valor da instalação.
+- **Usar `TZ` e `time.Local`.** Mudaria também os logs e as bibliotecas, sem deixar claro, no código, onde a data legal depende do fuso.
+
+## Consequências
+
+- **Configuração.** A instalação de referência passa a declarar `app_fuso: America/Cuiaba`, que é o fuso que o protocolo e a fazenda já usavam. Lá, o atendimento sem política e a chefia mudam de Brasília para Cuiabá; a diferença é de uma hora perto da meia-noite.
+- **Horário de verão.** Com o nome IANA, um eventual horário de verão vem da base de fusos, que vai no binário (`time/tzdata`). Antes, o deslocamento era fixo.
+- **Prazos do protocolo.** Com os nacionais somados, a Sexta-feira Santa, o Carnaval e o Corpus Christi deixam de contar como dia útil nos prazos e na agenda. Antes, só contavam os feriados cadastrados.
+- **Testes.** Os pacotes escritos com Cuiabá fixam `SCAP_FUSO` no `TestMain`, e `fuso.ParaTeste` troca o fuso num caso.

@@ -98,7 +98,7 @@ func NewService(pool *pgxpool.Pool, repo domain.Repository, ob *outbox.Writer, l
 		run: func(ctx context.Context, fn func(context.Context, pgx.Tx) error) error {
 			return database.WithTx(ctx, pool, fn)
 		},
-		agora:   func() time.Time { return time.Now().In(domain.Cuiaba) },
+		agora:   func() time.Time { return time.Now().In(domain.Fuso()) },
 		sorteio: sortear,
 	}
 }

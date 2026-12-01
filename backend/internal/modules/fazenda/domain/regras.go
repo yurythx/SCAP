@@ -10,6 +10,8 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/yurythx/scap/internal/platform/fuso"
+
 	"github.com/google/uuid"
 )
 
@@ -34,9 +36,9 @@ const (
 	TributoITBI = "itbi"
 )
 
-// Cuiaba é o fuso em que a data do recibo vale como data legal.
-// Cuiabá fica em UTC−4 o ano todo.
-var Cuiaba = time.FixedZone("America/Cuiaba", -4*3600)
+// Fuso é o da instalação (SCAP_FUSO, ADR 095): nele valem a data do
+// recibo, o prazo e o agendamento.
+func Fuso() *time.Location { return fuso.Local() }
 
 // Recusa é uma regra do decreto que o pedido não cumpre.
 type Recusa struct{ Msg string }
@@ -55,7 +57,7 @@ func Numero(seq, ano int) (string, error) {
 // de feriados (AAAA-MM-DD) não contam. A lista vazia só pula o fim de semana:
 // o feriado municipal entra quando a SEFAZ entregar o calendário.
 func SomarDiasUteis(inicio time.Time, dias int, feriados map[string]struct{}) time.Time {
-	atual := inicio.In(Cuiaba)
+	atual := inicio.In(Fuso())
 	faltam := dias
 	for faltam > 0 {
 		atual = atual.AddDate(0, 0, 1)
@@ -70,15 +72,15 @@ func diaUtil(t time.Time, feriados map[string]struct{}) bool {
 	if t.Weekday() == time.Saturday || t.Weekday() == time.Sunday {
 		return false
 	}
-	_, feriado := feriados[t.In(Cuiaba).Format("2006-01-02")]
+	_, feriado := feriados[t.In(Fuso()).Format("2006-01-02")]
 	return !feriado
 }
 
 // Ciencia é a consulta, se ela ocorrer até o 10º dia corrido, ou esse dia.
 func Ciencia(enviado time.Time, consulta *time.Time) time.Time {
-	limite := enviado.In(Cuiaba).AddDate(0, 0, 10)
+	limite := enviado.In(Fuso()).AddDate(0, 0, 10)
 	if consulta != nil && consulta.Before(limite) {
-		return consulta.In(Cuiaba)
+		return consulta.In(Fuso())
 	}
 	return limite
 }
@@ -173,7 +175,7 @@ func NovaExigencia(programa string, aberta time.Time, jaHouve, fatoNovo bool, fe
 	if jaHouve && !fatoNovo {
 		return Exigencia{}, Recusa{"nova exigência só por fato ou documento novo"}
 	}
-	e := Exigencia{Programa: programa, Aberta: aberta.In(Cuiaba)}
+	e := Exigencia{Programa: programa, Aberta: aberta.In(Fuso())}
 	switch programa {
 	case ProgramaAvanca:
 		e.Prazo = e.Aberta.AddDate(0, 0, 15)
@@ -287,7 +289,7 @@ func Parcelar(total int64, parcelas int, hoje time.Time) (Plano, error) {
 	}
 	return Plano{
 		Parcelas: parcelas, Valor: total / int64(parcelas),
-		PrimeiroVencimento: hoje.In(Cuiaba).AddDate(0, 0, 10),
+		PrimeiroVencimento: hoje.In(Fuso()).AddDate(0, 0, 10),
 		Estado:             SituacaoAguardandoPagamento,
 	}, nil
 }
@@ -327,15 +329,15 @@ func RestaurarEncargos(juros, multas, saldo, total int64) (int64, int64) {
 
 // DentroDaAdesao é até 31/12/2026, 23h59, horário de Mato Grosso.
 func DentroDaAdesao(t time.Time) bool {
-	limite := time.Date(2026, 12, 31, 23, 59, 59, 0, Cuiaba)
-	return !t.In(Cuiaba).After(limite)
+	limite := time.Date(2026, 12, 31, 23, 59, 59, 0, Fuso())
+	return !t.In(Fuso()).After(limite)
 }
 
 // DentroDoAvanca é o requerimento até 31/12/2030, 23h59, horário de Mato Grosso.
 // Protocolado até essa data, o direito à análise permanece.
 func DentroDoAvanca(t time.Time) bool {
-	limite := time.Date(2030, 12, 31, 23, 59, 59, 0, Cuiaba)
-	return !t.In(Cuiaba).After(limite)
+	limite := time.Date(2030, 12, 31, 23, 59, 59, 0, Fuso())
+	return !t.In(Fuso()).After(limite)
 }
 
 // ContratoNoLimite é o instrumento do Regulariza assinado até 31/12/2025.
@@ -343,8 +345,8 @@ func ContratoNoLimite(data time.Time) bool {
 	if data.IsZero() {
 		return false
 	}
-	limite := time.Date(2025, 12, 31, 23, 59, 59, 0, Cuiaba)
-	return !data.In(Cuiaba).After(limite)
+	limite := time.Date(2025, 12, 31, 23, 59, 59, 0, Fuso())
+	return !data.In(Fuso()).After(limite)
 }
 
 // MatriculaRecente aceita a certidão emitida no máximo 30 dias antes do protocolo.
@@ -352,11 +354,11 @@ func MatriculaRecente(emitida, protocolo time.Time) bool {
 	if emitida.IsZero() || protocolo.IsZero() {
 		return false
 	}
-	e, p := emitida.In(Cuiaba), protocolo.In(Cuiaba)
+	e, p := emitida.In(Fuso()), protocolo.In(Fuso())
 	if p.Before(e) {
 		return false
 	}
-	limite := time.Date(e.Year(), e.Month(), e.Day(), 23, 59, 59, 0, Cuiaba).AddDate(0, 0, 30)
+	limite := time.Date(e.Year(), e.Month(), e.Day(), 23, 59, 59, 0, Fuso()).AddDate(0, 0, 30)
 	return !p.After(limite)
 }
 
@@ -390,8 +392,8 @@ func PrazoFila(entrada time.Time, feriados map[string]struct{}) time.Time {
 }
 
 func RitoPrioritario(t time.Time) bool {
-	inicio := time.Date(2026, 12, 1, 0, 0, 0, 0, Cuiaba)
-	return !t.In(Cuiaba).Before(inicio)
+	inicio := time.Date(2026, 12, 1, 0, 0, 0, 0, Fuso())
+	return !t.In(Fuso()).Before(inicio)
 }
 
 // ReducaoITBI guarda 75% da alíquota quando as cinco condições se cumprem.
@@ -405,8 +407,8 @@ func ReducaoITBI(milessimos int64, condicoes int) (int64, error) {
 
 // RegistroNoPrazo é o registro do ITBI até 31/03/2027.
 func RegistroNoPrazo(data time.Time) bool {
-	limite := time.Date(2027, 3, 31, 23, 59, 59, 0, Cuiaba)
-	return !data.In(Cuiaba).After(limite)
+	limite := time.Date(2027, 3, 31, 23, 59, 59, 0, Fuso())
+	return !data.In(Fuso()).After(limite)
 }
 
 // DiferencaITBI é a cobrança da diferença quando o registro passa do prazo.
@@ -420,7 +422,7 @@ func DiferencaITBI(base, milessimosCheios int64, registro time.Time) int64 {
 
 // PrazoDefesaRevogacao são 15 dias corridos.
 func PrazoDefesaRevogacao(ciencia time.Time) time.Time {
-	return ciencia.In(Cuiaba).AddDate(0, 0, 15)
+	return ciencia.In(Fuso()).AddDate(0, 0, 15)
 }
 
 // LinhaDUA é uma linha do Anexo IV. E-mail e telefone são opcionais e não entram aqui.
@@ -529,17 +531,17 @@ func MultaDUA(unidades int) int64 {
 
 // PrimeiraDUA é a entrega até 28/12/2026.
 func PrimeiraDUA(entrega time.Time) bool {
-	limite := time.Date(2026, 12, 28, 23, 59, 59, 0, Cuiaba)
-	return !entrega.In(Cuiaba).After(limite)
+	limite := time.Date(2026, 12, 28, 23, 59, 59, 0, Fuso())
+	return !entrega.In(Fuso()).After(limite)
 }
 
 // EntregaDUA devolve o prazo da posição. A semestral começa em 30/06/2027:
 // 30/06 vence em 31/07 do mesmo ano; 31/12 vence em 31/01 do ano seguinte.
 // Posição até 28/12/2026 cai na primeira entrega.
 func EntregaDUA(posicao time.Time) (time.Time, error) {
-	p := posicao.In(Cuiaba)
+	p := posicao.In(Fuso())
 	fimDoDia := func(ano int, mes time.Month, dia int) time.Time {
-		return time.Date(ano, mes, dia, 23, 59, 59, 0, Cuiaba)
+		return time.Date(ano, mes, dia, 23, 59, 59, 0, Fuso())
 	}
 	switch {
 	case p.Month() == time.June && p.Day() == 30 && p.Year() >= 2027:
@@ -555,7 +557,7 @@ func EntregaDUA(posicao time.Time) (time.Time, error) {
 
 // PrazoAdquirente são 15 dias para o adquirente responder à alteração.
 func PrazoAdquirente(ciencia time.Time) time.Time {
-	return ciencia.In(Cuiaba).AddDate(0, 0, 15)
+	return ciencia.In(Fuso()).AddDate(0, 0, 15)
 }
 
 // EfeitoNoLancamento é o exercício em que a alteração de contribuinte vale.
@@ -614,9 +616,9 @@ func ContaComoInvestimento(rubrica string) (bool, error) {
 
 // ITBIMatriz é 1% só no imóvel matriz, com as três condições, até 31/12/2030.
 func ITBIMatriz(matriz bool, condicoes int, data time.Time) (int64, error) {
-	limite := time.Date(2030, 12, 31, 23, 59, 59, 0, Cuiaba)
+	limite := time.Date(2030, 12, 31, 23, 59, 59, 0, Fuso())
 	switch {
-	case data.In(Cuiaba).After(limite):
+	case data.In(Fuso()).After(limite):
 		return 0, Recusa{"o ITBI de 1% vale até 31/12/2030"}
 	case !matriz:
 		return 0, Recusa{"o ITBI de 1% é só do imóvel matriz"}
@@ -657,7 +659,7 @@ func (i IsencaoIPTU) Heranca(exercicio int) IsencaoIPTU {
 }
 
 // Individualizar é o prazo de 30 dias depois do TVEO.
-func Individualizar(tveo time.Time) time.Time { return tveo.In(Cuiaba).AddDate(0, 0, 30) }
+func Individualizar(tveo time.Time) time.Time { return tveo.In(Fuso()).AddDate(0, 0, 30) }
 
 // Cronograma tem quatro marcos. O primeiro vence em 90 dias do despacho e a
 // conclusão em 24 meses. Uma prorrogação de até 12 meses, pedida antes do
@@ -670,11 +672,11 @@ type Cronograma struct {
 }
 
 func NovoCronograma(despacho, beneficioFim time.Time) Cronograma {
-	d := despacho.In(Cuiaba)
+	d := despacho.In(Fuso())
 	return Cronograma{
 		MarcoInicio:    d.AddDate(0, 0, 90),
 		MarcoConclusao: d.AddDate(0, 24, 0),
-		BeneficioFim:   beneficioFim.In(Cuiaba),
+		BeneficioFim:   beneficioFim.In(Fuso()),
 	}
 }
 
@@ -685,7 +687,7 @@ func (c Cronograma) Prorrogar(meses int, pedido time.Time) (Cronograma, error) {
 	if meses < 1 || meses > 12 {
 		return c, Recusa{"a prorrogação é de até 12 meses"}
 	}
-	if !pedido.In(Cuiaba).Before(c.MarcoConclusao) {
+	if !pedido.In(Fuso()).Before(c.MarcoConclusao) {
 		return c, Recusa{"a prorrogação se pede antes do vencimento do marco"}
 	}
 	c.ProrrogacaoMeses = meses
@@ -700,16 +702,16 @@ func PrazoTriagem(inicio time.Time, feriados map[string]struct{}) time.Time {
 }
 
 func PrazoParecer(inicio time.Time) time.Time {
-	return inicio.In(Cuiaba).AddDate(0, 0, 30)
+	return inicio.In(Fuso()).AddDate(0, 0, 30)
 }
 
 func PrazoDecisaoAvanca(inicio time.Time) time.Time {
-	return inicio.In(Cuiaba).AddDate(0, 0, 10)
+	return inicio.In(Fuso()).AddDate(0, 0, 10)
 }
 
 // PrazoAssinaturaTQC são 10 dias da ciência. Sem assinatura no prazo, o despacho não produz efeito.
 func PrazoAssinaturaTQC(ciencia time.Time) time.Time {
-	return ciencia.In(Cuiaba).AddDate(0, 0, 10)
+	return ciencia.In(Fuso()).AddDate(0, 0, 10)
 }
 
 func TQCSemEfeito(assinado *time.Time, limite time.Time) bool {
@@ -719,23 +721,23 @@ func TQCSemEfeito(assinado *time.Time, limite time.Time) bool {
 // PrazoRelatorioSemestral é 31/01 ou 31/07. O de marco vence 15 dias depois do marco.
 func PrazoRelatorioSemestral(ano int, julho bool) time.Time {
 	if julho {
-		return time.Date(ano, time.July, 31, 23, 59, 59, 0, Cuiaba)
+		return time.Date(ano, time.July, 31, 23, 59, 59, 0, Fuso())
 	}
-	return time.Date(ano, time.January, 31, 23, 59, 59, 0, Cuiaba)
+	return time.Date(ano, time.January, 31, 23, 59, 59, 0, Fuso())
 }
 
 func PrazoRelatorioMarco(marco time.Time) time.Time {
-	return marco.In(Cuiaba).AddDate(0, 0, 15)
+	return marco.In(Fuso()).AddDate(0, 0, 15)
 }
 
 // PrazoRelatorioAnual do Avança é 31/03 do ano seguinte ao exercício.
 // O relatório final do Regulariza é 30/06/2027.
 func PrazoRelatorioAnual(exercicio int) time.Time {
-	return time.Date(exercicio+1, time.March, 31, 23, 59, 59, 0, Cuiaba)
+	return time.Date(exercicio+1, time.March, 31, 23, 59, 59, 0, Fuso())
 }
 
 func PrazoRelatorioFinalRegulariza() time.Time {
-	return time.Date(2027, time.June, 30, 23, 59, 59, 0, Cuiaba)
+	return time.Date(2027, time.June, 30, 23, 59, 59, 0, Fuso())
 }
 
 const (
@@ -755,7 +757,7 @@ type PrazoPainel struct {
 // PrazosDoPainel devolve o último prazo vencido e o próximo de cada relatório.
 // Sem registro de entrega, o vencido fica atrasado.
 func PrazosDoPainel(agora time.Time) []PrazoPainel {
-	agora = agora.In(Cuiaba)
+	agora = agora.In(Fuso())
 	ano := agora.Year()
 	var semestrais, anuais []time.Time
 	for y := ano - 1; y <= ano+1; y++ {
@@ -775,7 +777,7 @@ func (p Processo) RegistrarDespacho(agora time.Time) Processo {
 	if p.Programa != ProgramaAvanca || !p.DespachoEm.IsZero() || agora.IsZero() {
 		return p
 	}
-	p.DespachoEm = agora.In(Cuiaba)
+	p.DespachoEm = agora.In(Fuso())
 	return p
 }
 
@@ -829,13 +831,13 @@ func serie(nome string, limites []time.Time, agora time.Time) []PrazoPainel {
 
 // AlertarMarco é verdadeiro nos 30 dias anteriores ao marco.
 func AlertarMarco(previsto, hoje time.Time) bool {
-	inicio := previsto.In(Cuiaba).AddDate(0, 0, -30)
-	return !hoje.In(Cuiaba).Before(inicio) && hoje.In(Cuiaba).Before(previsto.In(Cuiaba))
+	inicio := previsto.In(Fuso()).AddDate(0, 0, -30)
+	return !hoje.In(Fuso()).Before(inicio) && hoje.In(Fuso()).Before(previsto.In(Fuso()))
 }
 
 // PrazoDefesaCassacao são 20 dias corridos.
 func PrazoDefesaCassacao(ciencia time.Time) time.Time {
-	return ciencia.In(Cuiaba).AddDate(0, 0, 20)
+	return ciencia.In(Fuso()).AddDate(0, 0, 20)
 }
 
 // LancarDispensado devolve o tributo que a cassação manda lançar.
@@ -999,7 +1001,7 @@ func CertidaoAnexoV(d DadosCertidao) (string, error) {
 	}
 	return fmt.Sprintf("%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\nregistro até 31/03/2027",
 		d.Numero, d.Codigo, d.Adquirente, d.Transmitente, d.Inscricao, d.Matricula,
-		d.DataInstrumento.In(Cuiaba).Format("02/01/2006"), d.Aliquota), nil
+		d.DataInstrumento.In(Fuso()).Format("02/01/2006"), d.Aliquota), nil
 }
 
 // GuiaITBI é a guia da Fase 4. A alíquota reduzida e o número da certidão vão nela.
@@ -1017,7 +1019,7 @@ func NovaGuiaITBI(aliquota int64, certidao string) (GuiaITBI, error) {
 	return GuiaITBI{
 		Aliquota: aliquota, Certidao: certidao,
 		Anotacao:       fmt.Sprintf("Alíquota reduzida – Lei nº 15.068/2026 – Certidão nº %s – registro até 31/03/2027", certidao),
-		AlertaRegistro: time.Date(2027, 3, 31, 23, 59, 59, 0, Cuiaba),
+		AlertaRegistro: time.Date(2027, 3, 31, 23, 59, 59, 0, Fuso()),
 	}, nil
 }
 
@@ -1029,7 +1031,7 @@ func NovaGuiaITBIAvanca(certidao string) (GuiaITBI, error) {
 	return GuiaITBI{
 		Aliquota: 1000, Certidao: certidao,
 		Anotacao:       fmt.Sprintf("Alíquota reduzida – Lei nº 15.067/2026 – Certidão de Reconhecimento nº %s", certidao),
-		AlertaRegistro: time.Date(2030, 12, 31, 23, 59, 59, 0, Cuiaba),
+		AlertaRegistro: time.Date(2030, 12, 31, 23, 59, 59, 0, Fuso()),
 	}, nil
 }
 
@@ -1183,7 +1185,7 @@ func (p Processo) RegistrarTQC(assinado time.Time) (Processo, error) {
 	if assinado.IsZero() {
 		return p, Recusa{"informe a data da assinatura do TQC"}
 	}
-	p.TQCAssinadoEm = assinado.In(Cuiaba)
+	p.TQCAssinadoEm = assinado.In(Fuso())
 	return p, nil
 }
 
@@ -1219,7 +1221,7 @@ func (p Processo) RegistrarCassacao(ciencia time.Time) (Processo, error) {
 	if ciencia.IsZero() {
 		return p, Recusa{"informe a ciência da cassação"}
 	}
-	p.CassacaoCiencia = ciencia.In(Cuiaba)
+	p.CassacaoCiencia = ciencia.In(Fuso())
 	return p, nil
 }
 
@@ -1261,7 +1263,7 @@ func Abrir(a Abertura) (Processo, error) {
 	if err != nil {
 		return Processo{}, err
 	}
-	recibo := a.Agora.In(Cuiaba)
+	recibo := a.Agora.In(Fuso())
 	return Processo{
 		ID: uuid.New(), Numero: numero, Ano: a.Ano, Seq: a.Seq,
 		Programa: a.Programa, Entrada: a.Entrada, Titular: strings.TrimSpace(a.Titular),

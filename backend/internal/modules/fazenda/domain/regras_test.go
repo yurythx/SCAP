@@ -74,7 +74,7 @@ func temPrazo(lista []PrazoPainel, nome, situacao string) bool {
 }
 
 func em(ano int, mes time.Month, dia, hora, min int) time.Time {
-	return time.Date(ano, mes, dia, hora, min, 0, 0, Cuiaba)
+	return time.Date(ano, mes, dia, hora, min, 0, 0, Fuso())
 }
 
 func docs(tipos ...string) []Documento {
@@ -523,7 +523,7 @@ func TestProcesso(t *testing.T) {
 	agora := em(2026, 6, 1, 15, 4)
 	avanca := []string{"documento_unico_regularidade", "matricula", "orcamento_cronograma", "quadro_metas", "documento_pessoal", "declaracao_nao_inicio"}
 	p, err := Abrir(Abertura{Programa: ProgramaAvanca, Entrada: EntradaGovBR, Titular: "ana", Seq: 1, Ano: 2026, Agora: agora, TemContrato: true, Documentos: docsNaData(agora, avanca...)})
-	if err != nil || p.Numero != "000001/2026" || p.Situacao != SituacaoProtocolado || p.ReciboEm.Location() != Cuiaba {
+	if err != nil || p.Numero != "000001/2026" || p.Situacao != SituacaoProtocolado || p.ReciboEm.Location() != Fuso() {
 		t.Fatalf("%+v %v", p, err)
 	}
 	if _, err := Abrir(Abertura{Titular: " "}); err == nil {

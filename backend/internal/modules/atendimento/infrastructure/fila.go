@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/yurythx/scap/internal/platform/fuso"
+
 	"github.com/google/uuid"
 
 	"github.com/yurythx/scap/internal/modules/atendimento/domain"
@@ -233,9 +235,9 @@ func (r *Repository) MedirDeflexao(ctx context.Context, db database.DBTX, desde 
 				SELECT 1 FROM vistas v
 				JOIN atendimento_solicitacoes s ON s.solicitante_id = v.usuario_id
 				WHERE v.usuario_id = p.usuario_id
-				  AND (s.created_at AT TIME ZONE 'America/Sao_Paulo')::date = v.dia
+				  AND (s.created_at AT TIME ZONE $4)::date = v.dia
 			)
 		)
-		SELECT (SELECT count(*) FROM pessoas), (SELECT count(*) FROM sem)`, desde, restrito, idsOrEmpty(unidades)).Scan(&viram, &sem)
+		SELECT (SELECT count(*) FROM pessoas), (SELECT count(*) FROM sem)`, desde, restrito, idsOrEmpty(unidades), fuso.Nome()).Scan(&viram, &sem)
 	return viram, sem, mapDB(err)
 }

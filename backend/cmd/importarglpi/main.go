@@ -25,6 +25,8 @@ import (
 	"os"
 	"time"
 
+	instalacao "github.com/yurythx/scap/internal/platform/fuso"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -63,7 +65,7 @@ func ler(args []string, env func(string) string) (opcoes, error) {
 	fs := flag.NewFlagSet("importarglpi", flag.ContinueOnError)
 	unidade := fs.String("unidade", "", "unidade dona das ofertas e dos chamados importados (vazio = institucional)")
 	gravar := fs.Bool("gravar", false, "grava; sem ele, só simula")
-	fuso := fs.String("fuso", "America/Sao_Paulo", "fuso das datas do GLPI")
+	fuso := fs.String("fuso", instalacao.Nome(), "fuso das datas do GLPI (padrão: SCAP_FUSO)")
 	pagina := fs.Int("pagina", glpi.PaginaPadrao, "chamados por página da API")
 	mapa := fs.String("mapa", "", "tabela de-para revisada (CSV com ;): categoria -> oferta, unidade e prioridade (ADR 075)")
 	cliente := fs.String("cliente", "", "id do cliente (órgão) que recebe a importação; vazio = o único cliente")

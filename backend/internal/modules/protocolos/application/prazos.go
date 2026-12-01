@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
 	"github.com/yurythx/scap/internal/modules/protocolos/domain"
 	"github.com/yurythx/scap/internal/platform/auth"
+	"github.com/yurythx/scap/internal/platform/calendario"
 )
 
 // Eventos do calendário.
@@ -32,10 +34,17 @@ func quemAge(ctx context.Context) *uuid.UUID {
 	return &quem.UserID
 }
 
+// calendario junta os feriados municipais cadastrados aos nacionais
+// calculados (ADR 095), do ano passado ao seguinte: cobre o prazo de
+// qualquer protocolo aberto e a agenda.
 func (s *Service) calendario(ctx context.Context) (domain.Calendario, error) {
 	lista, err := s.repo.ListarFeriados(ctx, s.db)
 	if err != nil {
 		return nil, err
+	}
+	ano := s.agora().In(domain.Fuso()).Year()
+	for _, f := range calendario.NacionaisEntre(fmt.Sprintf("%d-01-01", ano-1), fmt.Sprintf("%d-12-31", ano+2)) {
+		lista = append(lista, domain.Feriado{Data: f.Data, Nome: f.Nome})
 	}
 	return domain.CalendarioDe(lista), nil
 }
@@ -110,11 +119,11 @@ func (s *Service) HorariosLivres(ctx context.Context, servico uuid.UUID, dia str
 	if !serv.Ativo || !serv.ExigeAgendamento {
 		return nil, domain.ErrNaoEncontrado
 	}
-	data, err := time.ParseInLocation(time.DateOnly, dia, domain.Cuiaba)
+	data, err := time.ParseInLocation(time.DateOnly, dia, domain.Fuso())
 	if err != nil {
 		return nil, domain.ErrInvalido
 	}
-	agora := s.agora().In(domain.Cuiaba)
+	agora := s.agora().In(domain.Fuso())
 	hoje := agora.Format(time.DateOnly)
 	livres := []string{}
 	if dia < hoje || !serv.Agenda.Cabe(data) {
@@ -199,14 +208,14 @@ func (s *Service) VerificarPrazos(ctx context.Context, agora time.Time) error {
 	for _, p := range vencendo {
 		if p.Status == domain.StatusComplementacao && dentro(p.ComplementoPrazo, agora, ate) && !p.ComplementoAvisado {
 			s.avisar(ctx, nil, p.Email, p.Telefone, "protocolos:complemento-vencendo:"+p.ID.String(), "Pedido "+p.Numero,
-				"O prazo para responder a complementação termina em "+p.ComplementoPrazo.In(domain.Cuiaba).Format("02/01 às 15:04")+
+				"O prazo para responder a complementação termina em "+p.ComplementoPrazo.In(domain.Fuso()).Format("02/01 às 15:04")+
 					". Responda pela consulta do número.")
 			if err := s.repo.MarcarAvisoComplemento(ctx, s.db, p.ID); err != nil {
 				return err
 			}
 		}
 		if p.ResponsavelID != nil && dentro(p.PrazoEm, agora, ate) {
-			s.avisarResponsavel(ctx, *p.ResponsavelID, p, "O prazo do protocolo vence em "+p.PrazoEm.In(domain.Cuiaba).Format("02/01")+".",
+			s.avisarResponsavel(ctx, *p.ResponsavelID, p, "O prazo do protocolo vence em "+p.PrazoEm.In(domain.Fuso()).Format("02/01")+".",
 				"protocolos:prazo:"+p.ID.String()+":"+p.PrazoEm.UTC().Format(time.DateOnly))
 		}
 	}

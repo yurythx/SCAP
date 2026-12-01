@@ -67,6 +67,18 @@ func TestLoad_InvalidAppEnv(t *testing.T) {
 	}
 }
 
+func TestLoad_FusoDaInstalacao(t *testing.T) {
+	setRequiredEnv(t)
+	t.Setenv("SCAP_FUSO", "America/Cuiaba")
+	if _, err := Load(); err != nil {
+		t.Fatalf("fuso válido recusado: %v", err)
+	}
+	t.Setenv("SCAP_FUSO", "Europe/Lisbon")
+	if _, err := Load(); err == nil || !contains(err.Error(), "SCAP_FUSO") {
+		t.Fatalf("fuso fora do Brasil deveria parar a subida, veio %v", err)
+	}
+}
+
 func TestLoad_SecretFromFile_TakesPrecedenceOverDirectEnvVar(t *testing.T) {
 	setRequiredEnv(t)
 

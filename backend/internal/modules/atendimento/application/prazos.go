@@ -13,6 +13,7 @@ import (
 
 	"github.com/yurythx/scap/internal/modules/atendimento/domain"
 	"github.com/yurythx/scap/internal/platform/auth"
+	"github.com/yurythx/scap/internal/platform/calendario"
 	"github.com/yurythx/scap/internal/platform/database"
 	"github.com/yurythx/scap/internal/platform/notificacoes"
 )
@@ -243,6 +244,10 @@ func (s *Service) calendarioDe(ctx context.Context, cache map[string]*domain.Cal
 	feriados, err := s.repo.FeriadosVigentes(ctx, s.pool, unidade, de, ate)
 	if err != nil {
 		return nil, err
+	}
+	// Os nacionais vêm calculados (ADR 095); os cadastrados somam a eles.
+	for _, f := range calendario.NacionaisEntre(de, ate) {
+		feriados = append(feriados, domain.Feriado{Data: f.Data, Nome: f.Nome, Tipo: f.Tipo})
 	}
 	cal, err := domain.NovoCalendario(*p, feriados)
 	if err != nil {

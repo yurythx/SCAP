@@ -62,7 +62,7 @@ func (s *Service) RegistrarSerie(ctx context.Context) error {
 // fuso ilegível, vale Brasília. A linha institucional usa a política
 // institucional. Quem cobre várias unidades lê a janela nesse fuso.
 func (s *Service) diaCivil(ctx context.Context, unidade *uuid.UUID) time.Time {
-	fuso := domain.FusoPadrao
+	fuso := domain.FusoPadrao()
 	if pol, err := s.repo.ResolverPolitica(ctx, s.pool, unidade); err == nil {
 		if nome := strings.TrimSpace(pol.Fuso); nome != "" {
 			fuso = nome

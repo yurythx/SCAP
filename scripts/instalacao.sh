@@ -96,6 +96,9 @@ app_image_tag: ""
 # Só ela pode subir sem a cópia de fora do backup.
 instalacao_teste: false
 
+# Fuso do órgão (ADR 095): "hoje", prazos e datas legais.
+app_fuso: America/Sao_Paulo
+
 # SSO do órgão: realm próprio ou o SSO dele.
 keycloak_issuer_url: "https://sso.$dominio/realms/scap"
 keycloak_realm: scap

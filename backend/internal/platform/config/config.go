@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/yurythx/scap/internal/platform/fuso"
 )
 
 // AppConfig guarda as configurações gerais de identidade da aplicação.
@@ -590,6 +592,12 @@ func Load() (*Config, error) {
 		if ts.Timeout <= 0 || ts.SyncInterval < time.Minute {
 			return nil, fmt.Errorf("config: TYPESENSE_TIMEOUT deve ser positivo e TYPESENSE_SYNC_INTERVAL de ao menos 1m")
 		}
+	}
+
+	// Fuso da instalação (ADR 095): um nome errado mudaria todo prazo, então
+	// a subida para aqui em vez de cair em silêncio no de Brasília.
+	if _, err := fuso.Carregar(os.Getenv(fuso.Variavel)); err != nil {
+		return nil, fmt.Errorf("config: %w", err)
 	}
 
 	if cfg.App.Env != "development" && cfg.App.Env != "staging" && cfg.App.Env != "production" && cfg.App.Env != "test" {

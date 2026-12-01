@@ -84,6 +84,12 @@
 # HOST_BIND=127.0.0.1 deixa o túnel como a única entrada — com as portas
 # abertas na rede, o cliente forjaria o X-Forwarded-For. Com o conector de
 # fora, as portas vão para o IP da VM e o filtro abaixo deixa só ele entrar.
+- name: Gravar o fuso da instalação no .env (ADR 095)
+  ansible.builtin.lineinfile:
+    path: "{{ app_dir }}/.env"
+    regexp: "^SCAP_FUSO="
+    line: "SCAP_FUSO={{ app_fuso }}"
+
 - name: Gravar as URLs públicas do domínio no .env
   ansible.builtin.lineinfile:
     path: "{{ app_dir }}/.env"

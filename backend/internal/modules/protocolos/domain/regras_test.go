@@ -187,11 +187,11 @@ func TestServicoWorkflowAgenda(t *testing.T) {
 	if err := (Agenda{Dias: []int{8}, Inicio: "08:00", Fim: "09:00", DuracaoMin: 30, VagasDia: 1}).Validar(); err == nil {
 		t.Fatal("dia")
 	}
-	segunda := time.Date(2026, 11, 16, 10, 0, 0, 0, Cuiaba)
+	segunda := time.Date(2026, 11, 16, 10, 0, 0, 0, Fuso())
 	if !ag.Cabe(segunda) {
 		t.Fatal("segunda")
 	}
-	if ag.Cabe(time.Date(2026, 11, 15, 10, 0, 0, 0, Cuiaba)) {
+	if ag.Cabe(time.Date(2026, 11, 15, 10, 0, 0, 0, Fuso())) {
 		t.Fatal("domingo")
 	}
 	if h, ok := ag.HorarioLivre(0); !ok || h != "08:00" {
@@ -210,11 +210,11 @@ func TestServicoWorkflowAgenda(t *testing.T) {
 	if _, ok := curta.HorarioLivre(0); ok {
 		t.Fatal("não cabe")
 	}
-	dia, hora, err := ProcurarVaga(ag, time.Date(2026, 11, 14, 18, 0, 0, 0, Cuiaba), func(string) ([]string, error) { return nil, nil })
+	dia, hora, err := ProcurarVaga(ag, time.Date(2026, 11, 14, 18, 0, 0, 0, Fuso()), func(string) ([]string, error) { return nil, nil })
 	if err != nil || dia != "2026-11-16" || hora != "08:00" {
 		t.Fatalf("vaga: %s %s %v", dia, hora, err)
 	}
-	dia, hora, err = ProcurarVaga(ag, time.Date(2026, 11, 14, 18, 0, 0, 0, Cuiaba), func(string) ([]string, error) {
+	dia, hora, err = ProcurarVaga(ag, time.Date(2026, 11, 14, 18, 0, 0, 0, Fuso()), func(string) ([]string, error) {
 		return []string{"08:00"}, nil
 	})
 	if err != nil || dia != "2026-11-16" || hora != "08:30" {
@@ -473,7 +473,7 @@ func TestNumeroPedidoEAviso(t *testing.T) {
 }
 
 func TestDiaUtilMapaEConsulta(t *testing.T) {
-	sexta := time.Date(2026, 11, 13, 15, 0, 0, 0, Cuiaba)
+	sexta := time.Date(2026, 11, 13, 15, 0, 0, 0, Fuso())
 	segunda := SomarDiasUteis(sexta, 1)
 	if segunda.Weekday() != time.Monday || segunda.Format("2006-01-02") != "2026-11-16" {
 		t.Fatal(segunda)
@@ -488,7 +488,7 @@ func TestDiaUtilMapaEConsulta(t *testing.T) {
 	if SituacaoPrazo(StatusNovo, sexta, &prazo, prazo) != PrazoAtencao {
 		t.Fatal("atenção")
 	}
-	terca := time.Date(2026, 11, 17, 9, 0, 0, 0, Cuiaba)
+	terca := time.Date(2026, 11, 17, 9, 0, 0, 0, Fuso())
 	if SituacaoPrazo(StatusNovo, sexta, &prazo, terca) != PrazoAtrasado {
 		t.Fatal("atrasado")
 	}
@@ -520,7 +520,7 @@ func TestDiaUtilMapaEConsulta(t *testing.T) {
 		t.Fatal(err)
 	}
 	aberto, err := Abrir(s, f, "N1", "Maria Souza", "12345678900", "", "", "", nil, nil, sexta)
-	if err != nil || aberto.PrazoEm == nil || aberto.PrazoEm.In(Cuiaba).Format("2006-01-02") != "2026-11-16" {
+	if err != nil || aberto.PrazoEm == nil || aberto.PrazoEm.In(Fuso()).Format("2006-01-02") != "2026-11-16" {
 		t.Fatal(aberto.PrazoEm, err)
 	}
 	consulta := Publico(Pedido{Numero: "N", Status: StatusComplementacao, Nome: "Maria"}, "", []Historico{

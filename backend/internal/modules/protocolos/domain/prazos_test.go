@@ -11,7 +11,7 @@ import (
 
 func TestCalendarioNosPrazos(t *testing.T) {
 	natal := Calendario{"2026-12-25": true}
-	vespera := time.Date(2026, 12, 24, 10, 0, 0, 0, Cuiaba) // quinta
+	vespera := time.Date(2026, 12, 24, 10, 0, 0, 0, Fuso()) // quinta
 	if d := SomarDiasUteis(vespera, 1, natal); d.Format(time.DateOnly) != "2026-12-28" {
 		t.Fatal("o Natal não conta", d)
 	}
@@ -22,17 +22,17 @@ func TestCalendarioNosPrazos(t *testing.T) {
 	if d := SomarDiasUteis(vespera, 1, natal, anoNovo); d.Format(time.DateOnly) != "2026-12-29" {
 		t.Fatal("dois calendários", d)
 	}
-	if !natal.Feriado(time.Date(2026, 12, 25, 23, 0, 0, 0, Cuiaba)) || natal.Feriado(vespera) {
+	if !natal.Feriado(time.Date(2026, 12, 25, 23, 0, 0, 0, Fuso())) || natal.Feriado(vespera) {
 		t.Fatal("feriado")
 	}
 	// Com o feriado, o prazo de dois dias úteis entra em atenção mais cedo.
-	prazo := time.Date(2026, 12, 28, 23, 0, 0, 0, Cuiaba)
+	prazo := time.Date(2026, 12, 28, 23, 0, 0, 0, Fuso())
 	if s := SituacaoPrazo(StatusAndamento, vespera, &prazo, vespera, natal); s != PrazoNoPrazo {
 		t.Fatal(s)
 	}
 
 	a := Agenda{Dias: []int{4, 5}, Inicio: "08:00", Fim: "09:00", DuracaoMin: 30, VagasDia: 2}
-	quarta := time.Date(2026, 12, 23, 10, 0, 0, 0, Cuiaba)
+	quarta := time.Date(2026, 12, 23, 10, 0, 0, 0, Fuso())
 	dia, hora, err := ProcurarVaga(a, quarta, func(string) ([]string, error) { return nil, nil }, Calendario{"2026-12-24": true, "2026-12-25": true})
 	if err != nil || dia != "2026-12-31" || hora != "08:00" {
 		t.Fatal(dia, hora, err)
@@ -113,7 +113,7 @@ func TestProcessoSEI(t *testing.T) {
 }
 
 func TestPrazoDaComplementacao(t *testing.T) {
-	sexta := time.Date(2026, 11, 20, 10, 0, 0, 0, Cuiaba)
+	sexta := time.Date(2026, 11, 20, 10, 0, 0, 0, Fuso())
 	p, err := (Pedido{Status: StatusAndamento}).Complementar("envie o RG", sexta)
 	if err != nil {
 		t.Fatal(err)

@@ -13,6 +13,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/yurythx/scap/internal/platform/fuso"
+
 	"github.com/google/uuid"
 )
 
@@ -31,12 +33,13 @@ var (
 	ErrFalta          = errors.New("protocolos: falta já registrada neste horário")
 )
 
-// Cuiaba é o fuso do recibo, do prazo e do agendamento (UTC−4, sem horário de verão).
-var Cuiaba = time.FixedZone("Cuiaba", -4*60*60)
+// Fuso é o da instalação (SCAP_FUSO, ADR 095): nele valem a data do
+// recibo, o prazo e o agendamento.
+func Fuso() *time.Location { return fuso.Local() }
 
 // SomarDiasUteis conta dias em Cuiabá e pula sábado, domingo e o feriado do calendário.
 func SomarDiasUteis(inicio time.Time, dias int, cal ...Calendario) time.Time {
-	atual := inicio.In(Cuiaba)
+	atual := inicio.In(Fuso())
 	if dias <= 0 {
 		return atual
 	}
@@ -96,25 +99,25 @@ func SituacaoPrazo(status string, criado time.Time, prazo *time.Time, agora time
 	if prazo == nil || prazo.IsZero() {
 		return PrazoNoPrazo
 	}
-	limite := prazo.In(Cuiaba)
-	hoje := agora.In(Cuiaba)
+	limite := prazo.In(Fuso())
+	hoje := agora.In(Fuso())
 	if diaCivil(hoje).After(diaCivil(limite)) {
 		return PrazoAtrasado
 	}
 	c := unir(cal)
-	total := diasUteisFechado(criado.In(Cuiaba), limite, c)
+	total := diasUteisFechado(criado.In(Fuso()), limite, c)
 	if total <= 0 {
 		return PrazoNoPrazo
 	}
-	if diasUteisFechado(criado.In(Cuiaba), hoje, c)*4 > total*3 {
+	if diasUteisFechado(criado.In(Fuso()), hoje, c)*4 > total*3 {
 		return PrazoAtencao
 	}
 	return PrazoNoPrazo
 }
 
 func diaCivil(t time.Time) time.Time {
-	ano, mes, dia := t.In(Cuiaba).Date()
-	return time.Date(ano, mes, dia, 0, 0, 0, 0, Cuiaba)
+	ano, mes, dia := t.In(Fuso()).Date()
+	return time.Date(ano, mes, dia, 0, 0, 0, 0, Fuso())
 }
 
 func diasUteisFechado(inicio, fim time.Time, c Calendario) int {
@@ -724,7 +727,7 @@ func (a Agenda) Validar() error {
 
 // Cabe diz se o dia da semana está na grade.
 func (a Agenda) Cabe(dia time.Time) bool {
-	return slices.Contains(a.Dias, int(dia.In(Cuiaba).Weekday()))
+	return slices.Contains(a.Dias, int(dia.In(Fuso()).Weekday()))
 }
 
 // HorarioLivre calcula o próximo intervalo do dia a partir de quantos já foram marcados.
@@ -795,8 +798,8 @@ func ProcurarVaga(a Agenda, agora time.Time, ocupadas func(dia string) ([]string
 	if err := a.Validar(); err != nil {
 		return "", "", err
 	}
-	base := agora.In(Cuiaba)
-	inicio := time.Date(base.Year(), base.Month(), base.Day(), 0, 0, 0, 0, Cuiaba).AddDate(0, 0, 1)
+	base := agora.In(Fuso())
+	inicio := time.Date(base.Year(), base.Month(), base.Day(), 0, 0, 0, 0, Fuso()).AddDate(0, 0, 1)
 	c := unir(cal)
 	for i := 0; i < LimiteBuscaAgendamento; i++ {
 		dia := inicio.AddDate(0, 0, i)
