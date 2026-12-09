@@ -50,11 +50,11 @@ func wrapDelete(op string, err error) error {
 
 // ---------------------------------------------------------------- entidades
 
-const entidadeCols = `id, nome, sigla, slug, documento, ativo, created_at, updated_at`
+const entidadeCols = `id, nome, sigla, slug, documento, regime, ativo, created_at, updated_at`
 
 func scanEntidade(row interface{ Scan(...any) error }) (domain.Entidade, error) {
 	var e domain.Entidade
-	err := row.Scan(&e.ID, &e.Nome, &e.Sigla, &e.Slug, &e.Documento, &e.Ativo, &e.CreatedAt, &e.UpdatedAt)
+	err := row.Scan(&e.ID, &e.Nome, &e.Sigla, &e.Slug, &e.Documento, &e.Regime, &e.Ativo, &e.CreatedAt, &e.UpdatedAt)
 	return e, err
 }
 
@@ -82,10 +82,10 @@ func (r *Repository) GetEntidade(ctx context.Context, db database.DBTX, id uuid.
 
 func (r *Repository) UpsertEntidade(ctx context.Context, db database.DBTX, e domain.Entidade) (domain.Entidade, error) {
 	out, err := scanEntidade(db.QueryRow(ctx, `
-		INSERT INTO entidades (id, nome, sigla, slug, documento, ativo) VALUES ($1,$2,$3,$4,$5,$6)
+		INSERT INTO entidades (id, nome, sigla, slug, documento, regime, ativo) VALUES ($1,$2,$3,$4,$5,$6,$7)
 		ON CONFLICT (id) DO UPDATE SET nome=EXCLUDED.nome, sigla=EXCLUDED.sigla, slug=EXCLUDED.slug,
-		    documento=EXCLUDED.documento, ativo=EXCLUDED.ativo
-		RETURNING `+entidadeCols, e.ID, e.Nome, e.Sigla, e.Slug, e.Documento, e.Ativo))
+		    documento=EXCLUDED.documento, regime=EXCLUDED.regime, ativo=EXCLUDED.ativo
+		RETURNING `+entidadeCols, e.ID, e.Nome, e.Sigla, e.Slug, e.Documento, e.Regime, e.Ativo))
 	return out, wrap("upsert entidade", err)
 }
 

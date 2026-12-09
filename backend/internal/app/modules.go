@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/yurythx/scap/internal/modules/almoxarifado"
 	"github.com/yurythx/scap/internal/modules/atendimento"
 	"github.com/yurythx/scap/internal/modules/ativos"
 	"github.com/yurythx/scap/internal/modules/auditoria"
@@ -23,18 +24,25 @@ import (
 	"github.com/yurythx/scap/internal/modules/example"
 	"github.com/yurythx/scap/internal/modules/fazenda"
 	"github.com/yurythx/scap/internal/modules/files"
+	"github.com/yurythx/scap/internal/modules/frequencia"
+	"github.com/yurythx/scap/internal/modules/frota"
 	"github.com/yurythx/scap/internal/modules/iam"
 	iamTransport "github.com/yurythx/scap/internal/modules/iam/transport"
 	"github.com/yurythx/scap/internal/modules/integracoes"
 	"github.com/yurythx/scap/internal/modules/mercurio"
 	"github.com/yurythx/scap/internal/modules/mudancas"
 	"github.com/yurythx/scap/internal/modules/ocorrencias"
+	"github.com/yurythx/scap/internal/modules/oficina"
+	"github.com/yurythx/scap/internal/modules/patrimonio"
+	"github.com/yurythx/scap/internal/modules/pessoas"
 	"github.com/yurythx/scap/internal/modules/problemas"
 	"github.com/yurythx/scap/internal/modules/produtos"
 	"github.com/yurythx/scap/internal/modules/projetos"
 	"github.com/yurythx/scap/internal/modules/protocolos"
 	"github.com/yurythx/scap/internal/modules/quadros"
+	"github.com/yurythx/scap/internal/modules/rh"
 	"github.com/yurythx/scap/internal/modules/riscos"
+	"github.com/yurythx/scap/internal/modules/sesmt"
 	"github.com/yurythx/scap/internal/modules/signum"
 	signumApp "github.com/yurythx/scap/internal/modules/signum/application"
 	"github.com/yurythx/scap/internal/modules/tramite"
@@ -147,6 +155,14 @@ func registerPlugins(d *Dependencies) {
 		fazenda.New(deps),
 		protocolos.New(deps),
 		example.New(deps),
+		pessoas.New(deps),
+		rh.New(deps),
+		frequencia.New(deps),
+		sesmt.New(deps),
+		almoxarifado.New(deps),
+		patrimonio.New(deps),
+		frota.New(deps),
+		oficina.New(deps),
 	)
 	d.LGPD.SetPersonalDataSource(d.personalData)
 }

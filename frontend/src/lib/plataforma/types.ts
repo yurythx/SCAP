@@ -80,13 +80,67 @@ export interface Branding {
 
 // ------------------------------------------------------------------- IAM
 
+export type RegimeEntidade =
+  | "administracao_direta"
+  | "autarquia_fundacao"
+  | "empresa_estatal"
+  | "organizacao_privada";
+
 export interface Entidade {
   id: UUID;
   nome: string;
   sigla: string;
   slug: string;
   documento: string;
+  regime?: RegimeEntidade;
   ativo: boolean;
+}
+
+// ---------------------------------------------------------------- Pessoas (ADR 098)
+
+export type TipoPessoa = "fisica" | "juridica";
+export type TipoDocumentoPessoa = "cpf" | "cnpj" | "estrangeiro";
+export type PapelPessoa =
+  | "servidor"
+  | "fornecedor"
+  | "contribuinte"
+  | "cidadao"
+  | "dependente"
+  | "representante";
+
+export interface PessoaEndereco {
+  cep: string;
+  logradouro: string;
+  numero: string;
+  complemento: string;
+  bairro: string;
+  municipio_ibge: string;
+  uf: string;
+  principal: boolean;
+}
+
+export interface PessoaPapel {
+  papel: PapelPessoa;
+  origem: string;
+  base_legal: string;
+  desde: string;
+}
+
+export interface Pessoa {
+  id: UUID;
+  tipo: TipoPessoa;
+  documento_tipo: TipoDocumentoPessoa;
+  documento: string;
+  nome: string;
+  nome_social: string;
+  nome_fantasia: string;
+  nascimento?: string;
+  email: string;
+  telefone: string;
+  enderecos: PessoaEndereco[];
+  papeis: PessoaPapel[];
+  created_at: string;
+  updated_at: string;
 }
 
 export interface Unidade {

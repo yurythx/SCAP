@@ -1,6 +1,6 @@
 # 091 — Motor de fluxo e aprovação
 
-- **Status:** Aceito
+- **Status:** Aceito e implementado (migração `000094`, `internal/platform/fluxo`, rotas `/api/v1/fluxos/*` e testes de alçada/delegação/chefia verificados em 2026-12-09)
 - **Data:** 2026-11-30
 - **Relacionado:** [ADR 090](090-chefia-na-estrutura-organizacional.md), [ADR 016](016-camada-de-aplicacao-e-transacoes.md), [Roadmap do SCAP](../ROADMAP_SCAP.md) (entrega 0.5)
 

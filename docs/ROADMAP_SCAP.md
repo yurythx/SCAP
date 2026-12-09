@@ -7,6 +7,7 @@
 - **Editais:** a [matriz de editais](MATRIZ_EDITAIS.md) mostra o que as prefeituras cobram de fato e orienta as prioridades daqui.
 - **Escopo revisto em 2026-12-01** ([ADR 097](adr/097-escopo-do-produto-e-siafic-unico.md)): saúde, educação, assistência social e o processo legislativo da câmara são sistemas independentes, fora deste roadmap. O orçamento e a contabilidade de todo o ente ficam no SIAFIC único, que é o SCAP da prefeitura.
 - **Revisto em 2026-12-01** para a instalação dedicada por contratante ([ADR 094](adr/094-instalacao-dedicada-por-contratante.md)), com o fuso e o calendário da instalação ([ADR 095](adr/095-fuso-e-calendario-da-instalacao.md)) e um SSO por instalação ([ADR 096](adr/096-um-sso-por-instalacao.md)). O modelo de SaaS, com vários órgãos numa instalação, virou um modo opcional, sem trabalho novo.
+- **Revisto em 2026-12-09** ([ADR 099](adr/099-regime-juridico-da-entidade-e-modulos-operacionais.md)) para parametrizar o **regime jurídico da entidade** (`administracao_direta`, `autarquia_fundacao`, `empresa_estatal` e `organizacao_privada`) e incorporar extensões operacionais no padrão microkernel (plug-in opcional `oficina`, EPIs entre `almoxarifado` e `sesmt`, perfis de contratação configuráveis, núcleo financeiro/contábil desacoplado e quarentena no importador).
 
 ## Situação geral (2026-12-01)
 
@@ -17,7 +18,13 @@
 | 0.12 Chefia na estrutura | ✅ Concluída (o ato vira documento com a 0.6) | Sim |
 | 0.2 Configuração da instalação e do órgão | ✅ Concluída (fuso, feriados, numeração e parâmetros); os modelos de documento vêm com a 0.6 | Fuso e numeração sim; feriados e parâmetros no próximo deploy |
 | 0.10 Instalações dedicadas e operação | 🟡 Quase: só falta ligar o backup externo da referência e o cron do alerta (dependem do responsável) | Ferramentas prontas |
-| 0.3 a 0.9 e 0.11 | ⬜ A fazer | — |
+| 0.3 Cadastro único de pessoas | ✅ Concluída (migração `000091`, API, OpenAPI e tela `/pessoas` testados) | Próximo deploy |
+| 0.4 Tabelas nacionais | ✅ Concluída (migração `000093`, `platform/tabelas`, carga versionada por exercício e OpenAPI testados) | Próximo deploy |
+| 0.5 Motor de fluxo e aprovação | ✅ Concluída (migração `000094`, `platform/fluxo`, alçada, delegação, chefia e OpenAPI testados) | Próximo deploy |
+| 0.6 Documento eletrônico | ✅ Concluída (migração `000097`, `platform/documentos`, modelos, SHA-256, assinatura ICP-Brasil e verificação pública testados) | Próximo deploy |
+| 0.7 Gerador de relatórios | ✅ Concluída (migração `000096`, `platform/relatorios`, CSV/JSON, histórico auditado e OpenAPI testados) | Próximo deploy |
+| 0.8 Importador de migração | ✅ Concluída (migração `000095`, `platform/importador`, staging, quarentena de datas/CPF/CNPJ e efetivação idempotente testados) | Próximo deploy |
+| 0.9 e 0.11 | ⬜ A fazer | — |
 | Fases 1 a 8 | ⬜ A fazer (dependem do portão P1) | — |
 | Trilhas B a E | ⬜ A fazer; o portão P0 (parecer jurídico) é o primeiro | — |
 
@@ -25,10 +32,11 @@
 
 **SCAP** significa **Sistema Central de Administração Pública**: o sistema institucional de um órgão público, no nível de um SUAP. Pessoas, documentos, processos, bens, compras, folha e finanças ficam numa plataforma só, com um cadastro de pessoas, uma estrutura organizacional e uma trilha de auditoria.
 
-**Público** ([ADR 089](adr/089-publico-e-modelo-de-cliente.md)):
+**Público** ([ADR 089](adr/089-publico-e-modelo-de-cliente.md) e [ADR 099](adr/099-regime-juridico-da-entidade-e-modulos-operacionais.md)):
 - a **prefeitura** com as entidades ligadas a ela (fundos, autarquias e regime próprio de previdência);
 - a **câmara**, com o sistema legislativo dela à parte (ADR 097). O orçamento e a contabilidade dela entram no SIAFIC do município, como uma entidade da instalação da prefeitura;
-- o **órgão único**, municipal ou não (uma autarquia, um consórcio, um órgão estadual).
+- o **órgão único**, municipal ou não (uma autarquia, um consórcio, um órgão estadual);
+- **empresas estatais e organizações privadas** (empresas públicas, sociedades de economia mista, fundações e OSC), usando o atributo `entidades.regime` para ativar regras CLT/RGPS, Lei 13.303 ou compras privadas e contabilidade societária/fiscal sem bifurcar o código.
 
 Todos usam o mesmo modelo: um contratante (o cliente) com uma ou mais entidades, numa **instalação dedicada a ele** ([ADR 094](adr/094-instalacao-dedicada-por-contratante.md)), com VM, banco, arquivos, domínio, SSO e backup próprios. No município, o contratante do SCAP é a prefeitura. A câmara, as autarquias, os fundos e o RPPS entram na instalação dela como entidades, porque o SIAFIC é um só por ente ([ADR 097](adr/097-escopo-do-produto-e-siafic-unico.md)). Cada entidade tem perfis que só alcançam o que é dela.
 
@@ -126,7 +134,7 @@ O produto não sai só do código. Cinco trilhas andam juntas, e cada fase de en
 | 0.5 | **Motor de fluxo e aprovação** ([ADR 091](adr/091-motor-de-fluxo-e-aprovacao.md)) | Etapas, alçadas, prazos em dias úteis (com os feriados da 0.2), delegação e trilha na auditoria. O aprovador pode ser "a chefia imediata", resolvida pela 0.12 | Usado por férias e licenças (Fase 1) e pelo protocolo |
 | 0.6 | **Documento eletrônico como serviço** | Tipos de documento (ofício, memorando, portaria, despacho) com numeração por setor e exercício, modelos, PDF/A, assinatura ICP-Brasil (PAdES, com certificado A1 e A3), carimbo do tempo e verificação pública (evolução do `signum` e de `/verificar`). Qualquer módulo emite documentos por ele | Documento assinado validado no validador do ITI |
 | 0.7 | **Gerador de relatórios** | Relatórios parametrizados por módulo, exportação em PDF, CSV e XLSX, agendamento | Os relatórios exigidos na Fase 1 saem por ele |
-| 0.8 | **Importador de migração** | Área de preparação, mapeamento de colunas, validação, conferência com totais e relatório de divergências, reexecução idempotente | Importação de exemplo de pessoas e processos de um sistema fictício |
+| 0.8 | **Importador de migração** ([ADR 099](adr/099-regime-juridico-da-entidade-e-modulos-operacionais.md)) | Área de preparação (`staging`), mapeamento de colunas (`integracoes_depara`), normalização de documentos (CPF/CNPJ para `pessoas`), desduplicação de usuários, validação com **quarentena auditável** de datas corrompidas ou fora de faixa, conferência de totais/saldos e reexecução idempotente | Importação de exemplo de pessoas e processos de um sistema fictício, com relatório de quarentena e conferência |
 | 0.9 | **Login gov.br** para o cidadão e para o servidor | O gov.br entra como provedor de identidade federado no SSO da instalação ([ADR 096](adr/096-um-sso-por-instalacao.md)): no Keycloak da instalação, ou no SSO do órgão quando é ele que autentica. A porta direta atual (`platform/govbr`) migra para esse caminho. Credencial de homologação; níveis bronze, prata e ouro | Login gov.br em homologação |
 | 0.10 | **Instalações dedicadas e operação** ([ADR 094](adr/094-instalacao-dedicada-por-contratante.md), trilha C) | Uma imagem para todas as instalações (o frontend lê as URLs na execução); inventário das instalações fora do repositório público; criar uma instalação com um comando, com segredos gerados; atualizar todas para uma versão (primeiro a de teste, backup antes, parada na primeira falha); backup externo cifrado por instalação com restauração testada mensalmente; monitoramento que avise de cada instalação; SSO da instalação ([ADR 096](adr/096-um-sso-por-instalacao.md)), com um Keycloak de produção dentro dela para o órgão sem SSO, copiado e atualizado pelo mesmo comando; devolução dos dados no fim do contrato (banco, arquivos e realm) | Uma instalação nova sobe do zero com um comando, com o login funcionando; a restauração é cronometrada e documentada |
 | 0.12 | **Chefia na estrutura** ([ADR 090](adr/090-chefia-na-estrutura-organizacional.md)) | Cada unidade tem titular e substituto com vigência; a chefia imediata de uma pessoa sai da lotação dela; substituição nas férias e afastamentos | "Enviar para a chefia imediata" funciona sem configurar cada fluxo |
@@ -143,7 +151,7 @@ O produto não sai só do código. Cinco trilhas andam juntas, e cada fase de en
 
 **Ordem dentro da fase:** 0.1 → 0.10, 0.2 e 0.12 → 0.3 e 0.4 → 0.5 → 0.6, 0.7 e 0.8. A 0.9 corre em paralelo, e a 0.11 vem no fim.
 
-- **Feitas:** a 0.1, a 0.2 e a 0.12.
+- **Feitas:** a 0.1 (com `entidades.regime` da 000092), a 0.2, a 0.3 (`pessoas`), a 0.4 (`tabelas`), a 0.5 (`fluxo`), a 0.6 (`documentos`), a 0.7 (`relatorios`), a 0.8 (`importador`) e a 0.12.
 - **Em andamento:** a 0.10, com as ferramentas prontas; falta ligar o backup externo e o cron do alerta.
 - **Por que a 0.10 subiu:** com o ADR 094, sem ela cada instalação dedicada seria operação manual.
 
@@ -160,7 +168,8 @@ O produto não sai só do código. Cinco trilhas andam juntas, e cada fase de en
   - a medição de conexões sem cliente;
   - a ferramenta de clientes (provisionar, domínio, exportar, importar com conferência dos totais, apagar);
   - o operador da plataforma (papel `scap-plataforma`) para SSO, SIEM e módulos;
-  - o CI rodando a suíte também com o papel da aplicação.
+  - o CI rodando a suíte também com o papel da aplicação;
+  - **`entidades.regime` (ADR 099, migração `000092`, concluído em 2026-12-09):** coluna com `CHECK` reversível (`up → down → up`), domínio/repositório/serviço/HTTP do IAM, OpenAPI regenerado (`504` rotas) e tela **Configuração › Organização** com seletor e exibição de regime jurídico testados.
 - **Falta:**
   - **`entidade_id` próprio:** a entidade de um registro sai da unidade dele (`unidades.entidade_id` é obrigatório), e é assim que a numeração conta por entidade. Uma coluna própria só entra onde o dado não tem unidade, como a folha (Fase 3) e o orçamento (Fase 6), com essas fases.
 - **Removido em 2026-12-01 (ADR 096, migração 000088):**
@@ -223,7 +232,7 @@ O módulo que faz todo servidor entrar no sistema todo dia. O cadastro já nasce
 | Cadastro funcional | Pessoa (0.3), vínculos, cargos e funções, carreiras, regime (estatutário com RPPS; celetista e comissionado com RGPS), lotação e histórico |
 | Vida funcional | Férias, licenças e afastamentos com aprovação pela chefia (0.5 e 0.12), portarias emitidas pelo documento eletrônico (0.6) |
 | Frequência | Registro de ponto, espelho, abonos e homologação pela chefia; Portaria 671 para celetistas |
-| Saúde e segurança do trabalho (SESMT) | ASO e exames ocupacionais, CAT, ambientes e agentes nocivos (eventos S-2210, S-2220 e S-2240 do eSocial), PCMSO e PGR, readaptação |
+| Saúde e segurança do trabalho (SESMT) | ASO e exames ocupacionais, CAT, ambientes e agentes nocivos (eventos S-2210, S-2220 e S-2240 do eSocial), PCMSO e PGR, readaptação; consome entregas de EPI publicadas via outbox pelo `almoxarifado` ([ADR 099](adr/099-regime-juridico-da-entidade-e-modulos-operacionais.md)) |
 | Requerimentos | Pedidos ao RH com formulário, fluxo e resposta |
 | Desenvolvimento | Estágio probatório, avaliação e capacitação |
 | Portal do servidor | Dados funcionais, férias, frequência, requerimentos e documentos; contracheque e informe de rendimentos chegam com a Fase 3 |
@@ -231,6 +240,14 @@ O módulo que faz todo servidor entrar no sistema todo dia. O cadastro já nasce
 
 **Por que primeiro:** é o que o servidor usa todo dia, exercita de uma vez a chefia, o fluxo, o documento e o aviso, e é a base obrigatória da folha.
 **Saída:** primeiro piloto (trilha D).
+
+**Andamento da Fase 1 (2026-12-09) — plug-ins `rh`, `frequencia` e `sesmt` + tela `/rh`:**
+
+- **Feito:**
+  - `rh` (`000098_rh.sql`, `internal/modules/rh`, `DefaultEnabled: false`): cargos com CBO, vínculos funcionais preparados para a folha da Fase 3 (RPPS/Estatutário e RGPS/CLT) e afastamentos com decisão transacional; interface web `/rh` (`frontend/src/app/(protected)/rh/page.tsx` + `rh.test.tsx`).
+  - `frequencia` (`000099_frequencia.sql`, `internal/modules/frequencia`, `DependsOn: ["rh"]`): marcações de ponto (Portaria 671, NSR/REP), abonos com decisão e homologação mensal de espelhos.
+  - `sesmt` (`000100_sesmt.sql`, `internal/modules/sesmt`, `DependsOn: ["rh"]`): ASO (S-2220), CAT (S-2210), ambientes/agentes nocivos (S-2240) e prontuário de entregas de EPI desacoplado do `almoxarifado`.
+- **Falta na Fase 1:** telas web de `frequencia` e `sesmt`, emissão automática de portarias via `documentos` (0.6) e demais módulos (requerimentos, desenvolvimento, portal do servidor e diário oficial).
 
 ### Fase 2 — Documentos, processo eletrônico, ouvidoria e transparência
 
@@ -261,22 +278,33 @@ A folha entra no produto ([ADR 092](adr/092-folha-de-pagamento-no-produto.md)).
 
 | Módulo | Escopo mínimo |
 |---|---|
-| Patrimônio | MCASP: tombamento, depreciação, reavaliação, termo de responsabilidade, transferência, inventário com coletor ou app, baixa, lançamento contábil (exportado até a Fase 6) |
-| Almoxarifado | Requisição com aprovação (0.5), custo médio ponderado, entrada pelo XML da NF-e, estoque mínimo, fechamento mensal |
-| Frota | Veículos, motoristas com CNH, viagens com aprovação, diário de bordo, abastecimento, manutenção, multas |
+| Patrimônio | MCASP ou societário/CPC conforme `entidades.regime`: tombamento, depreciação, reavaliação, termo de responsabilidade, transferência, inventário com coletor ou app, baixa, lançamento contábil (exportado até a Fase 6) |
+| Almoxarifado | Requisição com aprovação (0.5), custo médio ponderado, entrada pelo XML da NF-e, estoque mínimo, fechamento mensal; **extensão de EPI** (CA, validade, vida útil, grade de tamanhos e ficha de entrega assinada, publicando eventos para o SESMT via outbox — [ADR 099](adr/099-regime-juridico-da-entidade-e-modulos-operacionais.md)) |
+| Frota | Veículos e maquinário pesado (hodômetro e horímetro), motoristas com CNH e exames, viagens com aprovação, diário de bordo, abastecimento, manutenção básica, multas e termos de responsabilidade |
+| Oficina mecânica *(plug-in opcional `oficina`, `DependsOn: ["frota", "almoxarifado"]`)* | Ordens de serviço (OS) preventivas e corretivas, apontamento de mão de obra interna/terceiros, controle de pneus (marcação, vida útil, movimentação e recapagem), lubrificação, baterias, extintores, tacógrafos, checklists e baixa de peças do almoxarifado via porta/outbox ([ADR 099](adr/099-regime-juridico-da-entidade-e-modulos-operacionais.md)) |
 | Reservas e portaria | Salas, equipamentos, visitantes |
 
 **Cemitério:** jazigos, sepultamentos, exumações, concessões e taxas (cobradas pela Fase 7).
 
 **Base herdada:** `ativos` (inventário) e `calendar`.
 
+**Andamento da Fase 4 (2026-12-09) — plug-ins `almoxarifado`, `patrimonio`, `frota` e `oficina`:**
+
+- **Feito (backend Microkernel, todos `DefaultEnabled: false` e com RLS estrito por `cliente_id`):**
+  - `almoxarifado` (`000101_almoxarifado.sql`, `internal/modules/almoxarifado`): catálogo de itens com custo médio ponderado, movimentações (entrada com chave NF-e, saída, baixa oficina, ajuste) e extensão de EPIs (CA, validade, vida útil, entrega com baixa atômica e publicação `almoxarifado.epi.entregue` no outbox para o SESMT — ADR 099).
+  - `patrimonio` (`000102_patrimonio.sql`, `internal/modules/patrimonio`): tombamento por entidade em padrão `mcasp` ou `cpc`, transferências, depreciação, reavaliação, inventário e baixa.
+  - `frota` (`000103_frota.sql`, `internal/modules/frota`): veículos e maquinário pesado com hodômetro/horímetro, motoristas (CNH) e abastecimentos atualizando automaticamente o medidor.
+  - `oficina` (`000104_oficina.sql`, `internal/modules/oficina`, `DependsOn: ["frota", "almoxarifado"]`): ordens de serviço preventivas/corretivas/lubrificação, apontamento de peças (publicando `oficina.os.peca_aplicada` no outbox) e mão de obra, conclusão de OS e controle de pneus (número de fogo, sulco e recapagens).
+  - Migrações `000099` a `000104` testadas na ida e na volta (`up → down → up`), contrato OpenAPI sincronizado (**574 rotas**), tipos do frontend regenerados e testes de integração HTTP/Kernel verdes.
+- **Falta na Fase 4:** interfaces web de almoxarifado, patrimônio, frota e oficina, consumidor assíncrono do outbox para espelho automático `almoxarifado → sesmt` e baixa automática `oficina → almoxarifado`, reservas/portaria e cemitério.
+
 ### Fase 5 — Compras, licitações e contratos
 
-Escopo da Lei 14.133:
-- planejamento: PCA, DFD, ETP, TR e pesquisa de preços;
-- contratações: registro de preços e dispensa eletrônica;
-- contratos: gestão, fiscalização, aditivos e apostilamentos;
-- **envio ao PNCP** pela API oficial.
+Perfis de contratação configuráveis via motor de fluxo (0.5) e parâmetros (0.2), conforme `entidades.regime` ([ADR 099](adr/099-regime-juridico-da-entidade-e-modulos-operacionais.md)):
+- **Lei 14.133/2021** (administração direta/autarquias): PCA, DFD, ETP, TR, pesquisa de preços, registro de preços, dispensa eletrônica e **envio ao PNCP** pela API oficial;
+- **Lei 13.303/2016** (empresas estatais): regulamento próprio, termos de referência, lotes, ordens de fornecimento e medições de itens/contratos;
+- **Compras privadas**: requisição, cotação de preços, aprovação por alçada e ordem de fornecimento;
+- **Contratos** (comum aos perfis): gestão, fiscalização, medições, aditivos e apostilamentos.
 
 **Banco de preços:** pesquisa de preços com o histórico do próprio órgão, do PNCP e de outras fontes públicas, para o ETP e o TR.
 
@@ -284,19 +312,13 @@ Escopo da Lei 14.133:
 
 **Base herdada:** `contratos`.
 
-### Fase 6 — Finanças (o SIAFIC do ente)
+### Fase 6 — Finanças (núcleo contábil/financeiro + SIAFIC ou societário)
 
-O SIAFIC é único por ente (Decreto nº 10.540/2020, [ADR 097](adr/097-escopo-do-produto-e-siafic-unico.md)). Prefeitura, câmara, autarquias, fundos e RPPS registram nele, cada unidade gestora com o perfil que só alcança o que é dela. Os requisitos mínimos do decreto são o critério de pronto: registro em tempo real, trilha de auditoria, um banco por ente, segregação de perfis e publicação imediata na transparência.
+Núcleo agnóstico de partidas dobradas, plano de contas configurável, contas a pagar e a receber, tesouraria e conciliação bancária, acoplado a dois pacotes regulatórios conforme `entidades.regime` ([ADR 099](adr/099-regime-juridico-da-entidade-e-modulos-operacionais.md)):
 
-- **Planejamento:** PPA, LDO e LOA.
-- **Contabilidade:** PCASP.
-- **Execução:** empenho, liquidação e pagamento, inclusive o empenho da folha (Fase 3).
-- **Tesouraria:** conciliação bancária.
-- **Relatórios fiscais:** MSC, RREO e RGF (LRF) para o **SICONFI**, SIOPE e SIOPS.
-- **Tribunal de Contas:** **layout do TCE-MT (APLIC)**, com as remessas periódicas conferidas antes do envio.
-- **Gestão do RPPS** (quando o município tem regime próprio): concessão e revisão de aposentadorias e pensões, censo previdenciário, DIPR, DAIR e CADPREV, e apoio à certificação Pró-Gestão.
-- **Integração:** recebe os lançamentos das Fases 3 a 5.
-- **Gestão de custos:** custo por centro de custo e por serviço público (NBC TSP 34), a partir da execução.
+- **Pacote Público (`siafic_pcasp` — Decreto nº 10.540/2020, [ADR 097](adr/097-escopo-do-produto-e-siafic-unico.md)):** SIAFIC único por ente (prefeitura, câmara, autarquias, fundos e RPPS com perfis por unidade gestora), PPA/LDO/LOA, PCASP, empenho/liquidação/pagamento (inclusive empenho da folha), MSC/RREO/RGF para SICONFI, SIOPE, SIOPS, **layout do TCE-MT (APLIC)**, gestão do RPPS (DIPR, DAIR, CADPREV) e gestão de custos (NBC TSP 34).
+- **Pacote Societário/Fiscal (`societario_fiscal` — empresas estatais e organizações privadas):** plano de contas societário (CPC/IFRS), DRE, balancete, contas a pagar/receber e fluxo de caixa independentes de LOA, e integração fiscal (NF-e/NFS-e/SPED) por API via módulo `integracoes`/`egress`.
+- **Integração:** recebe os lançamentos das Fases 3 a 5 pelo outbox transacional.
 
 **Saída:** fecha o lote integrado.
 
@@ -374,6 +396,10 @@ Aplicativo de celular (o PWA já existe), relatórios pelo gerador da 0.7, impor
 - fuso e calendário da instalação (ADR 095);
 - um SSO por instalação (ADR 096);
 - saúde, educação, assistência social e câmara como sistemas independentes, e SIAFIC único do ente no SCAP (ADR 097).
+
+**Decididas em 2026-12-09:**
+
+- regime jurídico da entidade (`entidades.regime`), plug-in opcional `oficina` (`DependsOn: ["frota", "almoxarifado"]`), gestão de EPIs integrada via outbox entre `almoxarifado` e `sesmt`, perfis de contratação (Lei 14.133, Lei 13.303 e compras privadas), núcleo financeiro/contábil desacoplado (`siafic_pcasp` / `societario_fiscal`) e quarentena no importador 0.8 ([ADR 099](adr/099-regime-juridico-da-entidade-e-modulos-operacionais.md)).
 
 ## 10. Próximos passos
 

@@ -68,13 +68,22 @@ func (s *Service) SaveEntidade(ctx context.Context, in domain.Entidade) (domain.
 	if in.Slug == "" {
 		in.Slug = modkit.Slugify(in.Nome)
 	}
+	if in.Regime != "" && !domain.ValidRegime(in.Regime) {
+		return domain.Entidade{}, fmt.Errorf("%w: regime jurídico inválido", domain.ErrInvalidScope)
+	}
 	var out domain.Entidade
 	err := s.tx(ctx, true, func(ctx context.Context, tx pgx.Tx) (audit.Entry, error) {
 		var before any
 		if in.ID == uuid.Nil {
 			in.ID = uuid.New()
+			if in.Regime == "" {
+				in.Regime = domain.RegimeAdministracaoDireta
+			}
 		} else if prev, err := s.repo.GetEntidade(ctx, tx, in.ID); err == nil {
 			before = prev
+			if in.Regime == "" {
+				in.Regime = prev.Regime
+			}
 		} else {
 			return audit.Entry{}, err
 		}

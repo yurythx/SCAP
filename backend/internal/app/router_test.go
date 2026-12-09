@@ -26,8 +26,11 @@ import (
 	"github.com/yurythx/scap/internal/platform/branding"
 	"github.com/yurythx/scap/internal/platform/canais"
 	"github.com/yurythx/scap/internal/platform/config"
+	"github.com/yurythx/scap/internal/platform/documentos"
+	"github.com/yurythx/scap/internal/platform/fluxo"
 	"github.com/yurythx/scap/internal/platform/iam"
 	"github.com/yurythx/scap/internal/platform/idempotency"
+	"github.com/yurythx/scap/internal/platform/importador"
 	"github.com/yurythx/scap/internal/platform/kernel"
 	"github.com/yurythx/scap/internal/platform/keycloakconfig"
 	"github.com/yurythx/scap/internal/platform/lgpd"
@@ -35,8 +38,10 @@ import (
 	"github.com/yurythx/scap/internal/platform/outbox"
 	"github.com/yurythx/scap/internal/platform/passwords"
 	"github.com/yurythx/scap/internal/platform/ratelimit"
+	"github.com/yurythx/scap/internal/platform/relatorios"
 	"github.com/yurythx/scap/internal/platform/secretcrypto"
 	"github.com/yurythx/scap/internal/platform/storage/storagetest"
+	"github.com/yurythx/scap/internal/platform/tabelas"
 	"github.com/yurythx/scap/internal/platform/tenancy"
 	"github.com/yurythx/scap/internal/platform/tenancy/tenancytest"
 	"github.com/yurythx/scap/internal/platform/transparency"
@@ -96,7 +101,7 @@ func testDeps(t *testing.T) *Dependencies {
 		IAM: iam.NewResolver(pool, rdb, logger), Outbox: outbox.NewWriter("nova.test"), OutboxStats: outbox.NewStats(pool),
 		Storage: storagetest.New(), Hub: ws.NewHub(logger, rdb), Tickets: ws.NewTicketStore(rdb, ws.TicketTTL), Cipher: cipher,
 		Idempotency: idempotency.NewPostgresStore(pool), KeycloakCfg: keycloakconfig.NewPostgresStore(pool, cipher),
-		Branding: branding.NewStore(pool), LGPD: lgpd.NewService(pool, logger, nil),
+		Branding: branding.NewStore(pool), Tabelas: tabelas.NewStore(pool), Fluxo: fluxo.NewStore(pool), Importador: importador.NewStore(pool), Relatorios: relatorios.NewEngine(pool), Documentos: documentos.NewStore(pool), LGPD: lgpd.NewService(pool, logger, nil),
 		RateLimiters: &RateLimiters{
 			APIGlobal: ratelimit.NewRedisLimiter(rdb, 60, 1000, "api"), Login: ratelimit.NewRedisLimiter(rdb, 60, 100, "login"),
 			WSTicket: ratelimit.NewRedisLimiter(rdb, 5, 5, "ws"), Public: ratelimit.NewRedisLimiter(rdb, 60, 1000, "public"),
@@ -119,6 +124,7 @@ func testDeps(t *testing.T) *Dependencies {
 		t.Fatal(err)
 	}
 	d.Transparency = transparency.NewService(pool, logger, d.moduleInfo)
+	registrarRelatoriosPlataforma(d.Relatorios, pool)
 	wireWebSocket(d)
 	return d
 }

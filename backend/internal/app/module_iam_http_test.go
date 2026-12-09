@@ -23,9 +23,21 @@ func TestIAMOrganizationalStructureHTTP(t *testing.T) {
 	h.expect(http.StatusOK, http.MethodGet, "/api/v1/iam/org-tree", plain, "")
 	h.expect(http.StatusForbidden, http.MethodPost, "/api/v1/iam/entidades", plain, `{"nome":"X"}`)
 	h.expect(http.StatusUnprocessableEntity, http.MethodPost, "/api/v1/iam/entidades", admin, `{"nome":""}`)
+	h.expect(http.StatusUnprocessableEntity, http.MethodPost, "/api/v1/iam/entidades", admin, `{"nome":"X","regime":"invalido"}`)
 
 	ent := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/iam/entidades", admin,
 		`{"nome":"Secretaria `+sfx+`","sigla":"S`+sfx+`"}`))
+	// Regime padrão é administracao_direta; atualização para empresa_estatal e preservação quando omitido (ADR 099).
+	entEstatal := h.expect(http.StatusOK, http.MethodPut, "/api/v1/iam/entidades/"+ent.ID, admin,
+		`{"nome":"Secretaria `+sfx+`","sigla":"S`+sfx+`","regime":"empresa_estatal"}`).Body.String()
+	if !strings.Contains(entEstatal, `"regime":"empresa_estatal"`) {
+		t.Fatalf("entidade deveria atualizar regime para empresa_estatal: %s", entEstatal)
+	}
+	entPreserved := h.expect(http.StatusOK, http.MethodPut, "/api/v1/iam/entidades/"+ent.ID, admin,
+		`{"nome":"Secretaria `+sfx+`","sigla":"S`+sfx+`"}`).Body.String()
+	if !strings.Contains(entPreserved, `"regime":"empresa_estatal"`) {
+		t.Fatalf("omitir regime no PUT deveria preservar o regime atual: %s", entPreserved)
+	}
 	un := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/iam/unidades", admin,
 		`{"entidade_id":"`+ent.ID+`","nome":"Unidade `+sfx+`","ad_group":"GRP_UN_`+sfx+`","email":"un@org.gov.br"}`))
 	dep := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/iam/departamentos", admin,

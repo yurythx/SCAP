@@ -89,15 +89,21 @@ cat > "$MIGRATION" <<EOF
 -- +goose Up
 -- Plug-in ${TITLE} (internal/modules/${NAME}) — gerado por scripts/create-module.sh.
 CREATE TABLE ${NAME}_items (
-    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    id            UUID PRIMARY KEY DEFAULT controle.uuid_v7(),
     title         TEXT NOT NULL,
     description   TEXT NOT NULL DEFAULT '',
     status        TEXT NOT NULL DEFAULT 'ACTIVE',
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- Toda tabela de negócio leva o cliente e o RLS estrito (ADR 093): o
+    -- teste de vazamento do CI recusa tabela sem eles.
+    cliente_id    UUID NOT NULL DEFAULT COALESCE(controle.cliente_atual(), controle.cliente_unico())
+                  REFERENCES controle.clientes(id)
 );
 
 CREATE INDEX idx_${NAME}_items_created_at ON ${NAME}_items (created_at DESC);
+ALTER TABLE ${NAME}_items ENABLE ROW LEVEL SECURITY;
+CREATE POLICY por_cliente ON ${NAME}_items USING (controle.ve_cliente(cliente_id)) WITH CHECK (controle.ve_cliente(cliente_id));
 
 -- +goose Down
 DROP TABLE IF EXISTS ${NAME}_items;

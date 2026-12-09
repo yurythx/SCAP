@@ -1,0 +1,168 @@
+package infrastructure
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/yurythx/scap/internal/modules/rh/domain"
+	"github.com/yurythx/scap/internal/platform/database"
+)
+
+type Repository struct{}
+
+func NewRepository() *Repository { return &Repository{} }
+
+var _ domain.Repository = (*Repository)(nil)
+
+func wrap(op string, err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case database.IsNoRows(err):
+		return domain.ErrNaoEncontrado
+	case database.IsUniqueViolation(err):
+		return domain.ErrConflito
+	case database.IsForeignKeyViolation(err), database.IsCheckViolation(err):
+		return fmt.Errorf("%w: %v", domain.ErrInvalido, err)
+	default:
+		return fmt.Errorf("rh: %s: %w", op, err)
+	}
+}
+
+func (r *Repository) ListCargos(ctx context.Context, db database.DBTX) ([]domain.Cargo, error) {
+	rows, err := db.Query(ctx, `SELECT id, codigo, nome, cbo, salario_base, ativo, created_at, updated_at FROM public.rh_cargos ORDER BY nome`)
+	if err != nil {
+		return nil, wrap("list cargos", err)
+	}
+	defer rows.Close()
+	out := []domain.Cargo{}
+	for rows.Next() {
+		var c domain.Cargo
+		if err := rows.Scan(&c.ID, &c.Codigo, &c.Nome, &c.CBO, &c.SalarioBase, &c.Ativo, &c.CreatedAt, &c.UpdatedAt); err != nil {
+			return nil, wrap("scan cargo", err)
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+func (r *Repository) CreateCargo(ctx context.Context, db database.DBTX, c domain.Cargo) (domain.Cargo, error) {
+	var out domain.Cargo
+	err := db.QueryRow(ctx, `
+		INSERT INTO public.rh_cargos (codigo, nome, cbo, salario_base, ativo)
+		VALUES ($1, $2, $3, $4, $5)
+		RETURNING id, codigo, nome, cbo, salario_base, ativo, created_at, updated_at`,
+		c.Codigo, c.Nome, c.CBO, c.SalarioBase, c.Ativo).
+		Scan(&out.ID, &out.Codigo, &out.Nome, &out.CBO, &out.SalarioBase, &out.Ativo, &out.CreatedAt, &out.UpdatedAt)
+	return out, wrap("create cargo", err)
+}
+
+const vinculoCols = `id, pessoa_id, entidade_id, unidade_id, departamento_id, cargo_id, matricula,
+	regime_trabalho, regime_previdencia, carga_horaria_semanal, salario_mensal, data_admissao,
+	data_desligamento, situacao, ctps_numero, ctps_serie, nit_pis, created_at, updated_at`
+
+func scanVinculo(row interface{ Scan(...any) error }) (domain.Vinculo, error) {
+	var v domain.Vinculo
+	var adm time.Time
+	var desl *time.Time
+	err := row.Scan(&v.ID, &v.PessoaID, &v.EntidadeID, &v.UnidadeID, &v.DepartamentoID, &v.CargoID, &v.Matricula,
+		&v.RegimeTrabalho, &v.RegimePrevidencia, &v.CargaHorariaSemanal, &v.SalarioMensal, &adm,
+		&desl, &v.Situacao, &v.CTPSNumero, &v.CTPSSerie, &v.NITPIS, &v.CreatedAt, &v.UpdatedAt)
+	if err == nil {
+		v.DataAdmissao = adm.Format("2006-01-02")
+		if desl != nil {
+			s := desl.Format("2006-01-02")
+			v.DataDesligamento = &s
+		}
+	}
+	return v, err
+}
+
+func (r *Repository) ListVinculos(ctx context.Context, db database.DBTX, entidadeID *uuid.UUID) ([]domain.Vinculo, error) {
+	rows, err := db.Query(ctx, `SELECT `+vinculoCols+` FROM public.rh_vinculos WHERE ($1::uuid IS NULL OR entidade_id = $1) ORDER BY matricula`, entidadeID)
+	if err != nil {
+		return nil, wrap("list vinculos", err)
+	}
+	defer rows.Close()
+	out := []domain.Vinculo{}
+	for rows.Next() {
+		v, err := scanVinculo(rows)
+		if err != nil {
+			return nil, wrap("scan vinculo", err)
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+func (r *Repository) GetVinculo(ctx context.Context, db database.DBTX, id uuid.UUID) (domain.Vinculo, error) {
+	v, err := scanVinculo(db.QueryRow(ctx, `SELECT `+vinculoCols+` FROM public.rh_vinculos WHERE id = $1`, id))
+	return v, wrap("get vinculo", err)
+}
+
+func (r *Repository) CreateVinculo(ctx context.Context, db database.DBTX, v domain.Vinculo) (domain.Vinculo, error) {
+	adm, _ := time.Parse("2006-01-02", v.DataAdmissao)
+	out, err := scanVinculo(db.QueryRow(ctx, `
+		INSERT INTO public.rh_vinculos
+			(pessoa_id, entidade_id, unidade_id, departamento_id, cargo_id, matricula, regime_trabalho,
+			 regime_previdencia, carga_horaria_semanal, salario_mensal, data_admissao, situacao, ctps_numero, ctps_serie, nit_pis)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+		RETURNING `+vinculoCols,
+		v.PessoaID, v.EntidadeID, v.UnidadeID, v.DepartamentoID, v.CargoID, v.Matricula, v.RegimeTrabalho,
+		v.RegimePrevidencia, v.CargaHorariaSemanal, v.SalarioMensal, adm, v.Situacao, v.CTPSNumero, v.CTPSSerie, v.NITPIS))
+	return out, wrap("create vinculo", err)
+}
+
+func scanAfastamento(row interface{ Scan(...any) error }) (domain.Afastamento, error) {
+	var a domain.Afastamento
+	var ini, fim time.Time
+	err := row.Scan(&a.ID, &a.VinculoID, &a.Tipo, &ini, &fim, &a.Status, &a.Observacao, &a.FluxoInstanciaID, &a.CreatedAt, &a.UpdatedAt)
+	if err == nil {
+		a.Inicio = ini.Format("2006-01-02")
+		a.Fim = fim.Format("2006-01-02")
+	}
+	return a, err
+}
+
+func (r *Repository) ListAfastamentos(ctx context.Context, db database.DBTX, vinculoID *uuid.UUID) ([]domain.Afastamento, error) {
+	rows, err := db.Query(ctx, `
+		SELECT id, vinculo_id, tipo, inicio, fim, status, observacao, fluxo_instancia_id, created_at, updated_at
+		FROM public.rh_afastamentos WHERE ($1::uuid IS NULL OR vinculo_id = $1) ORDER BY inicio DESC`, vinculoID)
+	if err != nil {
+		return nil, wrap("list afastamentos", err)
+	}
+	defer rows.Close()
+	out := []domain.Afastamento{}
+	for rows.Next() {
+		a, err := scanAfastamento(rows)
+		if err != nil {
+			return nil, wrap("scan afastamento", err)
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
+func (r *Repository) CreateAfastamento(ctx context.Context, db database.DBTX, a domain.Afastamento) (domain.Afastamento, error) {
+	ini, _ := time.Parse("2006-01-02", a.Inicio)
+	fim, _ := time.Parse("2006-01-02", a.Fim)
+	out, err := scanAfastamento(db.QueryRow(ctx, `
+		INSERT INTO public.rh_afastamentos (vinculo_id, tipo, inicio, fim, status, observacao, fluxo_instancia_id)
+		VALUES ($1,$2,$3,$4,$5,$6,$7)
+		RETURNING id, vinculo_id, tipo, inicio, fim, status, observacao, fluxo_instancia_id, created_at, updated_at`,
+		a.VinculoID, a.Tipo, ini, fim, domain.AfastamentoSolicitado, a.Observacao, a.FluxoInstanciaID))
+	return out, wrap("create afastamento", err)
+}
+
+func (r *Repository) DecidirAfastamento(ctx context.Context, db database.DBTX, id uuid.UUID, status, obs string) (domain.Afastamento, error) {
+	out, err := scanAfastamento(db.QueryRow(ctx, `
+		UPDATE public.rh_afastamentos
+		SET status = $2, observacao = CASE WHEN $3 <> '' THEN $3 ELSE observacao END, updated_at = now()
+		WHERE id = $1
+		RETURNING id, vinculo_id, tipo, inicio, fim, status, observacao, fluxo_instancia_id, created_at, updated_at`,
+		id, status, obs))
+	return out, wrap("decidir afastamento", err)
+}

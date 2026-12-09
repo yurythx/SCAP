@@ -11,7 +11,12 @@ import (
 	"net"
 	"time"
 
+	"github.com/yurythx/scap/internal/platform/documentos"
+	"github.com/yurythx/scap/internal/platform/fluxo"
+	"github.com/yurythx/scap/internal/platform/importador"
 	"github.com/yurythx/scap/internal/platform/parametros"
+	"github.com/yurythx/scap/internal/platform/relatorios"
+	"github.com/yurythx/scap/internal/platform/tabelas"
 
 	"github.com/yurythx/scap/internal/platform/calendario"
 
@@ -88,6 +93,11 @@ type Dependencies struct {
 	Numeracao      *numeracao.Store
 	Calendario     *calendario.Store
 	Parametros     *parametros.Store
+	Tabelas        *tabelas.Store
+	Fluxo          *fluxo.Store
+	Importador     *importador.Store
+	Relatorios     *relatorios.Engine
+	Documentos     *documentos.Store
 	LGPD           *lgpd.Service
 	Transparency   *transparency.Service
 	SearchIndex    *searchindex.Engine // índice da Busca Global (ADR 031); nil sem TYPESENSE_URL
@@ -207,6 +217,12 @@ func build(ctx context.Context, cfg *config.Config, component string) (*Dependen
 	d.Numeracao = numeracao.NewStore(d.DB)
 	d.Calendario = calendario.NewStore(d.DB)
 	d.Parametros = parametros.NewStore(d.DB)
+	d.Tabelas = tabelas.NewStore(d.DB)
+	d.Fluxo = fluxo.NewStore(d.DB)
+	d.Importador = importador.NewStore(d.DB)
+	d.Relatorios = relatorios.NewEngine(d.DB)
+	registrarRelatoriosPlataforma(d.Relatorios, d.DB)
+	d.Documentos = documentos.NewStore(d.DB)
 	d.LGPD = lgpd.NewService(d.DB, logger, d.TrustedProxies)
 	d.RateLimiters = &RateLimiters{
 		APIGlobal: ratelimit.NewRedisLimiter(d.Redis, cfg.APIRateLimit.WindowSeconds, cfg.APIRateLimit.MaxRequests, "api_global"),

@@ -17,6 +17,7 @@ type entidadeRequest struct {
 	Sigla     string `json:"sigla" validate:"max=30"`
 	Slug      string `json:"slug" validate:"omitempty,max=80"`
 	Documento string `json:"documento" validate:"max=40"`
+	Regime    string `json:"regime" validate:"omitempty,oneof=administracao_direta autarquia_fundacao empresa_estatal organizacao_privada"`
 	Ativo     *bool  `json:"ativo"`
 }
 
@@ -65,7 +66,7 @@ func (h *Handlers) SaveEntidade(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.svc.SaveEntidade(r.Context(), domain.Entidade{
-		ID: id, Nome: req.Nome, Sigla: req.Sigla, Slug: req.Slug, Documento: req.Documento, Ativo: boolOr(req.Ativo, true),
+		ID: id, Nome: req.Nome, Sigla: req.Sigla, Slug: req.Slug, Documento: req.Documento, Regime: req.Regime, Ativo: boolOr(req.Ativo, true),
 	})
 	if err != nil {
 		h.fail(w, r, err)

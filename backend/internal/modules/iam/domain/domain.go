@@ -25,6 +25,24 @@ var (
 	ErrInUse            = errors.New("iam: registro em uso")
 )
 
+// Regimes jurídicos de entidade (ADR 099).
+const (
+	RegimeAdministracaoDireta = "administracao_direta"
+	RegimeAutarquiaFundacao   = "autarquia_fundacao"
+	RegimeEmpresaEstatal      = "empresa_estatal"
+	RegimeOrganizacaoPrivada  = "organizacao_privada"
+)
+
+// ValidRegime reporta se r é um regime jurídico aceito (ADR 099).
+func ValidRegime(r string) bool {
+	switch r {
+	case RegimeAdministracaoDireta, RegimeAutarquiaFundacao, RegimeEmpresaEstatal, RegimeOrganizacaoPrivada:
+		return true
+	default:
+		return false
+	}
+}
+
 // Entidade é o tenant (órgão/empresa).
 type Entidade struct {
 	ID        uuid.UUID `json:"id"`
@@ -32,6 +50,7 @@ type Entidade struct {
 	Sigla     string    `json:"sigla"`
 	Slug      string    `json:"slug"`
 	Documento string    `json:"documento"`
+	Regime    string    `json:"regime"`
 	Ativo     bool      `json:"ativo"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`

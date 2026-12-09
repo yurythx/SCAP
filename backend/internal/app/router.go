@@ -5,7 +5,12 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/yurythx/scap/internal/platform/documentos"
+	"github.com/yurythx/scap/internal/platform/fluxo"
+	"github.com/yurythx/scap/internal/platform/importador"
 	"github.com/yurythx/scap/internal/platform/parametros"
+	"github.com/yurythx/scap/internal/platform/relatorios"
+	"github.com/yurythx/scap/internal/platform/tabelas"
 
 	"github.com/yurythx/scap/internal/platform/calendario"
 
@@ -72,6 +77,11 @@ func NewRouter(d *Dependencies) chi.Router {
 	numeracaoHandlers := numeracao.NewHandlers(d.Numeracao, d.Logger)
 	calendarioHandlers := calendario.NewHandlers(d.Calendario, d.Logger)
 	parametrosHandlers := parametros.NewHandlers(d.Parametros, d.Logger)
+	tabelasHandlers := tabelas.NewHandlers(d.Tabelas, d.Logger)
+	fluxoHandlers := fluxo.NewHandlers(d.Fluxo, d.Logger)
+	importadorHandlers := importador.NewHandlers(d.Importador, d.Logger)
+	relatoriosHandlers := relatorios.NewHandlers(d.Relatorios, d.Logger)
+	documentosHandlers := documentos.NewHandlers(d.Documentos, d.Logger)
 	keycloakHandlers := keycloakconfig.NewHandlers(d.KeycloakCfg, d.Verifier, d.Config.Keycloak, audit.NewWriter(d.DB), d.Logger)
 	ia := d.Config.IA
 	iaHandlers := iaconfig.NewHandlers(iaconfig.NewPostgresStore(d.DB, d.Cipher), iaconfig.NovoCliente(),
@@ -93,6 +103,7 @@ func NewRouter(d *Dependencies) chi.Router {
 			pub.Use(httpserver.RateLimit(d.Logger, d.RateLimiters.Public, httpserver.ClientIPKey))
 			kernelHandlers.RegisterAnonymousRoutes(pub)
 			brandingHandlers.RegisterPublicRoutes(pub)
+			documentosHandlers.RegisterPublicRoutes(pub)
 			// O limiter do grupo já cobre estas rotas (evita contar duas vezes).
 			lgpd.RegisterPublicRoutes(pub, d.LGPD, unlimited{})
 			transparency.RegisterRoutes(pub, d.Transparency, unlimited{})
@@ -118,6 +129,11 @@ func NewRouter(d *Dependencies) chi.Router {
 			numeracaoHandlers.RegisterRoutes(authed)
 			calendarioHandlers.RegisterRoutes(authed)
 			parametrosHandlers.RegisterRoutes(authed)
+			tabelasHandlers.RegisterRoutes(authed)
+			fluxoHandlers.RegisterRoutes(authed)
+			importadorHandlers.RegisterRoutes(authed)
+			relatoriosHandlers.RegisterRoutes(authed)
+			documentosHandlers.RegisterRoutes(authed)
 			keycloakconfig.RegisterRoutes(authed, keycloakHandlers, d.Logger)
 			iaconfig.RegisterRoutes(authed, iaHandlers, d.Logger)
 			canais.RegisterRoutes(authed, canaisHandlers, d.Logger)

@@ -1,0 +1,131 @@
+package infrastructure
+
+import (
+	"context"
+	"errors"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/yurythx/scap/internal/modules/frota/domain"
+	"github.com/yurythx/scap/internal/platform/database"
+)
+
+type Repository struct{}
+
+func NewRepository() *Repository { return &Repository{} }
+
+func mapErr(err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.ErrNotFound
+	}
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		switch pgErr.Code {
+		case "23505":
+			return domain.ErrConflict
+		case "22P02", "23503", "23514":
+			return domain.ErrInvalid
+		}
+	}
+	return err
+}
+
+func (r *Repository) CreateVeiculo(ctx context.Context, db database.DBTX, v domain.Veiculo) (domain.Veiculo, error) {
+	err := db.QueryRow(ctx, `
+		INSERT INTO frota_veiculos (entidade_id, codigo_frota, placa, tipo, marca_modelo, ano_fabricacao, medidor_tipo, medidor_atual)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		RETURNING id, entidade_id, codigo_frota, placa, tipo, marca_modelo, ano_fabricacao, medidor_tipo, medidor_atual, situacao, created_at, updated_at`,
+		v.EntidadeID, v.CodigoFrota, v.Placa, v.Tipo, v.MarcaModelo, v.AnoFabricacao, v.MedidorTipo, v.MedidorAtual,
+	).Scan(&v.ID, &v.EntidadeID, &v.CodigoFrota, &v.Placa, &v.Tipo, &v.MarcaModelo, &v.AnoFabricacao, &v.MedidorTipo, &v.MedidorAtual, &v.Situacao, &v.CreatedAt, &v.UpdatedAt)
+	return v, mapErr(err)
+}
+
+func (r *Repository) ListVeiculos(ctx context.Context, db database.DBTX) ([]domain.Veiculo, error) {
+	rows, err := db.Query(ctx, `
+		SELECT id, entidade_id, codigo_frota, placa, tipo, marca_modelo, ano_fabricacao, medidor_tipo, medidor_atual, situacao, created_at, updated_at
+		FROM frota_veiculos ORDER BY codigo_frota LIMIT 300`)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	defer rows.Close()
+	out := []domain.Veiculo{}
+	for rows.Next() {
+		var v domain.Veiculo
+		if err := rows.Scan(&v.ID, &v.EntidadeID, &v.CodigoFrota, &v.Placa, &v.Tipo, &v.MarcaModelo, &v.AnoFabricacao, &v.MedidorTipo, &v.MedidorAtual, &v.Situacao, &v.CreatedAt, &v.UpdatedAt); err != nil {
+			return nil, mapErr(err)
+		}
+		out = append(out, v)
+	}
+	return out, mapErr(rows.Err())
+}
+
+func (r *Repository) CreateMotorista(ctx context.Context, db database.DBTX, m domain.Motorista) (domain.Motorista, error) {
+	err := db.QueryRow(ctx, `
+		INSERT INTO frota_motoristas (pessoa_id, cnh_numero, cnh_categoria, cnh_validade, ativo)
+		VALUES ($1, $2, $3, $4::date, $5)
+		RETURNING id, pessoa_id, cnh_numero, cnh_categoria, to_char(cnh_validade, 'YYYY-MM-DD'), ativo, created_at`,
+		m.PessoaID, m.CNHNumero, m.CNHCategoria, m.CNHValidade, m.Ativo,
+	).Scan(&m.ID, &m.PessoaID, &m.CNHNumero, &m.CNHCategoria, &m.CNHValidade, &m.Ativo, &m.CreatedAt)
+	return m, mapErr(err)
+}
+
+func (r *Repository) ListMotoristas(ctx context.Context, db database.DBTX) ([]domain.Motorista, error) {
+	rows, err := db.Query(ctx, `
+		SELECT id, pessoa_id, cnh_numero, cnh_categoria, to_char(cnh_validade, 'YYYY-MM-DD'), ativo, created_at
+		FROM frota_motoristas ORDER BY created_at DESC LIMIT 200`)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	defer rows.Close()
+	out := []domain.Motorista{}
+	for rows.Next() {
+		var m domain.Motorista
+		if err := rows.Scan(&m.ID, &m.PessoaID, &m.CNHNumero, &m.CNHCategoria, &m.CNHValidade, &m.Ativo, &m.CreatedAt); err != nil {
+			return nil, mapErr(err)
+		}
+		out = append(out, m)
+	}
+	return out, mapErr(rows.Err())
+}
+
+func (r *Repository) CreateAbastecimento(ctx context.Context, db database.DBTX, a domain.Abastecimento) (domain.Abastecimento, error) {
+	err := db.QueryRow(ctx, `
+		INSERT INTO frota_abastecimentos (veiculo_id, motorista_id, data_hora, combustivel, litros, valor_total, medidor_leitura)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		RETURNING id, veiculo_id, motorista_id, data_hora, combustivel, litros, valor_total, medidor_leitura, created_at`,
+		a.VeiculoID, a.MotoristaID, a.DataHora, a.Combustivel, a.Litros, a.ValorTotal, a.MedidorLeitura,
+	).Scan(&a.ID, &a.VeiculoID, &a.MotoristaID, &a.DataHora, &a.Combustivel, &a.Litros, &a.ValorTotal, &a.MedidorLeitura, &a.CreatedAt)
+	if err != nil {
+		return a, mapErr(err)
+	}
+	_, err = db.Exec(ctx, `
+		UPDATE frota_veiculos SET medidor_atual = GREATEST(medidor_atual, $2), updated_at = now() WHERE id = $1`,
+		a.VeiculoID, a.MedidorLeitura)
+	return a, mapErr(err)
+}
+
+func (r *Repository) ListAbastecimentos(ctx context.Context, db database.DBTX, veiculoID *uuid.UUID) ([]domain.Abastecimento, error) {
+	rows, err := db.Query(ctx, `
+		SELECT id, veiculo_id, motorista_id, data_hora, combustivel, litros, valor_total, medidor_leitura, created_at
+		FROM frota_abastecimentos
+		WHERE ($1::uuid IS NULL OR veiculo_id = $1)
+		ORDER BY data_hora DESC LIMIT 200`, veiculoID)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	defer rows.Close()
+	out := []domain.Abastecimento{}
+	for rows.Next() {
+		var a domain.Abastecimento
+		if err := rows.Scan(&a.ID, &a.VeiculoID, &a.MotoristaID, &a.DataHora, &a.Combustivel, &a.Litros, &a.ValorTotal, &a.MedidorLeitura, &a.CreatedAt); err != nil {
+			return nil, mapErr(err)
+		}
+		out = append(out, a)
+	}
+	return out, mapErr(rows.Err())
+}

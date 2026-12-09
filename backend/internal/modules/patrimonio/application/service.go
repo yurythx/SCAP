@@ -1,0 +1,127 @@
+package application
+
+import (
+	"context"
+	"errors"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	apperrors "github.com/yurythx/scap/internal/domain/errors"
+	"github.com/yurythx/scap/internal/modules/patrimonio/domain"
+	"github.com/yurythx/scap/internal/modules/patrimonio/infrastructure"
+	"github.com/yurythx/scap/internal/platform/audit"
+	"github.com/yurythx/scap/internal/platform/database"
+	"github.com/yurythx/scap/internal/platform/outbox"
+)
+
+type Service struct {
+	pool   *pgxpool.Pool
+	repo   *infrastructure.Repository
+	outbox *outbox.Writer
+}
+
+func NewService(pool *pgxpool.Pool, repo *infrastructure.Repository, ob *outbox.Writer) *Service {
+	return &Service{pool: pool, repo: repo, outbox: ob}
+}
+
+func MapError(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, domain.ErrNotFound):
+		return apperrors.NotFound(err.Error())
+	case errors.Is(err, domain.ErrConflict):
+		return apperrors.Conflict(err.Error())
+	case errors.Is(err, domain.ErrInvalid):
+		return apperrors.Validation(err.Error())
+	default:
+		return err
+	}
+}
+
+func (s *Service) ListBens(ctx context.Context) ([]domain.Bem, error) {
+	return s.repo.ListBens(ctx, s.pool)
+}
+
+func (s *Service) GetBem(ctx context.Context, id uuid.UUID) (domain.Bem, error) {
+	return s.repo.GetBem(ctx, s.pool, id, false)
+}
+
+func (s *Service) TombarBem(ctx context.Context, b domain.Bem) (domain.Bem, error) {
+	if b.Categoria == "" {
+		b.Categoria = "moveis_equipamentos"
+	}
+	if b.PadraoContabil == "" {
+		b.PadraoContabil = "mcasp"
+	}
+	if b.ValorAtual == 0 {
+		b.ValorAtual = b.ValorAquisicao
+	}
+	var out domain.Bem
+	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		out, err = s.repo.CreateBem(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		if err := audit.NewWriter(tx).Record(ctx, audit.Meta(ctx, "patrimonio.bem.tombado", "patrimonio_bem", out.ID.String(), nil, map[string]any{"tombamento": out.Tombamento, "padrao": out.PadraoContabil})); err != nil {
+			return err
+		}
+		return s.outbox.Write(ctx, tx, "patrimonio.bem.tombado", "patrimonio_bem", out.ID.String(), uuid.Nil, map[string]any{"id": out.ID.String(), "tombamento": out.Tombamento})
+	})
+	return out, err
+}
+
+func (s *Service) ListMovimentacoes(ctx context.Context, bemID *uuid.UUID) ([]domain.Movimentacao, error) {
+	return s.repo.ListMovimentacoes(ctx, s.pool, bemID)
+}
+
+func (s *Service) RegistrarMovimentacao(ctx context.Context, m domain.Movimentacao) (domain.Movimentacao, error) {
+	var out domain.Movimentacao
+	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		bem, err := s.repo.GetBem(ctx, tx, m.BemID, true)
+		if err != nil {
+			return err
+		}
+		switch m.Tipo {
+		case "transferencia":
+			if m.UnidadeDestinoID != nil {
+				bem.UnidadeID = m.UnidadeDestinoID
+			}
+			if m.ResponsavelDestinoID != nil {
+				bem.ResponsavelPessoaID = m.ResponsavelDestinoID
+			}
+		case "depreciacao":
+			if m.ValorAjuste < 0 || bem.ValorAtual-m.ValorAjuste < 0 {
+				return domain.ErrInvalid
+			}
+			bem.ValorAtual -= m.ValorAjuste
+		case "reavaliacao":
+			if m.ValorAjuste < 0 {
+				return domain.ErrInvalid
+			}
+			bem.ValorAtual = m.ValorAjuste
+		case "baixa":
+			bem.Situacao = "baixado"
+			bem.ValorAtual = 0
+		case "inventario":
+			// apenas registra conferência
+		default:
+			return domain.ErrInvalid
+		}
+		if err := s.repo.UpdateBemEstado(ctx, tx, bem); err != nil {
+			return err
+		}
+		out, err = s.repo.CreateMovimentacao(ctx, tx, m)
+		if err != nil {
+			return err
+		}
+		if err := audit.NewWriter(tx).Record(ctx, audit.Meta(ctx, "patrimonio.movimentacao.registrada", "patrimonio_movimentacao", out.ID.String(), nil, map[string]any{"tipo": out.Tipo})); err != nil {
+			return err
+		}
+		return s.outbox.Write(ctx, tx, "patrimonio.movimentacao.registrada", "patrimonio_movimentacao", out.ID.String(), uuid.Nil, map[string]any{"id": out.ID.String(), "bem_id": out.BemID.String(), "tipo": out.Tipo})
+	})
+	return out, err
+}

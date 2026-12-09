@@ -16,6 +16,7 @@ const TREE = [
     sigla: "PM",
     documento: "00.000.000/0001-00",
     slug: "pm",
+    regime: "administracao_direta",
     ativo: true,
     unidades: [
       {
@@ -44,7 +45,16 @@ const TREE = [
       },
     ],
   },
-  { id: "e2", nome: "Câmara", sigla: "", documento: "", slug: "cm", ativo: false, unidades: [] },
+  {
+    id: "e2",
+    nome: "Câmara",
+    sigla: "",
+    documento: "",
+    slug: "cm",
+    regime: "administracao_direta",
+    ativo: false,
+    unidades: [],
+  },
 ];
 
 describe("Configurações > Organização", () => {
@@ -123,8 +133,12 @@ describe("Configurações > Organização", () => {
     });
     renderApp(<OrganizacaoPage />);
     expect(await screen.findByRole("heading", { name: /Prefeitura/ })).toBeInTheDocument();
-    expect(screen.getByText("00.000.000/0001-00 · 1 unidade(s)")).toBeInTheDocument();
-    expect(screen.getByText("sem documento · 0 unidade(s)")).toBeInTheDocument();
+    expect(
+      screen.getByText("00.000.000/0001-00 · Administração direta · 1 unidade(s)"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("sem documento · Administração direta · 0 unidade(s)"),
+    ).toBeInTheDocument();
     expect(screen.getByText("CN=GRP_SMS")).toBeInTheDocument();
     expect(screen.getByText("CN=GRP_VS")).toBeInTheDocument();
     expect(screen.getAllByText("Inativa")).toHaveLength(2);
@@ -133,6 +147,10 @@ describe("Configurações > Organização", () => {
     let dialog = await screen.findByRole("dialog", { name: "Nova entidade" });
     await userEvent.type(within(dialog).getByLabelText("Nome *"), " Autarquia ");
     await userEvent.type(within(dialog).getByLabelText("CNPJ / documento"), "11.111");
+    await userEvent.selectOptions(
+      within(dialog).getByLabelText("Regime jurídico"),
+      "autarquia_fundacao",
+    );
     expect(within(dialog).queryByLabelText("Grupo do Active Directory")).not.toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(api.to("POST v1/iam/entidades")).toHaveLength(1));
@@ -141,6 +159,7 @@ describe("Configurações > Organização", () => {
       sigla: "",
       ativo: true,
       documento: "11.111",
+      regime: "autarquia_fundacao",
     });
 
     await userEvent.click(screen.getAllByRole("button", { name: /Unidade/ })[0]!);

@@ -92,4 +92,5 @@ export type Contract = [
   Accepts<T.SerieNumeracao, S["NumeracaoSerie"]>,
   Accepts<T.FeriadoDoAno, S["CalendarioItem"]>,
   Accepts<T.Parametro, S["ParametrosParametro"]>,
+  Accepts<T.Pessoa, S["PessoasPessoa"]>,
 ];

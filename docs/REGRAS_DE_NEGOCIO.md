@@ -45,7 +45,7 @@ Referência funcional da plataforma. Serve para quem **implanta e administra**
 
 | Tipo | Módulos | Pode desligar? |
 |---|---|---|
-| Núcleo | IAM & Usuários, Auditoria | Não |
+| Núcleo | IAM & Usuários, Auditoria, Pessoas (`pessoas`, ADR 098) | Não |
 | Plug-ins | Mercúrio, Egress, Blog, Catálogo, Contato, Diretório, Agenda, Arquivos, Wiki, Busca, Signum, Trâmite, Produtos digitais, Atendimento, Ativos, Problemas, Mudanças, Projetos, Módulo Modelo | Sim, em Configurações → Módulos (`modules:manage`) |
 
 - Desligar um módulo tem efeito imediato, sem reiniciar:
@@ -82,10 +82,16 @@ Entidade (ex.: Prefeitura, Secretaria de Saúde, Empresa A)
 ### 2.1. Entidade
 
 É o órgão ou a organização de nível mais alto: prefeitura, secretaria,
-autarquia, empresa.
+autarquia, empresa estatal ou organização privada.
 
-- Campos: nome, sigla, slug (endereço), documento (CNPJ ou outro) e ativo.
+- Campos: nome, sigla, slug (endereço), documento (CNPJ ou outro), **regime
+  jurídico** ([ADR 099](adr/099-regime-juridico-da-entidade-e-modulos-operacionais.md):
+  `administracao_direta`, `autarquia_fundacao`, `empresa_estatal` ou
+  `organizacao_privada`, padrão `administracao_direta`) e ativo.
 - O slug é gerado a partir do nome quando não é informado, e é único.
+- O regime jurídico orienta os parâmetros e pacotes regulatórios dos módulos
+  de negócio (contratações, patrimônio, finanças e contabilidade) sem criar
+  regras fixas por nome de cliente no código.
 
 ### 2.2. Unidade
 

@@ -1,6 +1,6 @@
 # 098 — Cadastro único de pessoas
 
-- **Status:** Aceito
+- **Status:** Aceito e implementado (migração `000091`, módulo núcleo `pessoas`, testes HTTP/domínio/repositório e tela `/pessoas` verificados em 2026-12-09)
 - **Data:** 2026-12-01
 - **Relacionado:** [ADR 013](013-permissao-com-escopo-e-heranca.md) (escopo), [ADR 089](089-publico-e-modelo-de-cliente.md) (cliente e entidade), [ADR 092](092-folha-de-pagamento-no-produto.md) (folha), [ADR 095](095-fuso-e-calendario-da-instalacao.md) (configuração do órgão), [Roadmap do SCAP](../ROADMAP_SCAP.md) (entrega 0.3)
 

@@ -1,0 +1,132 @@
+package application
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	apperrors "github.com/yurythx/scap/internal/domain/errors"
+	"github.com/yurythx/scap/internal/modules/rh/domain"
+	"github.com/yurythx/scap/internal/platform/audit"
+	"github.com/yurythx/scap/internal/platform/database"
+	"github.com/yurythx/scap/internal/platform/outbox"
+)
+
+type Service struct {
+	pool   *pgxpool.Pool
+	repo   domain.Repository
+	outbox *outbox.Writer
+}
+
+func NewService(pool *pgxpool.Pool, repo domain.Repository, ob *outbox.Writer) *Service {
+	return &Service{pool: pool, repo: repo, outbox: ob}
+}
+
+func MapError(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, domain.ErrNaoEncontrado):
+		return apperrors.NotFound(err.Error())
+	case errors.Is(err, domain.ErrConflito):
+		return apperrors.Conflict(err.Error())
+	case errors.Is(err, domain.ErrInvalido):
+		return apperrors.Validation(strings.TrimPrefix(err.Error(), domain.ErrInvalido.Error()+": "))
+	default:
+		return err
+	}
+}
+
+func (s *Service) registrar(ctx context.Context, tx pgx.Tx, evento, recurso string, id uuid.UUID, antes, depois any) error {
+	if s.outbox != nil {
+		if err := s.outbox.Write(ctx, tx, evento, recurso, id.String(), uuid.Nil, map[string]string{"id": id.String()}); err != nil {
+			return err
+		}
+	}
+	return audit.NewWriter(tx).Record(ctx, audit.Meta(ctx, evento, recurso, id.String(), antes, depois))
+}
+
+func (s *Service) ListCargos(ctx context.Context) ([]domain.Cargo, error) {
+	return s.repo.ListCargos(ctx, s.pool)
+}
+
+func (s *Service) CreateCargo(ctx context.Context, c domain.Cargo) (domain.Cargo, error) {
+	if err := domain.ValidarCargo(&c); err != nil {
+		return domain.Cargo{}, err
+	}
+	var out domain.Cargo
+	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		out, err = s.repo.CreateCargo(ctx, tx, c)
+		if err != nil {
+			return err
+		}
+		return s.registrar(ctx, tx, "rh.cargo.created", "rh_cargo", out.ID, nil, out)
+	})
+	return out, err
+}
+
+func (s *Service) ListVinculos(ctx context.Context, entidadeID *uuid.UUID) ([]domain.Vinculo, error) {
+	return s.repo.ListVinculos(ctx, s.pool, entidadeID)
+}
+
+func (s *Service) GetVinculo(ctx context.Context, id uuid.UUID) (domain.Vinculo, error) {
+	return s.repo.GetVinculo(ctx, s.pool, id)
+}
+
+func (s *Service) CreateVinculo(ctx context.Context, v domain.Vinculo) (domain.Vinculo, error) {
+	if err := domain.ValidarVinculo(&v); err != nil {
+		return domain.Vinculo{}, err
+	}
+	var out domain.Vinculo
+	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		out, err = s.repo.CreateVinculo(ctx, tx, v)
+		if err != nil {
+			return err
+		}
+		return s.registrar(ctx, tx, "rh.vinculo.created", "rh_vinculo", out.ID, nil, out)
+	})
+	return out, err
+}
+
+func (s *Service) ListAfastamentos(ctx context.Context, vinculoID *uuid.UUID) ([]domain.Afastamento, error) {
+	return s.repo.ListAfastamentos(ctx, s.pool, vinculoID)
+}
+
+func (s *Service) SolicitarAfastamento(ctx context.Context, a domain.Afastamento) (domain.Afastamento, error) {
+	if err := domain.ValidarAfastamento(&a); err != nil {
+		return domain.Afastamento{}, err
+	}
+	var out domain.Afastamento
+	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		out, err = s.repo.CreateAfastamento(ctx, tx, a)
+		if err != nil {
+			return err
+		}
+		return s.registrar(ctx, tx, "rh.afastamento.solicitado", "rh_afastamento", out.ID, nil, out)
+	})
+	return out, err
+}
+
+func (s *Service) DecidirAfastamento(ctx context.Context, id uuid.UUID, status, obs string) (domain.Afastamento, error) {
+	if status != domain.AfastamentoAprovado && status != domain.AfastamentoRecusado && status != domain.AfastamentoCancelado {
+		return domain.Afastamento{}, fmt.Errorf("%w: status de decisão inválido", domain.ErrInvalido)
+	}
+	var out domain.Afastamento
+	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		out, err = s.repo.DecidirAfastamento(ctx, tx, id, status, strings.TrimSpace(obs))
+		if err != nil {
+			return err
+		}
+		return s.registrar(ctx, tx, "rh.afastamento.decidido", "rh_afastamento", out.ID, nil, out)
+	})
+	return out, err
+}

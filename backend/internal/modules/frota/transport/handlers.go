@@ -1,0 +1,167 @@
+package transport
+
+import (
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+
+	"github.com/yurythx/scap/internal/modules/frota/application"
+	"github.com/yurythx/scap/internal/modules/frota/domain"
+	"github.com/yurythx/scap/internal/platform/auth"
+	"github.com/yurythx/scap/pkg/httputil"
+)
+
+const (
+	PermRead   auth.Permission = "frota:read"
+	PermManage auth.Permission = "frota:manage"
+)
+
+type Handlers struct {
+	svc    *application.Service
+	logger *slog.Logger
+}
+
+func NewHandlers(svc *application.Service, logger *slog.Logger) *Handlers {
+	return &Handlers{svc: svc, logger: logger}
+}
+
+func RegisterRoutes(r chi.Router, h *Handlers, logger *slog.Logger) {
+	ler := auth.RequirePermission(logger, PermRead)
+	gerir := auth.RequirePermission(logger, PermManage)
+	r.Route("/frota", func(r chi.Router) {
+		r.With(ler).Get("/veiculos", h.ListVeiculos)
+		r.With(gerir).Post("/veiculos", h.CreateVeiculo)
+		r.With(ler).Get("/motoristas", h.ListMotoristas)
+		r.With(gerir).Post("/motoristas", h.CreateMotorista)
+		r.With(ler).Get("/abastecimentos", h.ListAbastecimentos)
+		r.With(gerir).Post("/abastecimentos", h.RegistrarAbastecimento)
+	})
+}
+
+func (h *Handlers) fail(w http.ResponseWriter, r *http.Request, err error) {
+	httputil.WriteError(w, r, h.logger, application.MapError(err))
+}
+
+type VeiculoRequest struct {
+	EntidadeID    uuid.UUID `json:"entidade_id" validate:"required"`
+	CodigoFrota   string    `json:"codigo_frota" validate:"required,max=30"`
+	Placa         string    `json:"placa" validate:"max=15"`
+	Tipo          string    `json:"tipo" validate:"omitempty,oneof=leve caminhao maquina_pesada moto onibus outro"`
+	MarcaModelo   string    `json:"marca_modelo" validate:"required,max=160"`
+	AnoFabricacao int       `json:"ano_fabricacao"`
+	MedidorTipo   string    `json:"medidor_tipo" validate:"omitempty,oneof=hodometro horimetro"`
+	MedidorAtual  float64   `json:"medidor_atual"`
+}
+
+type MotoristaRequest struct {
+	PessoaID     uuid.UUID `json:"pessoa_id" validate:"required"`
+	CNHNumero    string    `json:"cnh_numero" validate:"required,max=30"`
+	CNHCategoria string    `json:"cnh_categoria" validate:"required,max=10"`
+	CNHValidade  string    `json:"cnh_validade" validate:"required,len=10"`
+	Ativo        *bool     `json:"ativo"`
+}
+
+type AbastecimentoRequest struct {
+	VeiculoID      uuid.UUID  `json:"veiculo_id" validate:"required"`
+	MotoristaID    *uuid.UUID `json:"motorista_id"`
+	DataHora       time.Time  `json:"data_hora" validate:"required"`
+	Combustivel    string     `json:"combustivel" validate:"required,max=40"`
+	Litros         float64    `json:"litros" validate:"required,gt=0"`
+	ValorTotal     float64    `json:"valor_total"`
+	MedidorLeitura float64    `json:"medidor_leitura"`
+}
+
+func (h *Handlers) ListVeiculos(w http.ResponseWriter, r *http.Request) {
+	out, err := h.svc.ListVeiculos(r.Context())
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteOK(w, out)
+}
+
+func (h *Handlers) CreateVeiculo(w http.ResponseWriter, r *http.Request) {
+	var req VeiculoRequest
+	if err := httputil.Bind(w, r, &req); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	out, err := h.svc.CreateVeiculo(r.Context(), domain.Veiculo{
+		EntidadeID: req.EntidadeID, CodigoFrota: req.CodigoFrota, Placa: req.Placa,
+		Tipo: req.Tipo, MarcaModelo: req.MarcaModelo, AnoFabricacao: req.AnoFabricacao,
+		MedidorTipo: req.MedidorTipo, MedidorAtual: req.MedidorAtual,
+	})
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteCreated(w, out)
+}
+
+func (h *Handlers) ListMotoristas(w http.ResponseWriter, r *http.Request) {
+	out, err := h.svc.ListMotoristas(r.Context())
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteOK(w, out)
+}
+
+func (h *Handlers) CreateMotorista(w http.ResponseWriter, r *http.Request) {
+	var req MotoristaRequest
+	if err := httputil.Bind(w, r, &req); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	ativo := true
+	if req.Ativo != nil {
+		ativo = *req.Ativo
+	}
+	out, err := h.svc.CreateMotorista(r.Context(), domain.Motorista{
+		PessoaID: req.PessoaID, CNHNumero: req.CNHNumero,
+		CNHCategoria: req.CNHCategoria, CNHValidade: req.CNHValidade, Ativo: ativo,
+	})
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteCreated(w, out)
+}
+
+func (h *Handlers) ListAbastecimentos(w http.ResponseWriter, r *http.Request) {
+	var vid *uuid.UUID
+	if raw := r.URL.Query().Get("veiculo_id"); raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			h.fail(w, r, domain.ErrInvalid)
+			return
+		}
+		vid = &id
+	}
+	out, err := h.svc.ListAbastecimentos(r.Context(), vid)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteOK(w, out)
+}
+
+func (h *Handlers) RegistrarAbastecimento(w http.ResponseWriter, r *http.Request) {
+	var req AbastecimentoRequest
+	if err := httputil.Bind(w, r, &req); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	out, err := h.svc.RegistrarAbastecimento(r.Context(), domain.Abastecimento{
+		VeiculoID: req.VeiculoID, MotoristaID: req.MotoristaID, DataHora: req.DataHora,
+		Combustivel: req.Combustivel, Litros: req.Litros, ValorTotal: req.ValorTotal, MedidorLeitura: req.MedidorLeitura,
+	})
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteCreated(w, out)
+}

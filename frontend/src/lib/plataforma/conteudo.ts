@@ -121,7 +121,8 @@ export const AREAS: Area[] = [
         nome: "Clientes e entidades",
         resumo: "Vários órgãos na mesma instalação, sem um ver os dados do outro.",
         funcionalidades: [
-          "Prefeitura com câmara, fundos, autarquias e RPPS, ou um órgão único",
+          "Prefeitura com câmara, fundos, autarquias e RPPS, órgão único, empresa estatal ou organização privada",
+          "Regime jurídico configurável por entidade (administração direta, autarquia, estatal ou privada)",
           "Entidade, unidade e departamento, com chefia titular e substituta",
           "Isolamento garantido pelo banco de dados",
           "Fuso, feriados, numeração por série e exercício e modelos de documento por órgão",
@@ -273,29 +274,39 @@ export const AREAS: Area[] = [
     modulos: [
       {
         nome: "Patrimônio",
-        resumo: "Do tombamento à baixa, no padrão do MCASP.",
+        resumo: "Do tombamento à baixa, no padrão MCASP ou societário.",
         funcionalidades: [
           "Tombamento, transferência e termo de responsabilidade",
-          "Depreciação e reavaliação",
+          "Depreciação e reavaliação conforme o regime da entidade",
           "Inventário com coletor ou aplicativo",
         ],
       },
       {
         nome: "Almoxarifado",
-        resumo: "Estoque com requisição aprovada e custo médio.",
+        resumo: "Estoque com requisição aprovada, custo médio e controle de EPIs.",
         funcionalidades: [
           "Entrada pelo XML da NF-e",
           "Requisição com aprovação",
           "Custo médio ponderado, estoque mínimo e fechamento mensal",
+          "Controle de EPIs (CA, validade, grade de tamanhos e ficha de entrega integrada ao SESMT)",
         ],
       },
       {
         nome: "Frota",
-        resumo: "Veículos, motoristas e gastos sob controle.",
+        resumo: "Veículos, maquinário, motoristas e gastos sob controle.",
         funcionalidades: [
-          "Viagens com aprovação e diário de bordo",
+          "Viagens com aprovação e diário de bordo (hodômetro e horímetro)",
           "Abastecimento, manutenção e multas",
-          "Motoristas com CNH acompanhada",
+          "Motoristas com CNH e exames acompanhados",
+        ],
+      },
+      {
+        nome: "Oficina mecânica",
+        resumo: "Plug-in opcional para manutenção própria de frota e maquinário.",
+        funcionalidades: [
+          "Ordens de serviço preventivas e corretivas integradas ao almoxarifado",
+          "Controle de pneus (marcação, vida útil, movimentação e recapagem)",
+          "Lubrificação, baterias, extintores, tacógrafos e checklists",
         ],
       },
       {
@@ -310,7 +321,7 @@ export const AREAS: Area[] = [
     nome: "Compras, licitações e contratos",
     fase: "Fase 5",
     estagio: "planejado",
-    descricao: "O ciclo da Lei 14.133, do planejamento à fiscalização, com envio ao PNCP.",
+    descricao: "Contratações configuráveis por regime (Lei 14.133, Lei 13.303 ou compras privadas), do planejamento à fiscalização.",
     modulos: [
       {
         nome: "Planejamento das contratações",
@@ -324,12 +335,15 @@ export const AREAS: Area[] = [
       {
         nome: "Licitações e contratações diretas",
         resumo: "Da disputa ao resultado publicado.",
-        funcionalidades: ["Registro de preços", "Dispensa eletrônica", "Envio ao PNCP"],
+        funcionalidades: [
+          "Perfis configuráveis: Lei 14.133 (com PNCP), Lei 13.303 (estatais) ou compras privadas",
+          "Registro de preços, dispensa eletrônica e ordens de fornecimento",
+        ],
       },
       {
         nome: "Contratos",
         resumo: "O contrato acompanhado até o fim.",
-        funcionalidades: ["Gestão e fiscalização", "Aditivos e apostilamentos", "Envio ao PNCP"],
+        funcionalidades: ["Gestão, medições e fiscalização", "Aditivos e apostilamentos", "Envio ao PNCP (quando aplicável)"],
       },
     ],
   },
@@ -347,10 +361,10 @@ export const AREAS: Area[] = [
       },
       {
         nome: "Contabilidade e execução",
-        resumo: "Do empenho ao pagamento, no PCASP.",
+        resumo: "Núcleo financeiro/contábil com pacote público (PCASP) ou societário.",
         funcionalidades: [
-          "Empenho, liquidação e pagamento",
-          "Contabilidade no PCASP",
+          "Empenho, liquidação e pagamento (regime público) ou contas a pagar e a receber (estatal/privado)",
+          "Plano de contas configurável (PCASP ou societário/CPC)",
           "Lançamentos vindos de bens, compras e pessoas",
           "Tesouraria e conciliação bancária",
         ],

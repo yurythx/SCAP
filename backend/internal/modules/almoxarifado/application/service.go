@@ -1,0 +1,163 @@
+package application
+
+import (
+	"context"
+	"errors"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	apperrors "github.com/yurythx/scap/internal/domain/errors"
+	"github.com/yurythx/scap/internal/modules/almoxarifado/domain"
+	"github.com/yurythx/scap/internal/modules/almoxarifado/infrastructure"
+	"github.com/yurythx/scap/internal/platform/audit"
+	"github.com/yurythx/scap/internal/platform/database"
+	"github.com/yurythx/scap/internal/platform/outbox"
+)
+
+type Service struct {
+	pool   *pgxpool.Pool
+	repo   *infrastructure.Repository
+	outbox *outbox.Writer
+}
+
+func NewService(pool *pgxpool.Pool, repo *infrastructure.Repository, ob *outbox.Writer) *Service {
+	return &Service{pool: pool, repo: repo, outbox: ob}
+}
+
+func MapError(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, domain.ErrNotFound):
+		return apperrors.NotFound(err.Error())
+	case errors.Is(err, domain.ErrConflict):
+		return apperrors.Conflict(err.Error())
+	case errors.Is(err, domain.ErrSaldoInsuficiente), errors.Is(err, domain.ErrInvalid):
+		return apperrors.Validation(err.Error())
+	default:
+		return err
+	}
+}
+
+func (s *Service) ListItens(ctx context.Context) ([]domain.Item, error) {
+	return s.repo.ListItens(ctx, s.pool)
+}
+
+func (s *Service) CreateItem(ctx context.Context, it domain.Item) (domain.Item, error) {
+	if it.UnidadeMedida == "" {
+		it.UnidadeMedida = "UN"
+	}
+	if it.Categoria == "" {
+		it.Categoria = "consumo"
+	}
+	if it.Categoria == "epi" {
+		it.EhEPI = true
+	}
+	var out domain.Item
+	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		out, err = s.repo.CreateItem(ctx, tx, it)
+		if err != nil {
+			return err
+		}
+		return audit.NewWriter(tx).Record(ctx, audit.Meta(ctx, "almoxarifado.item.criado", "almox_item", out.ID.String(), nil, map[string]any{"codigo": out.Codigo, "eh_epi": out.EhEPI}))
+	})
+	return out, err
+}
+
+func (s *Service) ListMovimentacoes(ctx context.Context, itemID *uuid.UUID) ([]domain.Movimentacao, error) {
+	return s.repo.ListMovimentacoes(ctx, s.pool, itemID)
+}
+
+func (s *Service) RegistrarMovimentacao(ctx context.Context, m domain.Movimentacao) (domain.Movimentacao, error) {
+	var out domain.Movimentacao
+	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		it, err := s.repo.GetItemForUpdate(ctx, tx, m.ItemID)
+		if err != nil {
+			return err
+		}
+		novoSaldo := it.SaldoAtual
+		novoCusto := it.CustoMedio
+		switch m.Tipo {
+		case "entrada", "ajuste_entrada":
+			novoSaldo = it.SaldoAtual + m.Quantidade
+			if novoSaldo > 0 && m.ValorUnitario > 0 {
+				novoCusto = ((it.SaldoAtual * it.CustoMedio) + (m.Quantidade * m.ValorUnitario)) / novoSaldo
+			}
+		case "saida", "ajuste_saida", "baixa_oficina":
+			if it.SaldoAtual < m.Quantidade {
+				return domain.ErrSaldoInsuficiente
+			}
+			novoSaldo = it.SaldoAtual - m.Quantidade
+			if m.ValorUnitario == 0 {
+				m.ValorUnitario = it.CustoMedio
+			}
+		default:
+			return domain.ErrInvalid
+		}
+		if err := s.repo.UpdateSaldoCusto(ctx, tx, it.ID, novoSaldo, novoCusto); err != nil {
+			return err
+		}
+		out, err = s.repo.CreateMovimentacao(ctx, tx, m)
+		if err != nil {
+			return err
+		}
+		if err := audit.NewWriter(tx).Record(ctx, audit.Meta(ctx, "almoxarifado.movimentacao.registrada", "almox_movimentacao", out.ID.String(), nil, map[string]any{"tipo": out.Tipo, "qtd": out.Quantidade})); err != nil {
+			return err
+		}
+		return s.outbox.Write(ctx, tx, "almoxarifado.movimentacao.registrada", "almox_movimentacao", out.ID.String(), uuid.Nil, map[string]any{"id": out.ID.String(), "item_id": out.ItemID.String(), "tipo": out.Tipo})
+	})
+	return out, err
+}
+
+func (s *Service) ListEPIEntregas(ctx context.Context) ([]domain.EPIEntrega, error) {
+	return s.repo.ListEPIEntregas(ctx, s.pool)
+}
+
+func (s *Service) EntregarEPI(ctx context.Context, e domain.EPIEntrega) (domain.EPIEntrega, error) {
+	if e.Quantidade <= 0 {
+		e.Quantidade = 1
+	}
+	var out domain.EPIEntrega
+	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		it, err := s.repo.GetItemForUpdate(ctx, tx, e.ItemID)
+		if err != nil {
+			return err
+		}
+		if it.SaldoAtual < e.Quantidade {
+			return domain.ErrSaldoInsuficiente
+		}
+		if e.CANumero == "" {
+			e.CANumero = it.CANumero
+		}
+		if e.CAValidade == nil {
+			e.CAValidade = it.CAValidade
+		}
+		if err := s.repo.UpdateSaldoCusto(ctx, tx, it.ID, it.SaldoAtual-e.Quantidade, it.CustoMedio); err != nil {
+			return err
+		}
+		if _, err := s.repo.CreateMovimentacao(ctx, tx, domain.Movimentacao{
+			ItemID: it.ID, Tipo: "saida", Quantidade: e.Quantidade, ValorUnitario: it.CustoMedio,
+			DocumentoRef: "EPI-" + e.CANumero, Observacao: "Entrega de EPI",
+		}); err != nil {
+			return err
+		}
+		out, err = s.repo.CreateEPIEntrega(ctx, tx, e)
+		if err != nil {
+			return err
+		}
+		if err := audit.NewWriter(tx).Record(ctx, audit.Meta(ctx, "almoxarifado.epi.entregue", "almox_epi_entrega", out.ID.String(), nil, map[string]any{"ca": out.CANumero, "qtd": out.Quantidade})); err != nil {
+			return err
+		}
+		// Publica evento no outbox para o SESMT consumir sem acoplamento direto (ADR 099).
+		return s.outbox.Write(ctx, tx, "almoxarifado.epi.entregue", "almox_epi_entrega", out.ID.String(), uuid.Nil, map[string]any{
+			"entrega_id": out.ID.String(),
+			"item_id":    out.ItemID.String(),
+			"ca_numero":  out.CANumero,
+			"quantidade": out.Quantidade,
+		})
+	})
+	return out, err
+}

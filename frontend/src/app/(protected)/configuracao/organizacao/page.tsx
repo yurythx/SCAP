@@ -12,11 +12,32 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Dialog } from "@/components/ui/Dialog";
 import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
 import { apiClient } from "@/lib/api/client";
 import { useApiQuery } from "@/lib/api/swr";
 import { usePlataforma } from "@/lib/plataforma/PlataformaProvider";
 import { departamentosGeridos, hasPermission, unidadesGeridas } from "@/lib/plataforma/permissions";
-import type { Departamento, Entidade, OrgTree, Unidade } from "@/lib/plataforma/types";
+import type {
+  Departamento,
+  Entidade,
+  OrgTree,
+  RegimeEntidade,
+  Unidade,
+} from "@/lib/plataforma/types";
+
+const REGIME_LABEL: Record<RegimeEntidade, string> = {
+  administracao_direta: "Administração direta",
+  autarquia_fundacao: "Autarquia / fundação",
+  empresa_estatal: "Empresa estatal",
+  organizacao_privada: "Organização privada",
+};
+
+const REGIME_OPTIONS: { value: RegimeEntidade; label: string }[] = [
+  { value: "administracao_direta", label: REGIME_LABEL.administracao_direta },
+  { value: "autarquia_fundacao", label: REGIME_LABEL.autarquia_fundacao },
+  { value: "empresa_estatal", label: REGIME_LABEL.empresa_estatal },
+  { value: "organizacao_privada", label: REGIME_LABEL.organizacao_privada },
+];
 
 type Kind = "entidade" | "unidade" | "departamento";
 
@@ -54,7 +75,10 @@ function OrgForm({ editing, onDone }: { editing: Editing; onDone: () => void }) 
       slug: s("slug") || undefined,
       ativo: fd.get("ativo") === "on",
     };
-    if (kind === "entidade") body.documento = s("documento");
+    if (kind === "entidade") {
+      body.documento = s("documento");
+      body.regime = s("regime") || "administracao_direta";
+    }
     if (kind !== "entidade")
       Object.assign(body, { ad_group: s("ad_group"), email: s("email"), telefone: s("telefone") });
     if (kind === "unidade")
@@ -96,13 +120,22 @@ function OrgForm({ editing, onDone }: { editing: Editing; onDone: () => void }) 
         />
       </div>
       {kind === "entidade" && (
-        <Input
-          id={id("documento")}
-          name="documento"
-          label="CNPJ / documento"
-          maxLength={40}
-          defaultValue={r.documento}
-        />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Input
+            id={id("documento")}
+            name="documento"
+            label="CNPJ / documento"
+            maxLength={40}
+            defaultValue={r.documento}
+          />
+          <Select
+            id={id("regime")}
+            name="regime"
+            label="Regime jurídico"
+            options={REGIME_OPTIONS}
+            defaultValue={r.regime ?? "administracao_direta"}
+          />
+        </div>
       )}
       {kind !== "entidade" && (
         <>
@@ -263,7 +296,9 @@ export default function OrganizacaoPage() {
                         {ent.nome} {ent.sigla && <span className="text-muted">({ent.sigla})</span>}
                       </h2>
                       <p className="text-xs text-muted">
-                        {ent.documento || "sem documento"} · {ent.unidades.length} unidade(s)
+                        {ent.documento || "sem documento"} ·{" "}
+                        {REGIME_LABEL[ent.regime ?? "administracao_direta"]} · {ent.unidades.length}{" "}
+                        unidade(s)
                       </p>
                     </div>
                     {!ent.ativo && <Badge tone="warning">Inativa</Badge>}
