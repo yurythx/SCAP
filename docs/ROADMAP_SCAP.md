@@ -247,7 +247,7 @@ O módulo que faz todo servidor entrar no sistema todo dia. O cadastro já nasce
   - `rh` (`000098_rh.sql`, `internal/modules/rh`, `DefaultEnabled: false`): cargos com CBO, vínculos funcionais preparados para a folha da Fase 3 (RPPS/Estatutário e RGPS/CLT) e afastamentos com decisão transacional; interface web `/rh` (`frontend/src/app/(protected)/rh/page.tsx` + `rh.test.tsx`).
   - `frequencia` (`000099_frequencia.sql`, `internal/modules/frequencia`, `DependsOn: ["rh"]`): marcações de ponto (Portaria 671, NSR/REP), abonos com decisão e homologação mensal de espelhos.
   - `sesmt` (`000100_sesmt.sql`, `internal/modules/sesmt`, `DependsOn: ["rh"]`): ASO (S-2220), CAT (S-2210), ambientes/agentes nocivos (S-2240) e prontuário de entregas de EPI desacoplado do `almoxarifado`.
-- **Falta na Fase 1:** telas web de `frequencia` e `sesmt`, emissão automática de portarias via `documentos` (0.6) e demais módulos (requerimentos, desenvolvimento, portal do servidor e diário oficial).
+- **Falta na Fase 1:** emissão automática de portarias via `documentos` (0.6) e demais módulos (requerimentos, desenvolvimento, portal do servidor e diário oficial). *(Interfaces web de `rh`, `frequencia` e `sesmt` concluídas e publicadas em 2026-12-09.)*
 
 ### Fase 2 — Documentos, processo eletrônico, ouvidoria e transparência
 
@@ -296,7 +296,7 @@ A folha entra no produto ([ADR 092](adr/092-folha-de-pagamento-no-produto.md)).
   - `frota` (`000103_frota.sql`, `internal/modules/frota`): veículos e maquinário pesado com hodômetro/horímetro, motoristas (CNH) e abastecimentos atualizando automaticamente o medidor.
   - `oficina` (`000104_oficina.sql`, `internal/modules/oficina`, `DependsOn: ["frota", "almoxarifado"]`): ordens de serviço preventivas/corretivas/lubrificação, apontamento de peças (publicando `oficina.os.peca_aplicada` no outbox) e mão de obra, conclusão de OS e controle de pneus (número de fogo, sulco e recapagens).
   - Migrações `000099` a `000104` testadas na ida e na volta (`up → down → up`), contrato OpenAPI sincronizado (**574 rotas**), tipos do frontend regenerados e testes de integração HTTP/Kernel verdes.
-- **Falta na Fase 4:** interfaces web de almoxarifado, patrimônio, frota e oficina, consumidor assíncrono do outbox para espelho automático `almoxarifado → sesmt` e baixa automática `oficina → almoxarifado`, reservas/portaria e cemitério.
+- **Falta na Fase 4:** consumidor assíncrono do outbox para espelho automático `almoxarifado → sesmt` e baixa automática `oficina → almoxarifado`, reservas/portaria e cemitério. *(Interfaces web de `almoxarifado`, `patrimonio`, `frota` e `oficina` concluídas e publicadas em 2026-12-09.)*
 
 ### Fase 5 — Compras, licitações e contratos
 
