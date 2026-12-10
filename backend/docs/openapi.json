@@ -17536,6 +17536,121 @@
         "type": "object",
         "x-projeto-nova-generated": true
       },
+      "RhDependente": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deduz_irrf": {
+            "type": "boolean"
+          },
+          "dependente_nome": {
+            "type": "string"
+          },
+          "dependente_pessoa_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "fim": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "incapaz": {
+            "type": "boolean"
+          },
+          "inicio": {
+            "type": "string"
+          },
+          "parentesco": {
+            "type": "string"
+          },
+          "servidor_pessoa_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "universitario": {
+            "type": "boolean"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "deduz_irrf",
+          "dependente_pessoa_id",
+          "id",
+          "incapaz",
+          "inicio",
+          "parentesco",
+          "servidor_pessoa_id",
+          "universitario",
+          "updated_at"
+        ],
+        "type": "object",
+        "x-projeto-nova-generated": true
+      },
+      "RhDependenteRequest": {
+        "properties": {
+          "deduz_irrf": {
+            "nullable": true,
+            "type": "boolean"
+          },
+          "dependente_pessoa_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "fim": {
+            "maxLength": 10,
+            "nullable": true,
+            "type": "string"
+          },
+          "incapaz": {
+            "type": "boolean"
+          },
+          "inicio": {
+            "maxLength": 10,
+            "type": "string"
+          },
+          "parentesco": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "servidor_pessoa_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "universitario": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "dependente_pessoa_id",
+          "inicio",
+          "parentesco",
+          "servidor_pessoa_id"
+        ],
+        "type": "object",
+        "x-projeto-nova-generated": true
+      },
+      "RhEncerrarDependenteRequest": {
+        "properties": {
+          "fim": {
+            "maxLength": 10,
+            "type": "string"
+          }
+        },
+        "required": [
+          "fim"
+        ],
+        "type": "object",
+        "x-projeto-nova-generated": true
+      },
       "RhVinculo": {
         "properties": {
           "carga_horaria_semanal": {
@@ -54810,6 +54925,224 @@
           }
         ],
         "summary": "Gestão de Pessoas (RH) — Criar /rh/cargos",
+        "tags": [
+          "rh"
+        ]
+      }
+    },
+    "/api/v1/rh/dependentes": {
+      "post": {
+        "description": "Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.",
+        "operationId": "postRhDependentes",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RhDependenteRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-projeto-nova-generated": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RhDependente"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Sucesso — payload em `data`.",
+            "x-projeto-nova-generated": true
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModuleDisabledOrNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Gestão de Pessoas (RH) — Criar /rh/dependentes",
+        "tags": [
+          "rh"
+        ]
+      }
+    },
+    "/api/v1/rh/dependentes/{id}/encerrar": {
+      "post": {
+        "description": "Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.",
+        "operationId": "postRhDependentesIdEncerrar",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RhEncerrarDependenteRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-projeto-nova-generated": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RhDependente"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Sucesso — payload em `data`.",
+            "x-projeto-nova-generated": true
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModuleDisabledOrNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Gestão de Pessoas (RH) — Executar ação /rh/dependentes/{id}/encerrar",
+        "tags": [
+          "rh"
+        ]
+      }
+    },
+    "/api/v1/rh/pessoas/{id}/dependentes": {
+      "get": {
+        "description": "Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.",
+        "operationId": "getRhPessoasIdDependentes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "items": {
+                            "$ref": "#/components/schemas/RhDependente"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Sucesso — payload em `data`.",
+            "x-projeto-nova-generated": true
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModuleDisabledOrNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Gestão de Pessoas (RH) — Listar/consultar /rh/pessoas/{id}/dependentes",
         "tags": [
           "rh"
         ]

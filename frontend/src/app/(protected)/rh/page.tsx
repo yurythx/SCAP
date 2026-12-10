@@ -1,6 +1,6 @@
 "use client";
 
-import { Briefcase, CalendarCheck2, Check, Plus, UserCheck, X } from "lucide-react";
+import { Briefcase, CalendarCheck2, Check, Plus, UserCheck, Users, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { DataState } from "@/components/plataforma/DataState";
@@ -50,7 +50,33 @@ interface Afastamento {
   observacao?: string;
 }
 
-type Aba = "cargos" | "vinculos" | "afastamentos";
+interface Dependente {
+  id: string;
+  servidor_pessoa_id: string;
+  dependente_pessoa_id: string;
+  dependente_nome?: string;
+  parentesco: string;
+  deduz_irrf: boolean;
+  universitario: boolean;
+  incapaz: boolean;
+  inicio: string;
+  fim?: string;
+}
+
+type Aba = "cargos" | "vinculos" | "afastamentos" | "dependentes";
+
+// Lei 9.250/1995, art. 35: quem pode ser dependente para o IRRF.
+const PARENTESCO: Record<string, string> = {
+  conjuge: "Cônjuge",
+  companheiro: "Companheiro(a)",
+  filho: "Filho(a)",
+  enteado: "Enteado(a)",
+  pais: "Pai/Mãe",
+  avos: "Avô/Avó",
+  menor_guarda: "Menor sob guarda judicial",
+  irmao_neto: "Irmão(ã), neto(a) ou bisneto(a)",
+  incapaz_tutela: "Incapaz sob tutela/curatela",
+};
 
 const REGIME_TRABALHO: Record<string, string> = {
   estatutario: "Estatutário",
@@ -318,6 +344,212 @@ function AfastamentoForm({ vinculos, onDone }: { vinculos: Vinculo[]; onDone: ()
   );
 }
 
+function DependenteForm({
+  servidorPessoaId,
+  pessoas,
+  onDone,
+}: {
+  servidorPessoaId: string;
+  pessoas: Pessoa[];
+  onDone: () => void;
+}) {
+  const { run, pending } = useAction();
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const s = (k: string) => String(fd.get(k) ?? "").trim();
+    const ok = await run(
+      () =>
+        apiClient.post("v1/rh/dependentes", {
+          servidor_pessoa_id: servidorPessoaId,
+          dependente_pessoa_id: s("dependente_pessoa_id"),
+          parentesco: s("parentesco"),
+          deduz_irrf: fd.get("deduz_irrf") === "on",
+          universitario: fd.get("universitario") === "on",
+          incapaz: fd.get("incapaz") === "on",
+          inicio: s("inicio"),
+        }),
+      "Dependente cadastrado",
+    );
+    if (ok) onDone();
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-3">
+      <Select
+        id="dep-pessoa"
+        name="dependente_pessoa_id"
+        label="Dependente (cadastro de pessoas) *"
+        options={pessoas
+          .filter((p) => p.id !== servidorPessoaId)
+          .map((p) => ({ value: p.id, label: p.nome }))}
+        required
+      />
+      <Select
+        id="dep-parentesco"
+        name="parentesco"
+        label="Parentesco *"
+        options={Object.entries(PARENTESCO).map(([value, label]) => ({ value, label }))}
+      />
+      <Input id="dep-inicio" name="inicio" label="Dependente desde *" type="date" required />
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="deduz_irrf" defaultChecked /> Deduzir do IRRF
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="universitario" /> Cursa ensino superior ou técnico (até 24
+        anos)
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="incapaz" /> Incapaz física ou mentalmente para o trabalho
+      </label>
+      <p className="text-xs text-muted-foreground">
+        Filho, enteado, neto e menor sob guarda precisam da data de nascimento no cadastro de
+        pessoas: contam até o ano em que completam 21 anos (24 se cursam ensino superior).
+      </p>
+      <div className="flex justify-end">
+        <Button type="submit" disabled={pending}>
+          Salvar
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function DependentesAba({
+  vinculos,
+  pessoas,
+  canManage,
+}: {
+  vinculos: Vinculo[];
+  pessoas: Pessoa[];
+  canManage: boolean;
+}) {
+  const { run, pending } = useAction();
+  const [servidor, setServidor] = useState("");
+  const [novo, setNovo] = useState(false);
+  const nome = (id: string) => pessoas.find((p) => p.id === id)?.nome ?? id;
+  const servidores = [...new Set(vinculos.map((v) => v.pessoa_id))];
+  const depsQ = useApiQuery<Dependente[]>(
+    servidor ? `v1/rh/pessoas/${servidor}/dependentes` : null,
+  );
+  const deps = depsQ.data ?? [];
+
+  const [encerrando, setEncerrando] = useState<Dependente | null>(null);
+
+  async function encerrar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!encerrando) return;
+    const fim = String(new FormData(e.currentTarget).get("fim") ?? "").trim();
+    const ok = await run(
+      () => apiClient.post(`v1/rh/dependentes/${encerrando.id}/encerrar`, { fim }),
+      "Dependente encerrado",
+    );
+    if (ok) {
+      setEncerrando(null);
+      void depsQ.mutate();
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <Select
+        id="dep-servidor"
+        label="Servidor"
+        value={servidor}
+        onChange={(e) => setServidor(e.target.value)}
+        options={[
+          { value: "", label: "Selecione o servidor" },
+          ...servidores.map((id) => ({ value: id, label: nome(id) })),
+        ]}
+      />
+      {servidor ? (
+        <DataState
+          loading={depsQ.isLoading}
+          error={depsQ.error}
+          empty={deps.length === 0}
+          emptyTitle="Nenhum dependente cadastrado"
+        >
+          <ul className="grid gap-3">
+            {deps.map((d) => (
+              <li key={d.id}>
+                <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
+                  <div>
+                    <div className="font-medium">
+                      {d.dependente_nome ?? nome(d.dependente_pessoa_id)} ·{" "}
+                      {PARENTESCO[d.parentesco] ?? d.parentesco}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      Desde {d.inicio}
+                      {d.fim ? ` até ${d.fim}` : ""}
+                      {d.universitario ? " · universitário" : ""}
+                      {d.incapaz ? " · incapaz" : ""}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge tone={d.deduz_irrf ? "success" : "neutral"}>
+                      {d.deduz_irrf ? "Deduz IRRF" : "Sem dedução"}
+                    </Badge>
+                    {canManage && !d.fim ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={pending}
+                        aria-label={`Encerrar dependente ${d.dependente_nome ?? d.id}`}
+                        onClick={() => setEncerrando(d)}
+                      >
+                        Encerrar
+                      </Button>
+                    ) : null}
+                  </div>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        </DataState>
+      ) : null}
+      {canManage && servidor ? (
+        <div>
+          <Button size="sm" onClick={() => setNovo(true)}>
+            <Plus className="h-4 w-4" />
+            Novo dependente
+          </Button>
+        </div>
+      ) : null}
+      <Dialog
+        open={encerrando !== null}
+        onClose={() => setEncerrando(null)}
+        title="Encerrar dependente"
+      >
+        <form onSubmit={encerrar} className="flex flex-col gap-3">
+          <Input
+            id="dep-fim"
+            name="fim"
+            label="Último dia como dependente *"
+            type="date"
+            required
+          />
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Encerrar
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+      <Dialog open={novo} onClose={() => setNovo(false)} title="Novo dependente">
+        <DependenteForm
+          servidorPessoaId={servidor}
+          pessoas={pessoas}
+          onDone={() => {
+            setNovo(false);
+            void depsQ.mutate();
+          }}
+        />
+      </Dialog>
+    </div>
+  );
+}
+
 export default function RHPage() {
   const { can } = usePlataforma();
   const canManage = can("rh:manage");
@@ -402,7 +634,21 @@ export default function RHPage() {
           <CalendarCheck2 className="h-4 w-4" />
           Afastamentos ({afastamentos.length})
         </Button>
+        <Button
+          size="sm"
+          variant={aba === "dependentes" ? "primary" : "secondary"}
+          role="tab"
+          aria-selected={aba === "dependentes"}
+          onClick={() => setAba("dependentes")}
+        >
+          <Users className="h-4 w-4" />
+          Dependentes
+        </Button>
       </div>
+
+      {aba === "dependentes" && (
+        <DependentesAba vinculos={vinculos} pessoas={pessoas} canManage={canManage} />
+      )}
 
       {aba === "cargos" && (
         <DataState

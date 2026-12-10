@@ -198,3 +198,76 @@ func (r *Repository) GetPessoaNome(ctx context.Context, db database.DBTX, pessoa
 	err := db.QueryRow(ctx, `SELECT nome FROM public.pessoas WHERE id = $1`, pessoaID).Scan(&nome)
 	return nome, wrap("get pessoa nome", err)
 }
+
+func (r *Repository) GetPessoaNascimento(ctx context.Context, db database.DBTX, pessoaID uuid.UUID) (*time.Time, error) {
+	var nasc *time.Time
+	err := db.QueryRow(ctx, `SELECT nascimento FROM public.pessoas WHERE id = $1`, pessoaID).Scan(&nasc)
+	return nasc, wrap("get pessoa nascimento", err)
+}
+
+const dependenteCols = `d.id, d.servidor_pessoa_id, d.dependente_pessoa_id, p.nome, d.parentesco, d.deduz_irrf,
+	d.universitario, d.incapaz, d.inicio, d.fim, d.created_at, d.updated_at`
+
+func scanDependente(row interface{ Scan(...any) error }) (domain.Dependente, error) {
+	var d domain.Dependente
+	var ini time.Time
+	var fim *time.Time
+	err := row.Scan(&d.ID, &d.ServidorPessoaID, &d.DependentePessoaID, &d.DependenteNome, &d.Parentesco, &d.DeduzIRRF,
+		&d.Universitario, &d.Incapaz, &ini, &fim, &d.CreatedAt, &d.UpdatedAt)
+	if err == nil {
+		d.Inicio = ini.Format(time.DateOnly)
+		if fim != nil {
+			f := fim.Format(time.DateOnly)
+			d.Fim = &f
+		}
+	}
+	return d, err
+}
+
+func (r *Repository) ListDependentes(ctx context.Context, db database.DBTX, servidorPessoaID uuid.UUID) ([]domain.Dependente, error) {
+	rows, err := db.Query(ctx, `SELECT `+dependenteCols+`
+		FROM public.rh_dependentes d JOIN public.pessoas p ON p.id = d.dependente_pessoa_id
+		WHERE d.servidor_pessoa_id = $1 ORDER BY d.inicio, p.nome`, servidorPessoaID)
+	if err != nil {
+		return nil, wrap("list dependentes", err)
+	}
+	defer rows.Close()
+	out := []domain.Dependente{}
+	for rows.Next() {
+		d, err := scanDependente(rows)
+		if err != nil {
+			return nil, wrap("scan dependente", err)
+		}
+		out = append(out, d)
+	}
+	return out, wrap("list dependentes", rows.Err())
+}
+
+func (r *Repository) GetDependente(ctx context.Context, db database.DBTX, id uuid.UUID) (domain.Dependente, error) {
+	d, err := scanDependente(db.QueryRow(ctx, `SELECT `+dependenteCols+`
+		FROM public.rh_dependentes d JOIN public.pessoas p ON p.id = d.dependente_pessoa_id WHERE d.id = $1`, id))
+	return d, wrap("get dependente", err)
+}
+
+func (r *Repository) CreateDependente(ctx context.Context, db database.DBTX, d domain.Dependente) (domain.Dependente, error) {
+	var id uuid.UUID
+	err := db.QueryRow(ctx, `
+		INSERT INTO public.rh_dependentes (servidor_pessoa_id, dependente_pessoa_id, parentesco, deduz_irrf, universitario, incapaz, inicio, fim)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+		d.ServidorPessoaID, d.DependentePessoaID, d.Parentesco, d.DeduzIRRF, d.Universitario, d.Incapaz, d.Inicio, d.Fim).Scan(&id)
+	if err != nil {
+		return domain.Dependente{}, wrap("create dependente", err)
+	}
+	return r.GetDependente(ctx, db, id)
+}
+
+func (r *Repository) EncerrarDependente(ctx context.Context, db database.DBTX, id uuid.UUID, fim string) (domain.Dependente, error) {
+	tag, err := db.Exec(ctx, `UPDATE public.rh_dependentes SET fim = $2, updated_at = now() WHERE id = $1`, id, fim)
+	if err != nil {
+		return domain.Dependente{}, wrap("encerrar dependente", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.Dependente{}, domain.ErrNaoEncontrado
+	}
+	return r.GetDependente(ctx, db, id)
+}

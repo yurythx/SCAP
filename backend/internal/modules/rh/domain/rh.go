@@ -160,6 +160,11 @@ type Repository interface {
 	DecidirAfastamento(ctx context.Context, db database.DBTX, id uuid.UUID, status, obs string) (Afastamento, error)
 	UpdateVinculoSituacao(ctx context.Context, db database.DBTX, vinculoID uuid.UUID, situacao string) error
 	GetPessoaNome(ctx context.Context, db database.DBTX, pessoaID uuid.UUID) (string, error)
+	GetPessoaNascimento(ctx context.Context, db database.DBTX, pessoaID uuid.UUID) (*time.Time, error)
+	ListDependentes(ctx context.Context, db database.DBTX, servidorPessoaID uuid.UUID) ([]Dependente, error)
+	GetDependente(ctx context.Context, db database.DBTX, id uuid.UUID) (Dependente, error)
+	CreateDependente(ctx context.Context, db database.DBTX, d Dependente) (Dependente, error)
+	EncerrarDependente(ctx context.Context, db database.DBTX, id uuid.UUID, fim string) (Dependente, error)
 }
 
 // PeriodoEmCurso diz se hoje (data local) está entre inicio e fim

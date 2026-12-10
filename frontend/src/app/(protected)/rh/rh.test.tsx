@@ -87,6 +87,69 @@ describe("Gestão de Pessoas — RH (Fase 1)", () => {
     await waitFor(() => expect(api.to("POST v1/rh/afastamentos/a1/decidir")).toHaveLength(1));
   });
 
+  it("cadastra e encerra dependente do servidor para o IRRF", async () => {
+    const DEP = {
+      id: "d1",
+      servidor_pessoa_id: "p1",
+      dependente_pessoa_id: "p2",
+      dependente_nome: "Filha do Servidor",
+      parentesco: "filho",
+      deduz_irrf: true,
+      universitario: false,
+      incapaz: false,
+      inicio: "2026-01-01",
+    };
+    const api = mockBackend({
+      ...identityRoutes({ permissions: ["rh:read", "rh:manage"] }),
+      "GET v1/rh/cargos": { data: CARGOS },
+      "GET v1/rh/vinculos": { data: VINCULOS },
+      "GET v1/rh/afastamentos": { data: [] },
+      "GET v1/pessoas": {
+        data: [
+          { id: "p1", nome: "Servidor Um" },
+          { id: "p2", nome: "Filha do Servidor" },
+        ],
+      },
+      "GET v1/iam/org-tree": { data: [] },
+      "GET v1/rh/pessoas/p1/dependentes": { data: [DEP] },
+      "POST v1/rh/dependentes": { data: { ...DEP, id: "d2" } },
+      "POST v1/rh/dependentes/d1/encerrar": { data: { ...DEP, fim: "2026-06-30" } },
+    });
+
+    renderApp(<RHPage />);
+    await screen.findByRole("list");
+    await userEvent.click(screen.getByRole("tab", { name: /Dependentes/ }));
+    await userEvent.selectOptions(screen.getByLabelText("Servidor"), "p1");
+    expect(await screen.findByText(/Filha do Servidor · Filho\(a\)/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /Novo dependente/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Novo dependente" });
+    await userEvent.selectOptions(
+      within(dialog).getByLabelText("Dependente (cadastro de pessoas) *"),
+      "p2",
+    );
+    await userEvent.selectOptions(within(dialog).getByLabelText("Parentesco *"), "filho");
+    await userEvent.type(within(dialog).getByLabelText("Dependente desde *"), "2026-01-01");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(api.to("POST v1/rh/dependentes")).toHaveLength(1));
+    expect(api.to("POST v1/rh/dependentes")[0]!.body).toMatchObject({
+      servidor_pessoa_id: "p1",
+      dependente_pessoa_id: "p2",
+      parentesco: "filho",
+      deduz_irrf: true,
+      inicio: "2026-01-01",
+    });
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Encerrar dependente Filha do Servidor" }),
+    );
+    const enc = await screen.findByRole("dialog", { name: "Encerrar dependente" });
+    await userEvent.type(within(enc).getByLabelText("Último dia como dependente *"), "2026-06-30");
+    await userEvent.click(within(enc).getByRole("button", { name: "Encerrar" }));
+    await waitFor(() => expect(api.to("POST v1/rh/dependentes/d1/encerrar")).toHaveLength(1));
+    expect(api.to("POST v1/rh/dependentes/d1/encerrar")[0]!.body).toEqual({ fim: "2026-06-30" });
+  });
+
   it("oculta ações de escrita quando tem apenas rh:read", async () => {
     mockBackend({
       ...identityRoutes({ permissions: ["rh:read"] }),

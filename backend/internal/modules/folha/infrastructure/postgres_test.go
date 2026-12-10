@@ -29,6 +29,7 @@ func TestFalhasDoBanco(t *testing.T) {
 		_, erros["GetCompetenciaForUpdate"] = r.GetCompetenciaForUpdate(ctx, db, id)
 		_, erros["ListVinculosAtivos"] = r.ListVinculosAtivos(ctx, db, id, agora, agora)
 		_, erros["ListLancamentosManuais"] = r.ListLancamentosManuais(ctx, db, id)
+		_, erros["ListDependentesIRRF"] = r.ListDependentesIRRF(ctx, db, id, agora, agora)
 		_, erros["UpsertContracheque"] = r.UpsertContracheque(ctx, db, domain.Contracheque{})
 		_, erros["InserirItem"] = r.InserirItem(ctx, db, domain.ItemFolha{})
 		_, erros["AtualizarTotaisCompetencia"] = r.AtualizarTotaisCompetencia(ctx, db, id, 0, 0, 0, 0)

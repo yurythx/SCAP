@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/yurythx/scap/internal/modules/rh/domain"
 	"github.com/yurythx/scap/internal/modules/rh/infrastructure"
@@ -29,6 +30,11 @@ func TestFalhasDoBanco(t *testing.T) {
 		_, chamadas["HasAfastamentoSobreposto"] = r.HasAfastamentoSobreposto(ctx, db, id, "2026-01-01", "2026-01-02")
 		_, chamadas["DecidirAfastamento"] = r.DecidirAfastamento(ctx, db, id, "aprovado", "")
 		_, chamadas["GetPessoaNome"] = r.GetPessoaNome(ctx, db, id)
+		_, chamadas["GetPessoaNascimento"] = r.GetPessoaNascimento(ctx, db, id)
+		_, chamadas["ListDependentes"] = r.ListDependentes(ctx, db, id)
+		_, chamadas["GetDependente"] = r.GetDependente(ctx, db, id)
+		_, chamadas["CreateDependente"] = r.CreateDependente(ctx, db, domain.Dependente{})
+		_, chamadas["EncerrarDependente"] = r.EncerrarDependente(ctx, db, id, "2026-01-01")
 		if nome == "fail" {
 			chamadas["UpdateVinculoSituacao"] = r.UpdateVinculoSituacao(ctx, db, id, "ativo")
 		}
@@ -37,6 +43,36 @@ func TestFalhasDoBanco(t *testing.T) {
 				t.Errorf("%s/%s: erro engolido", nome, op)
 			}
 		}
+	}
+}
+
+// primeiraLinhaOK: a 1ª QueryRow devolve uma linha válida; as seguintes falham
+// (o INSERT funciona e a releitura do dependente falha).
+type primeiraLinhaOK struct {
+	dbtest.Fail
+	n int
+}
+
+type linhaOK struct{}
+
+func (linhaOK) Scan(...any) error { return nil }
+
+func (p *primeiraLinhaOK) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+	p.n++
+	if p.n == 1 {
+		return linhaOK{}
+	}
+	return p.Fail.QueryRow(ctx, sql, args...)
+}
+
+func TestDependentesReleituraFalha(t *testing.T) {
+	ctx := context.Background()
+	r := infrastructure.NewRepository()
+	if _, err := r.CreateDependente(ctx, &primeiraLinhaOK{}, domain.Dependente{}); err == nil {
+		t.Error("releitura após o INSERT falhou e o erro foi engolido")
+	}
+	if _, err := r.EncerrarDependente(ctx, &dbtest.Seq{Execs: []dbtest.ExecResult{dbtest.OK}}, uuid.New(), "2026-01-01"); err == nil {
+		t.Error("releitura após o UPDATE falhou e o erro foi engolido")
 	}
 }
 

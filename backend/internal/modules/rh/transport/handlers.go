@@ -39,6 +39,9 @@ func RegisterRoutes(r chi.Router, h *Handlers, logger *slog.Logger) {
 		r.With(ler).Get("/afastamentos", h.ListAfastamentos)
 		r.With(gerir).Post("/afastamentos", h.SolicitarAfastamento)
 		r.With(gerir).Post("/afastamentos/{id}/decidir", h.DecidirAfastamento)
+		r.With(ler).Get("/pessoas/{id}/dependentes", h.ListDependentes)
+		r.With(gerir).Post("/dependentes", h.CreateDependente)
+		r.With(gerir).Post("/dependentes/{id}/encerrar", h.EncerrarDependente)
 	})
 }
 
@@ -203,6 +206,74 @@ func (h *Handlers) DecidirAfastamento(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.svc.DecidirAfastamento(r.Context(), id, req.Status, req.Observacao)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteOK(w, out)
+}
+
+// DependenteRequest é o corpo do POST /rh/dependentes.
+type DependenteRequest struct {
+	ServidorPessoaID   uuid.UUID `json:"servidor_pessoa_id" validate:"required"`
+	DependentePessoaID uuid.UUID `json:"dependente_pessoa_id" validate:"required"`
+	Parentesco         string    `json:"parentesco" validate:"required,max=20"`
+	DeduzIRRF          *bool     `json:"deduz_irrf"`
+	Universitario      bool      `json:"universitario"`
+	Incapaz            bool      `json:"incapaz"`
+	Inicio             string    `json:"inicio" validate:"required,max=10"`
+	Fim                *string   `json:"fim" validate:"omitempty,max=10"`
+}
+
+// EncerrarDependenteRequest é o corpo do POST /rh/dependentes/{id}/encerrar.
+type EncerrarDependenteRequest struct {
+	Fim string `json:"fim" validate:"required,max=10"`
+}
+
+func (h *Handlers) ListDependentes(w http.ResponseWriter, r *http.Request) {
+	id, err := httputil.UUIDParam(r, "id")
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	out, err := h.svc.ListDependentes(r.Context(), id)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteOK(w, out)
+}
+
+func (h *Handlers) CreateDependente(w http.ResponseWriter, r *http.Request) {
+	var req DependenteRequest
+	if err := httputil.Bind(w, r, &req); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	deduz := req.DeduzIRRF == nil || *req.DeduzIRRF
+	out, err := h.svc.CreateDependente(r.Context(), domain.Dependente{
+		ServidorPessoaID: req.ServidorPessoaID, DependentePessoaID: req.DependentePessoaID, Parentesco: req.Parentesco,
+		DeduzIRRF: deduz, Universitario: req.Universitario, Incapaz: req.Incapaz, Inicio: req.Inicio, Fim: req.Fim,
+	})
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteCreated(w, out)
+}
+
+func (h *Handlers) EncerrarDependente(w http.ResponseWriter, r *http.Request) {
+	id, err := httputil.UUIDParam(r, "id")
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	var req EncerrarDependenteRequest
+	if err := httputil.Bind(w, r, &req); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	out, err := h.svc.EncerrarDependente(r.Context(), id, req.Fim)
 	if err != nil {
 		h.fail(w, r, err)
 		return

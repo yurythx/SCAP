@@ -113,6 +113,15 @@ func (fr *faultRepo) ListVinculosAtivos(ctx context.Context, db database.DBTX, e
 	return fr.inner.ListVinculosAtivos(ctx, db, entidadeID, inicio, fim)
 }
 
+func (fr *faultRepo) ListDependentesIRRF(ctx context.Context, db database.DBTX, entidadeID uuid.UUID, inicio time.Time, fim time.Time) (map[uuid.UUID][]domain.DependenteIRRF, error) {
+	if err := fr.hook("ListDependentesIRRF"); err != nil {
+		var z0 map[uuid.UUID][]domain.DependenteIRRF
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.ListDependentesIRRF(ctx, db, entidadeID, inicio, fim)
+}
+
 func (fr *faultRepo) ListLancamentosManuais(ctx context.Context, db database.DBTX, compID uuid.UUID) (map[uuid.UUID][]domain.LancamentoManual, error) {
 	if err := fr.hook("ListLancamentosManuais"); err != nil {
 		var z0 map[uuid.UUID][]domain.LancamentoManual

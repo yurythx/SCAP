@@ -130,3 +130,44 @@ func CalcularFGTS(base float64, regimeTrabalho string) float64 {
 	}
 	return Round2(base * 0.08)
 }
+
+// DependenteIRRF é um dependente vigente na competência, como o RH cadastrou.
+type DependenteIRRF struct {
+	Parentesco    string
+	Nascimento    *time.Time
+	Universitario bool
+	Incapaz       bool
+}
+
+// ContarDependentesIRRF conta os dependentes dedutíveis no ano da competência
+// (Lei 9.250/1995, art. 35). Cônjuge, companheiro, pais, avós e incapaz sob
+// tutela não têm limite de idade. Filho, enteado, irmão/neto/bisneto e menor
+// sob guarda contam até o ano em que completam 21 anos (24 se universitário,
+// exceto menor sob guarda), como a Receita valida a idade em 31/12; incapaz
+// conta em qualquer idade. Sem data de nascimento não se presume a idade:
+// não conta (retém a mais, nunca a menos).
+func ContarDependentesIRRF(deps []DependenteIRRF, ano int) int {
+	n := 0
+	for _, d := range deps {
+		switch d.Parentesco {
+		case "conjuge", "companheiro", "pais", "avos", "incapaz_tutela":
+			n++
+			continue
+		}
+		if d.Incapaz {
+			n++
+			continue
+		}
+		if d.Nascimento == nil {
+			continue
+		}
+		limite := 21
+		if d.Universitario && d.Parentesco != "menor_guarda" {
+			limite = 24
+		}
+		if ano-d.Nascimento.Year() <= limite {
+			n++
+		}
+	}
+	return n
+}

@@ -184,6 +184,13 @@ func (s *Service) CalcularCompetencia(ctx context.Context, compID uuid.UUID) (do
 		if err != nil {
 			return err
 		}
+		dependentes, err := s.repo.ListDependentesIRRF(ctx, tx, comp.EntidadeID, competencia, fimMes)
+		if err != nil {
+			return err
+		}
+		// Quem tem dois vínculos no órgão deduz os dependentes uma vez só (no
+		// primeiro vínculo pela matrícula); ver HANDOFF §6.7 sobre somar vínculos.
+		deduzidos := map[uuid.UUID]bool{}
 
 		var totBruto, totDesc, totLiq, totFGTS float64
 		for _, v := range vinculos {
@@ -216,8 +223,12 @@ func (s *Service) CalcularCompetencia(ctx context.Context, compID uuid.UUID) (do
 			}
 
 			valINSS := domain.CalcularPrevidenciaNaCompetencia(baseINSS, v.RegimePrevidencia, competencia)
-			// TODO(auditoria-2): dependentes para IRRF ainda não cadastrados no RH (0).
-			irrf := domain.CalcularIRRFNaCompetencia(baseIRRFProv, valINSS, 0, competencia)
+			nDep := 0
+			if !deduzidos[v.PessoaID] {
+				nDep = domain.ContarDependentesIRRF(dependentes[v.PessoaID], comp.Ano)
+				deduzidos[v.PessoaID] = true
+			}
+			irrf := domain.CalcularIRRFNaCompetencia(baseIRRFProv, valINSS, nDep, competencia)
 			baseIRRF, valIRRF := irrf.Base, irrf.Valor
 			valFGTS := domain.CalcularFGTS(baseFGTS, v.RegimeTrabalho)
 

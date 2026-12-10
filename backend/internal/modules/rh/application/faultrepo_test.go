@@ -6,6 +6,7 @@ package application_test
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -145,4 +146,49 @@ func (fr *faultRepo) GetPessoaNome(ctx context.Context, db database.DBTX, pessoa
 	}
 	defer fr.post(ctx, db)
 	return fr.inner.GetPessoaNome(ctx, db, pessoaID)
+}
+
+func (fr *faultRepo) GetPessoaNascimento(ctx context.Context, db database.DBTX, pessoaID uuid.UUID) (*time.Time, error) {
+	if err := fr.hook("GetPessoaNascimento"); err != nil {
+		var z0 *time.Time
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.GetPessoaNascimento(ctx, db, pessoaID)
+}
+
+func (fr *faultRepo) ListDependentes(ctx context.Context, db database.DBTX, servidorPessoaID uuid.UUID) ([]domain.Dependente, error) {
+	if err := fr.hook("ListDependentes"); err != nil {
+		var z0 []domain.Dependente
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.ListDependentes(ctx, db, servidorPessoaID)
+}
+
+func (fr *faultRepo) GetDependente(ctx context.Context, db database.DBTX, id uuid.UUID) (domain.Dependente, error) {
+	if err := fr.hook("GetDependente"); err != nil {
+		var z0 domain.Dependente
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.GetDependente(ctx, db, id)
+}
+
+func (fr *faultRepo) CreateDependente(ctx context.Context, db database.DBTX, d domain.Dependente) (domain.Dependente, error) {
+	if err := fr.hook("CreateDependente"); err != nil {
+		var z0 domain.Dependente
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.CreateDependente(ctx, db, d)
+}
+
+func (fr *faultRepo) EncerrarDependente(ctx context.Context, db database.DBTX, id uuid.UUID, fim string) (domain.Dependente, error) {
+	if err := fr.hook("EncerrarDependente"); err != nil {
+		var z0 domain.Dependente
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.EncerrarDependente(ctx, db, id, fim)
 }

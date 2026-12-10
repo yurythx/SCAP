@@ -82,6 +82,26 @@ func (e *env) afastamento(v domain.Vinculo, tipo string, ini, fim int) domain.Af
 	return a
 }
 
+// filho cria uma pessoa com nascimento (dependente com limite de idade).
+func (e *env) filho() uuid.UUID {
+	e.t.Helper()
+	id := dbtest.Pessoa(e.t, e.pool)
+	if _, err := e.pool.Exec(context.Background(), `UPDATE pessoas SET nascimento = '2015-03-10' WHERE id = $1`, id); err != nil {
+		e.t.Fatal(err)
+	}
+	return id
+}
+
+func (e *env) dependente() domain.Dependente {
+	e.t.Helper()
+	d, err := e.svc(infrastructure.NewRepository()).CreateDependente(context.Background(), domain.Dependente{
+		ServidorPessoaID: dbtest.Pessoa(e.t, e.pool), DependentePessoaID: e.filho(), Parentesco: domain.ParentescoFilho, DeduzIRRF: true, Inicio: "2026-01-01"})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return d
+}
+
 func TestToDaFalhaDoRepositorioPropaga(t *testing.T) {
 	e := novoEnv(t)
 	ctx := context.Background()
@@ -114,6 +134,21 @@ func TestToDaFalhaDoRepositorioPropaga(t *testing.T) {
 			v := e.vinculo()
 			return func(s *application.Service) error {
 				_, err := s.SolicitarAfastamento(ctx, domain.Afastamento{VinculoID: v.ID, Tipo: "outro", Inicio: e.dia(10), Fim: e.dia(11)})
+				return err
+			}
+		},
+		"ListDependentes": func() func(*application.Service) error {
+			d := e.dependente()
+			return func(s *application.Service) error { _, err := s.ListDependentes(ctx, d.ServidorPessoaID); return err }
+		},
+		"CreateDependente": func() func(*application.Service) error {
+			d := domain.Dependente{ServidorPessoaID: dbtest.Pessoa(t, e.pool), DependentePessoaID: e.filho(), Parentesco: domain.ParentescoFilho, Inicio: "2026-01-01"}
+			return func(s *application.Service) error { _, err := s.CreateDependente(ctx, d); return err }
+		},
+		"EncerrarDependente": func() func(*application.Service) error {
+			d := e.dependente()
+			return func(s *application.Service) error {
+				_, err := s.EncerrarDependente(ctx, d.ID, "2026-06-30")
 				return err
 			}
 		},
@@ -161,6 +196,33 @@ func TestRegrasDoServico(t *testing.T) {
 	}
 	if _, err := s.DecidirAfastamento(ctx, uuid.New(), "x", ""); !errors.Is(err, domain.ErrInvalido) {
 		t.Fatal("status inválido")
+	}
+
+	// Dependente: sem nascimento (filho) é recusado; encerrar valida o fim.
+	semNasc := domain.Dependente{ServidorPessoaID: dbtest.Pessoa(t, e.pool), DependentePessoaID: dbtest.Pessoa(t, e.pool), Parentesco: domain.ParentescoFilho, Inicio: "2026-01-01"}
+	if _, err := s.CreateDependente(ctx, semNasc); !errors.Is(err, domain.ErrInvalido) {
+		t.Fatalf("filho sem nascimento: %v", err)
+	}
+	if _, err := s.CreateDependente(ctx, domain.Dependente{ServidorPessoaID: uuid.New(), DependentePessoaID: uuid.New()}); !errors.Is(err, domain.ErrNaoEncontrado) {
+		t.Fatalf("dependente inexistente: %v", err)
+	}
+	dep := e.dependente()
+	if _, err := s.CreateDependente(ctx, domain.Dependente{ServidorPessoaID: dep.ServidorPessoaID, DependentePessoaID: dep.DependentePessoaID, Parentesco: domain.ParentescoFilho, Inicio: "2026-01-01"}); !errors.Is(err, domain.ErrConflito) {
+		t.Fatalf("dependente repetido: %v", err)
+	}
+	for _, fim := range []string{"x", "2025-12-31"} {
+		if _, err := s.EncerrarDependente(ctx, dep.ID, fim); !errors.Is(err, domain.ErrInvalido) {
+			t.Fatalf("fim %q: %v", fim, err)
+		}
+	}
+	if _, err := s.EncerrarDependente(ctx, uuid.New(), "2026-06-30"); !errors.Is(err, domain.ErrNaoEncontrado) {
+		t.Fatalf("encerrar inexistente: %v", err)
+	}
+	if got, err := s.EncerrarDependente(ctx, dep.ID, "2026-06-30"); err != nil || got.Fim == nil || *got.Fim != "2026-06-30" || got.DependenteNome == "" {
+		t.Fatalf("encerrar: %+v %v", got, err)
+	}
+	if l, err := s.ListDependentes(ctx, dep.ServidorPessoaID); err != nil || len(l) != 1 {
+		t.Fatalf("listar: %+v %v", l, err)
 	}
 
 	// Desligado não solicita; período sobreposto é recusado.

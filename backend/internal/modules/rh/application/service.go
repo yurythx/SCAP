@@ -181,3 +181,52 @@ func (s *Service) DecidirAfastamento(ctx context.Context, id uuid.UUID, status, 
 	})
 	return out, err
 }
+
+// ListDependentes lista os dependentes do servidor (pessoa).
+func (s *Service) ListDependentes(ctx context.Context, servidorPessoaID uuid.UUID) ([]domain.Dependente, error) {
+	return s.repo.ListDependentes(ctx, s.pool, servidorPessoaID)
+}
+
+// CreateDependente cadastra um dependente do servidor para o IRRF. Parentesco
+// com limite de idade exige a data de nascimento do dependente no cadastro.
+func (s *Service) CreateDependente(ctx context.Context, d domain.Dependente) (domain.Dependente, error) {
+	var out domain.Dependente
+	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		nasc, err := s.repo.GetPessoaNascimento(ctx, tx, d.DependentePessoaID)
+		if err != nil {
+			return err
+		}
+		if err := domain.ValidarDependente(&d, nasc); err != nil {
+			return err
+		}
+		out, err = s.repo.CreateDependente(ctx, tx, d)
+		if err != nil {
+			return err
+		}
+		return s.registrar(ctx, tx, "rh.dependente.created", "rh_dependente", out.ID, nil, out)
+	})
+	return out, err
+}
+
+// EncerrarDependente fecha a vigência do dependente (a partir do mês
+// seguinte a fim ele deixa de ser deduzido). O histórico não é apagado.
+func (s *Service) EncerrarDependente(ctx context.Context, id uuid.UUID, fim string) (domain.Dependente, error) {
+	var out domain.Dependente
+	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		antes, err := s.repo.GetDependente(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		f, err1 := time.Parse(time.DateOnly, fim)
+		ini, _ := time.Parse(time.DateOnly, antes.Inicio)
+		if err1 != nil || f.Before(ini) {
+			return fmt.Errorf("%w: fim inválido ou anterior ao início", domain.ErrInvalido)
+		}
+		out, err = s.repo.EncerrarDependente(ctx, tx, id, fim)
+		if err != nil {
+			return err
+		}
+		return s.registrar(ctx, tx, "rh.dependente.encerrado", "rh_dependente", out.ID, antes, out)
+	})
+	return out, err
+}

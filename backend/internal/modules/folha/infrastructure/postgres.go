@@ -390,3 +390,30 @@ func (r *Repository) RemoverContrachequesFora(ctx context.Context, tx database.D
 	_, err := tx.Exec(ctx, `DELETE FROM folha_contracheques WHERE competencia_id = $1 AND NOT (vinculo_id = ANY($2))`, compID, manter)
 	return err
 }
+
+// ListDependentesIRRF devolve, por pessoa do servidor, os dependentes do RH
+// marcados para deduzir IRRF e vigentes em algum dia da competência.
+func (r *Repository) ListDependentesIRRF(ctx context.Context, tx database.DBTX, entidadeID uuid.UUID, inicio, fim time.Time) (map[uuid.UUID][]domain.DependenteIRRF, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT d.servidor_pessoa_id, d.parentesco, p.nascimento, d.universitario, d.incapaz
+		FROM rh_dependentes d
+		JOIN pessoas p ON p.id = d.dependente_pessoa_id
+		WHERE d.deduz_irrf
+		  AND d.inicio <= $3 AND (d.fim IS NULL OR d.fim >= $2)
+		  AND EXISTS (SELECT 1 FROM rh_vinculos v WHERE v.pessoa_id = d.servidor_pessoa_id AND v.entidade_id = $1)`,
+		entidadeID, inicio, fim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[uuid.UUID][]domain.DependenteIRRF{}
+	for rows.Next() {
+		var pessoa uuid.UUID
+		var d domain.DependenteIRRF
+		if err := rows.Scan(&pessoa, &d.Parentesco, &d.Nascimento, &d.Universitario, &d.Incapaz); err != nil {
+			return nil, err
+		}
+		out[pessoa] = append(out[pessoa], d)
+	}
+	return out, rows.Err()
+}

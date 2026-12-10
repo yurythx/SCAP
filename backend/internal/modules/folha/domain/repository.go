@@ -20,6 +20,7 @@ type Repository interface {
 	CriarCompetencia(ctx context.Context, db database.DBTX, x Competencia) (Competencia, error)
 	GetCompetenciaForUpdate(ctx context.Context, db database.DBTX, id uuid.UUID) (Competencia, error)
 	ListVinculosAtivos(ctx context.Context, db database.DBTX, entidadeID uuid.UUID, inicio, fim time.Time) ([]VinculoAtivo, error)
+	ListDependentesIRRF(ctx context.Context, db database.DBTX, entidadeID uuid.UUID, inicio, fim time.Time) (map[uuid.UUID][]DependenteIRRF, error)
 	ListLancamentosManuais(ctx context.Context, db database.DBTX, compID uuid.UUID) (map[uuid.UUID][]LancamentoManual, error)
 	UpsertContracheque(ctx context.Context, db database.DBTX, c Contracheque) (Contracheque, error)
 	LimparItensAutomaticos(ctx context.Context, db database.DBTX, ccID uuid.UUID) error

@@ -41,6 +41,9 @@ func (quebrado) ListVinculos(context.Context, database.DBTX, *uuid.UUID) ([]doma
 func (quebrado) ListAfastamentos(context.Context, database.DBTX, *uuid.UUID) ([]domain.Afastamento, error) {
 	return nil, errFora
 }
+func (quebrado) ListDependentes(context.Context, database.DBTX, uuid.UUID) ([]domain.Dependente, error) {
+	return nil, errFora
+}
 
 func roteador(svc *application.Service) http.Handler {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -113,6 +116,20 @@ func TestRotas(t *testing.T) {
 	espera(400, pedir(r, "POST", "/rh/afastamentos/"+af+"/decidir", "{"), "decidir json")
 	espera(404, pedir(r, "POST", "/rh/afastamentos/"+uuid.NewString()+"/decidir", `{"status":"aprovado"}`), "decidir inexistente")
 	espera(200, pedir(r, "POST", "/rh/afastamentos/"+af+"/decidir", `{"status":"recusado"}`), "decidir")
+
+	// Dependentes para o IRRF.
+	conj := dbtest.Pessoa(t, pool)
+	espera(400, pedir(r, "GET", "/rh/pessoas/x/dependentes", ""), "dependentes id")
+	espera(500, pedir(fora, "GET", "/rh/pessoas/"+pes.String()+"/dependentes", ""), "dependentes fora")
+	espera(400, pedir(r, "POST", "/rh/dependentes", "{"), "dependente json")
+	espera(422, pedir(r, "POST", "/rh/dependentes", `{"servidor_pessoa_id":"`+pes.String()+`","dependente_pessoa_id":"`+conj.String()+`","parentesco":"filho","inicio":"2026-01-01"}`), "filho sem nascimento")
+	dep := id(t, pedir(r, "POST", "/rh/dependentes", `{"servidor_pessoa_id":"`+pes.String()+`","dependente_pessoa_id":"`+conj.String()+`","parentesco":"conjuge","inicio":"2026-01-01"}`))
+	espera(200, pedir(r, "GET", "/rh/pessoas/"+pes.String()+"/dependentes", ""), "dependentes")
+	espera(400, pedir(r, "POST", "/rh/dependentes/x/encerrar", `{"fim":"2026-06-30"}`), "encerrar id")
+	espera(400, pedir(r, "POST", "/rh/dependentes/"+dep+"/encerrar", "{"), "encerrar json")
+	espera(422, pedir(r, "POST", "/rh/dependentes/"+dep+"/encerrar", `{"fim":"2025-01-01"}`), "encerrar antes do início")
+	espera(200, pedir(r, "POST", "/rh/dependentes/"+dep+"/encerrar", `{"fim":"2026-06-30"}`), "encerrar")
+	espera(201, pedir(r, "POST", "/rh/dependentes", `{"servidor_pessoa_id":"`+pes.String()+`","dependente_pessoa_id":"`+dbtest.Pessoa(t, pool).String()+`","parentesco":"pais","deduz_irrf":false,"inicio":"2026-01-01"}`), "dependente sem dedução")
 }
 
 type emissor struct{}
