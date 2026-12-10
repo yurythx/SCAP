@@ -312,6 +312,11 @@ Perfis de contratação configuráveis via motor de fluxo (0.5) e parâmetros (0
 
 **Base herdada:** `contratos`.
 
+**Andamento da Fase 5 (2026-12-09) — plug-in `compras`:**
+
+- **Feito:** migração `000106_compras.sql` (`compras_requisicoes`, `compras_cotacoes`, `compras_ordens`, `compras_medicoes` com RLS estrito por `cliente_id`, testada `0 → 106 → 0 → 106`); plug-in Microkernel `internal/modules/compras` (`DefaultEnabled: false`, permissões `compras:read`, `compras:manage`, `compras:aprovar`) com perfis `lei_14133`, `lei_13303` e `privado`, segregação de aprovação (solicitante não aprova a própria requisição), ordens numeradas pela série `compras.ordem` (`platform/numeracao`), medições com trava de saldo e publicação `compras.medicao.aprovada` no outbox; interface web `/compras` + testes Go (`module_compras_http_test.go`, dono e `scap_app`) e Vitest verdes.
+- **Falta na Fase 5:** integração direta com a API oficial do PNCP, banco de preços histórico, pregão/dispensa eletrônica completa e convênios/Transferegov.
+
 ### Fase 6 — Finanças (núcleo contábil/financeiro + SIAFIC ou societário)
 
 Núcleo agnóstico de partidas dobradas, plano de contas configurável, contas a pagar e a receber, tesouraria e conciliação bancária, acoplado a dois pacotes regulatórios conforme `entidades.regime` ([ADR 099](adr/099-regime-juridico-da-entidade-e-modulos-operacionais.md)):

@@ -1,0 +1,67 @@
+package domain
+
+import (
+	"errors"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+var (
+	ErrNotFound  = errors.New("registro de compras não encontrado")
+	ErrConflict  = errors.New("transição de estado inválida ou conflito em compras")
+	ErrForbidden = errors.New("segregação de funções: solicitante não pode aprovar a própria requisição")
+	ErrInvalid   = errors.New("dados de compras inválidos")
+)
+
+type Requisicao struct {
+	ID                uuid.UUID  `json:"id"`
+	EntidadeID        uuid.UUID  `json:"entidade_id"`
+	UnidadeID         *uuid.UUID `json:"unidade_id,omitempty"`
+	PerfilContratacao string     `json:"perfil_contratacao"`
+	Objeto            string     `json:"objeto"`
+	Justificativa     string     `json:"justificativa,omitempty"`
+	ValorEstimado     float64    `json:"valor_estimado"`
+	Status            string     `json:"status"`
+	SolicitanteID     uuid.UUID  `json:"solicitante_id"`
+	AprovadorID       *uuid.UUID `json:"aprovador_id,omitempty"`
+	FluxoInstanciaID  *uuid.UUID `json:"fluxo_instancia_id,omitempty"`
+	CreatedAt         time.Time  `json:"created_at"`
+	UpdatedAt         time.Time  `json:"updated_at"`
+}
+
+type Cotacao struct {
+	ID                 uuid.UUID `json:"id"`
+	RequisicaoID       uuid.UUID `json:"requisicao_id"`
+	FornecedorPessoaID uuid.UUID `json:"fornecedor_pessoa_id"`
+	ValorTotal         float64   `json:"valor_total"`
+	PrazoEntregaDias   int       `json:"prazo_entrega_dias"`
+	Vencedora          bool      `json:"vencedora"`
+	Observacao         string    `json:"observacao,omitempty"`
+	CreatedAt          time.Time `json:"created_at"`
+}
+
+type OrdemFornecimento struct {
+	ID                 uuid.UUID  `json:"id"`
+	RequisicaoID       uuid.UUID  `json:"requisicao_id"`
+	FornecedorPessoaID uuid.UUID  `json:"fornecedor_pessoa_id"`
+	Numero             string     `json:"numero"`
+	ValorTotal         float64    `json:"valor_total"`
+	ValorMedido        float64    `json:"valor_medido"`
+	Status             string     `json:"status"`
+	EmitidaEm          time.Time  `json:"emitida_em"`
+	ConcluidaEm        *time.Time `json:"concluida_em,omitempty"`
+	CreatedAt          time.Time  `json:"created_at"`
+	UpdatedAt          time.Time  `json:"updated_at"`
+}
+
+type Medicao struct {
+	ID            uuid.UUID `json:"id"`
+	OrdemID       uuid.UUID `json:"ordem_id"`
+	NumeroMedicao int       `json:"numero_medicao"`
+	DataMedicao   string    `json:"data_medicao"`
+	ValorMedido   float64   `json:"valor_medido"`
+	NotaFiscal    string    `json:"nota_fiscal,omitempty"`
+	Observacao    string    `json:"observacao,omitempty"`
+	CreatedAt     time.Time `json:"created_at"`
+}

@@ -1,0 +1,227 @@
+package transport
+
+import (
+	"log/slog"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+
+	"github.com/yurythx/scap/internal/modules/compras/application"
+	"github.com/yurythx/scap/internal/modules/compras/domain"
+	"github.com/yurythx/scap/internal/platform/auth"
+	"github.com/yurythx/scap/pkg/httputil"
+)
+
+const (
+	PermRead    auth.Permission = "compras:read"
+	PermManage  auth.Permission = "compras:manage"
+	PermAprovar auth.Permission = "compras:aprovar"
+)
+
+type Handlers struct {
+	svc    *application.Service
+	logger *slog.Logger
+}
+
+func NewHandlers(svc *application.Service, logger *slog.Logger) *Handlers {
+	return &Handlers{svc: svc, logger: logger}
+}
+
+func RegisterRoutes(r chi.Router, h *Handlers, logger *slog.Logger) {
+	ler := auth.RequirePermission(logger, PermRead)
+	gerir := auth.RequirePermission(logger, PermManage)
+	aprovar := auth.RequirePermission(logger, PermAprovar)
+	r.Route("/compras", func(r chi.Router) {
+		r.With(ler).Get("/requisicoes", h.ListRequisicoes)
+		r.With(gerir).Post("/requisicoes", h.CriarRequisicao)
+		r.With(aprovar).Post("/requisicoes/{id}/decidir", h.DecidirRequisicao)
+		r.With(ler).Get("/cotacoes", h.ListCotacoes)
+		r.With(gerir).Post("/cotacoes", h.RegistrarCotacao)
+		r.With(ler).Get("/ordens", h.ListOrdens)
+		r.With(gerir).Post("/ordens", h.EmitirOrdem)
+		r.With(ler).Get("/medicoes", h.ListMedicoes)
+		r.With(gerir).Post("/medicoes", h.RegistrarMedicao)
+	})
+}
+
+func (h *Handlers) fail(w http.ResponseWriter, r *http.Request, err error) {
+	httputil.WriteError(w, r, h.logger, application.MapError(err))
+}
+
+type RequisicaoRequest struct {
+	EntidadeID        uuid.UUID  `json:"entidade_id" validate:"required"`
+	UnidadeID         *uuid.UUID `json:"unidade_id"`
+	PerfilContratacao string     `json:"perfil_contratacao" validate:"required,oneof=lei_14133 lei_13303 privado"`
+	Objeto            string     `json:"objeto" validate:"required,max=500"`
+	Justificativa     string     `json:"justificativa" validate:"max=1000"`
+	ValorEstimado     float64    `json:"valor_estimado" validate:"required,gt=0"`
+}
+
+type DecidirRequisicaoRequest struct {
+	Status string `json:"status" validate:"required,oneof=aprovada recusada cancelada"`
+}
+
+type CotacaoRequest struct {
+	RequisicaoID       uuid.UUID `json:"requisicao_id" validate:"required"`
+	FornecedorPessoaID uuid.UUID `json:"fornecedor_pessoa_id" validate:"required"`
+	ValorTotal         float64   `json:"valor_total" validate:"required,gt=0"`
+	PrazoEntregaDias   int       `json:"prazo_entrega_dias" validate:"gte=0"`
+	Vencedora          bool      `json:"vencedora"`
+	Observacao         string    `json:"observacao" validate:"max=500"`
+}
+
+type OrdemRequest struct {
+	RequisicaoID       uuid.UUID `json:"requisicao_id" validate:"required"`
+	FornecedorPessoaID uuid.UUID `json:"fornecedor_pessoa_id" validate:"required"`
+	ValorTotal         float64   `json:"valor_total" validate:"required,gt=0"`
+}
+
+type MedicaoRequest struct {
+	OrdemID     uuid.UUID `json:"ordem_id" validate:"required"`
+	DataMedicao string    `json:"data_medicao" validate:"required,len=10"`
+	ValorMedido float64   `json:"valor_medido" validate:"required,gt=0"`
+	NotaFiscal  string    `json:"nota_fiscal" validate:"max=60"`
+	Observacao  string    `json:"observacao" validate:"max=500"`
+}
+
+func (h *Handlers) ListRequisicoes(w http.ResponseWriter, r *http.Request) {
+	out, err := h.svc.ListRequisicoes(r.Context())
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteOK(w, out)
+}
+
+func (h *Handlers) CriarRequisicao(w http.ResponseWriter, r *http.Request) {
+	var req RequisicaoRequest
+	if err := httputil.Bind(w, r, &req); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	out, err := h.svc.CriarRequisicao(r.Context(), domain.Requisicao{
+		EntidadeID: req.EntidadeID, UnidadeID: req.UnidadeID, PerfilContratacao: req.PerfilContratacao,
+		Objeto: req.Objeto, Justificativa: req.Justificativa, ValorEstimado: req.ValorEstimado,
+	})
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteCreated(w, out)
+}
+
+func (h *Handlers) DecidirRequisicao(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		h.fail(w, r, domain.ErrInvalid)
+		return
+	}
+	var req DecidirRequisicaoRequest
+	if err := httputil.Bind(w, r, &req); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	out, err := h.svc.DecidirRequisicao(r.Context(), id, req.Status)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteOK(w, out)
+}
+
+func (h *Handlers) ListCotacoes(w http.ResponseWriter, r *http.Request) {
+	var reqID *uuid.UUID
+	if raw := r.URL.Query().Get("requisicao_id"); raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			h.fail(w, r, domain.ErrInvalid)
+			return
+		}
+		reqID = &id
+	}
+	out, err := h.svc.ListCotacoes(r.Context(), reqID)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteOK(w, out)
+}
+
+func (h *Handlers) RegistrarCotacao(w http.ResponseWriter, r *http.Request) {
+	var req CotacaoRequest
+	if err := httputil.Bind(w, r, &req); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	out, err := h.svc.RegistrarCotacao(r.Context(), domain.Cotacao{
+		RequisicaoID: req.RequisicaoID, FornecedorPessoaID: req.FornecedorPessoaID,
+		ValorTotal: req.ValorTotal, PrazoEntregaDias: req.PrazoEntregaDias,
+		Vencedora: req.Vencedora, Observacao: req.Observacao,
+	})
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteCreated(w, out)
+}
+
+func (h *Handlers) ListOrdens(w http.ResponseWriter, r *http.Request) {
+	out, err := h.svc.ListOrdens(r.Context())
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteOK(w, out)
+}
+
+func (h *Handlers) EmitirOrdem(w http.ResponseWriter, r *http.Request) {
+	var req OrdemRequest
+	if err := httputil.Bind(w, r, &req); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	out, err := h.svc.EmitirOrdem(r.Context(), domain.OrdemFornecimento{
+		RequisicaoID: req.RequisicaoID, FornecedorPessoaID: req.FornecedorPessoaID, ValorTotal: req.ValorTotal,
+	})
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteCreated(w, out)
+}
+
+func (h *Handlers) ListMedicoes(w http.ResponseWriter, r *http.Request) {
+	var ordID *uuid.UUID
+	if raw := r.URL.Query().Get("ordem_id"); raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			h.fail(w, r, domain.ErrInvalid)
+			return
+		}
+		ordID = &id
+	}
+	out, err := h.svc.ListMedicoes(r.Context(), ordID)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteOK(w, out)
+}
+
+func (h *Handlers) RegistrarMedicao(w http.ResponseWriter, r *http.Request) {
+	var req MedicaoRequest
+	if err := httputil.Bind(w, r, &req); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	out, err := h.svc.RegistrarMedicao(r.Context(), domain.Medicao{
+		OrdemID: req.OrdemID, DataMedicao: req.DataMedicao,
+		ValorMedido: req.ValorMedido, NotaFiscal: req.NotaFiscal, Observacao: req.Observacao,
+	})
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteCreated(w, out)
+}

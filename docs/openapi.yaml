@@ -4187,6 +4187,264 @@ components:
                 - tipo
             type: object
             x-projeto-nova-generated: true
+        ComprasCotacao:
+            properties:
+                created_at:
+                    format: date-time
+                    type: string
+                fornecedor_pessoa_id:
+                    format: uuid
+                    type: string
+                id:
+                    format: uuid
+                    type: string
+                observacao:
+                    type: string
+                prazo_entrega_dias:
+                    type: integer
+                requisicao_id:
+                    format: uuid
+                    type: string
+                valor_total:
+                    type: number
+                vencedora:
+                    type: boolean
+            required:
+                - created_at
+                - fornecedor_pessoa_id
+                - id
+                - prazo_entrega_dias
+                - requisicao_id
+                - valor_total
+                - vencedora
+            type: object
+            x-projeto-nova-generated: true
+        ComprasCotacaoRequest:
+            properties:
+                fornecedor_pessoa_id:
+                    format: uuid
+                    type: string
+                observacao:
+                    maxLength: 500
+                    type: string
+                prazo_entrega_dias:
+                    type: integer
+                requisicao_id:
+                    format: uuid
+                    type: string
+                valor_total:
+                    type: number
+                vencedora:
+                    type: boolean
+            required:
+                - fornecedor_pessoa_id
+                - requisicao_id
+                - valor_total
+            type: object
+            x-projeto-nova-generated: true
+        ComprasDecidirRequisicaoRequest:
+            properties:
+                status:
+                    enum:
+                        - aprovada
+                        - recusada
+                        - cancelada
+                    type: string
+            required:
+                - status
+            type: object
+            x-projeto-nova-generated: true
+        ComprasMedicao:
+            properties:
+                created_at:
+                    format: date-time
+                    type: string
+                data_medicao:
+                    type: string
+                id:
+                    format: uuid
+                    type: string
+                nota_fiscal:
+                    type: string
+                numero_medicao:
+                    type: integer
+                observacao:
+                    type: string
+                ordem_id:
+                    format: uuid
+                    type: string
+                valor_medido:
+                    type: number
+            required:
+                - created_at
+                - data_medicao
+                - id
+                - numero_medicao
+                - ordem_id
+                - valor_medido
+            type: object
+            x-projeto-nova-generated: true
+        ComprasMedicaoRequest:
+            properties:
+                data_medicao:
+                    maxLength: 10
+                    minLength: 10
+                    type: string
+                nota_fiscal:
+                    maxLength: 60
+                    type: string
+                observacao:
+                    maxLength: 500
+                    type: string
+                ordem_id:
+                    format: uuid
+                    type: string
+                valor_medido:
+                    type: number
+            required:
+                - data_medicao
+                - ordem_id
+                - valor_medido
+            type: object
+            x-projeto-nova-generated: true
+        ComprasOrdemFornecimento:
+            properties:
+                concluida_em:
+                    format: date-time
+                    type: string
+                created_at:
+                    format: date-time
+                    type: string
+                emitida_em:
+                    format: date-time
+                    type: string
+                fornecedor_pessoa_id:
+                    format: uuid
+                    type: string
+                id:
+                    format: uuid
+                    type: string
+                numero:
+                    type: string
+                requisicao_id:
+                    format: uuid
+                    type: string
+                status:
+                    type: string
+                updated_at:
+                    format: date-time
+                    type: string
+                valor_medido:
+                    type: number
+                valor_total:
+                    type: number
+            required:
+                - created_at
+                - emitida_em
+                - fornecedor_pessoa_id
+                - id
+                - numero
+                - requisicao_id
+                - status
+                - updated_at
+                - valor_medido
+                - valor_total
+            type: object
+            x-projeto-nova-generated: true
+        ComprasOrdemRequest:
+            properties:
+                fornecedor_pessoa_id:
+                    format: uuid
+                    type: string
+                requisicao_id:
+                    format: uuid
+                    type: string
+                valor_total:
+                    type: number
+            required:
+                - fornecedor_pessoa_id
+                - requisicao_id
+                - valor_total
+            type: object
+            x-projeto-nova-generated: true
+        ComprasRequisicao:
+            properties:
+                aprovador_id:
+                    format: uuid
+                    type: string
+                created_at:
+                    format: date-time
+                    type: string
+                entidade_id:
+                    format: uuid
+                    type: string
+                fluxo_instancia_id:
+                    format: uuid
+                    type: string
+                id:
+                    format: uuid
+                    type: string
+                justificativa:
+                    type: string
+                objeto:
+                    type: string
+                perfil_contratacao:
+                    type: string
+                solicitante_id:
+                    format: uuid
+                    type: string
+                status:
+                    type: string
+                unidade_id:
+                    format: uuid
+                    type: string
+                updated_at:
+                    format: date-time
+                    type: string
+                valor_estimado:
+                    type: number
+            required:
+                - created_at
+                - entidade_id
+                - id
+                - objeto
+                - perfil_contratacao
+                - solicitante_id
+                - status
+                - updated_at
+                - valor_estimado
+            type: object
+            x-projeto-nova-generated: true
+        ComprasRequisicaoRequest:
+            properties:
+                entidade_id:
+                    format: uuid
+                    type: string
+                justificativa:
+                    maxLength: 1000
+                    type: string
+                objeto:
+                    maxLength: 500
+                    type: string
+                perfil_contratacao:
+                    enum:
+                        - lei_14133
+                        - lei_13303
+                        - privado
+                    type: string
+                unidade_id:
+                    format: uuid
+                    nullable: true
+                    type: string
+                valor_estimado:
+                    type: number
+            required:
+                - entidade_id
+                - objeto
+                - perfil_contratacao
+                - valor_estimado
+            type: object
+            x-projeto-nova-generated: true
         ContactMessage:
             properties:
                 assigned_to:
@@ -20303,6 +20561,362 @@ paths:
             summary: Cofre — Executar ação /cofre/segredos/{id}/rotacao/aplicada
             tags:
                 - cofre
+    /api/v1/compras/cotacoes:
+        get:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: getComprasCotacoes
+            parameters:
+                - in: query
+                  name: requisicao_id
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            items:
+                                                $ref: '#/components/schemas/ComprasCotacao'
+                                            type: array
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Compras e Licitações — Listar/consultar /compras/cotacoes
+            tags:
+                - compras
+        post:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: postComprasCotacoes
+            parameters:
+                - $ref: '#/components/parameters/IdempotencyKey'
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ComprasCotacaoRequest'
+                required: true
+                x-projeto-nova-generated: true
+            responses:
+                "201":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/ComprasCotacao'
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Compras e Licitações — Criar /compras/cotacoes
+            tags:
+                - compras
+    /api/v1/compras/medicoes:
+        get:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: getComprasMedicoes
+            parameters:
+                - in: query
+                  name: ordem_id
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            items:
+                                                $ref: '#/components/schemas/ComprasMedicao'
+                                            type: array
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Compras e Licitações — Listar/consultar /compras/medicoes
+            tags:
+                - compras
+        post:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: postComprasMedicoes
+            parameters:
+                - $ref: '#/components/parameters/IdempotencyKey'
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ComprasMedicaoRequest'
+                required: true
+                x-projeto-nova-generated: true
+            responses:
+                "201":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/ComprasMedicao'
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Compras e Licitações — Criar /compras/medicoes
+            tags:
+                - compras
+    /api/v1/compras/ordens:
+        get:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: getComprasOrdens
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            items:
+                                                $ref: '#/components/schemas/ComprasOrdemFornecimento'
+                                            type: array
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Compras e Licitações — Listar/consultar /compras/ordens
+            tags:
+                - compras
+        post:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: postComprasOrdens
+            parameters:
+                - $ref: '#/components/parameters/IdempotencyKey'
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ComprasOrdemRequest'
+                required: true
+                x-projeto-nova-generated: true
+            responses:
+                "201":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/ComprasOrdemFornecimento'
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Compras e Licitações — Criar /compras/ordens
+            tags:
+                - compras
+    /api/v1/compras/requisicoes:
+        get:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: getComprasRequisicoes
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            items:
+                                                $ref: '#/components/schemas/ComprasRequisicao'
+                                            type: array
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Compras e Licitações — Listar/consultar /compras/requisicoes
+            tags:
+                - compras
+        post:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: postComprasRequisicoes
+            parameters:
+                - $ref: '#/components/parameters/IdempotencyKey'
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ComprasRequisicaoRequest'
+                required: true
+                x-projeto-nova-generated: true
+            responses:
+                "201":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/ComprasRequisicao'
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Compras e Licitações — Criar /compras/requisicoes
+            tags:
+                - compras
+    /api/v1/compras/requisicoes/{id}/decidir:
+        post:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: postComprasRequisicoesIdDecidir
+            parameters:
+                - in: path
+                  name: id
+                  required: true
+                  schema:
+                    type: string
+                - $ref: '#/components/parameters/IdempotencyKey'
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ComprasDecidirRequisicaoRequest'
+                required: true
+                x-projeto-nova-generated: true
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/ComprasRequisicao'
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Compras e Licitações — Executar ação /compras/requisicoes/{id}/decidir
+            tags:
+                - compras
     /api/v1/contact/messages:
         get:
             description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
@@ -36019,6 +36633,8 @@ tags:
       name: catalog
     - description: Cofre. Plug-in — Senhas da unidade. A lista não mostra o segredo; revelar fica na auditoria.
       name: cofre
+    - description: Compras e Licitações. Plug-in — Requisições (Lei 14.133, Lei 13.303 e privado), cotações, ordens de fornecimento e medições.
+      name: compras
     - description: Contato. Plug-in — Formulário público de contato, com rate limit dedicado.
       name: contact
     - description: Contratos. Plug-in — Fornecedores, contratos e licenças, com aviso quando a vigência se aproxima.

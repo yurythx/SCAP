@@ -7,6 +7,7 @@ import { resetNavigation } from "@/test/navigation";
 vi.mock("next/navigation", async () => (await import("@/test/navigation")).navigationModule);
 
 import AlmoxarifadoPage from "./almoxarifado/page";
+import ComprasPage from "./compras/page";
 import FrequenciaPage from "./frequencia/page";
 import FrotaPage from "./frota/page";
 import OficinaPage from "./oficina/page";
@@ -93,5 +94,20 @@ describe("Telas operacionais (Fases 1 e 4)", () => {
     renderApp(<OficinaPage />);
     expect(await screen.findByText("Oficina Mecânica")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Abrir OS/ })).toBeInTheDocument();
+  });
+
+  it("renderiza Compras com ação Nova requisição", async () => {
+    mockBackend({
+      ...identityRoutes({ permissions: ["compras:read", "compras:manage", "compras:aprovar"] }),
+      "GET v1/compras/requisicoes": { data: [] },
+      "GET v1/compras/cotacoes": { data: [] },
+      "GET v1/compras/ordens": { data: [] },
+      "GET v1/compras/medicoes": { data: [] },
+      "GET v1/iam/org-tree": { data: [] },
+      "GET v1/pessoas": { data: [] },
+    });
+    renderApp(<ComprasPage />);
+    expect(await screen.findByText("Compras e Licitações")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Nova requisição/ })).toBeInTheDocument();
   });
 });

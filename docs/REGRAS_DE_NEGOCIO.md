@@ -1184,6 +1184,11 @@ Todos os módulos abaixo nascem desligados por padrão (`DefaultEnabled: false`)
 - Ordens de serviço preventivas, corretivas, revisão e lubrificação com máquina de estados estrita: OS `concluida` ou `cancelada` não aceita novos itens nem nova conclusão (`409`).
 - Peças vinculadas a `almox_item_id` validam existência do item e adotam o custo médio vigente do almoxarifado, publicando `oficina.os.peca_aplicada` no outbox. Controle de pneus por número de fogo, sulco e recapagens.
 
+### Compras, Licitações e Contratos (`compras` — Fase 5, ADR 099)
+- **Perfis configuráveis:** `lei_14133` (administração direta/autarquia), `lei_13303` (empresas estatais) e `privado` (organizações privadas), pré-selecionados automaticamente na tela a partir de `entidades.regime`.
+- **Segregação de funções e máquina de estados:** o solicitante não pode aprovar a própria requisição (`403`); aprovação exige permissão dedicada `compras:aprovar` e só ocorre em requisições `rascunho` ou `em_aprovacao` (`409` para redecisões).
+- **Ordens de fornecimento e medições:** ordens só podem ser emitidas para requisições `aprovada` e recebem numeração sequencial atômica pela série `compras.ordem` (`OF-{seq:5}/{ano}`). Medições respeitam o teto de saldo (`valor_medido + novo <= valor_total`, recusando excesso com `422`), concluem automaticamente a ordem ao atingir 100%, bloqueiam lançamentos em ordens encerradas (`409`) e publicam `compras.medicao.aprovada` no outbox (pronto para a Fase 6 Financeiro).
+
 ### Serviços de Plataforma (`0.4`, `0.5`, `0.8`)
 - **Tabelas nacionais (`0.4`):** tabela compartilhada da plataforma (`controle.tabelas_da_plataforma()`); carga em lote (`POST /tabelas/{tabela}/lote`) restrita a operador da plataforma (`RequireOperador` + `parametros:manage`).
 - **Motor de fluxo (`0.5`):** trava a instância (`FOR UPDATE`) ao decidir, impede auto-aprovação (`ator == solicitante`), falha fechado quando a chefia imediata não é resolvida e restringe `GET /fluxos/instancias/{id}` a solicitante, participantes ou gestor de parâmetros.

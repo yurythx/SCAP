@@ -39,6 +39,7 @@ export const PROTECTED_PREFIXES = [
   "/patrimonio",
   "/frota",
   "/oficina",
+  "/compras",
 ] as const;
 
 export function isProtectedPath(pathname: string): boolean {

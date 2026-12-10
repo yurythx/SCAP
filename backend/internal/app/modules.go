@@ -17,6 +17,7 @@ import (
 	"github.com/yurythx/scap/internal/modules/calendar"
 	"github.com/yurythx/scap/internal/modules/catalog"
 	"github.com/yurythx/scap/internal/modules/cofre"
+	"github.com/yurythx/scap/internal/modules/compras"
 	"github.com/yurythx/scap/internal/modules/contact"
 	"github.com/yurythx/scap/internal/modules/contratos"
 	contratosapp "github.com/yurythx/scap/internal/modules/contratos/application"
@@ -183,6 +184,7 @@ func registerPlugins(d *Dependencies) {
 		patrimonio.New(deps),
 		frota.New(deps),
 		oficina.New(deps),
+		compras.New(deps),
 	)
 	d.LGPD.SetPersonalDataSource(d.personalData)
 }
