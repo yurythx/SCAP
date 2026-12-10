@@ -1,0 +1,97 @@
+import { screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { identityRoutes, mockBackend, renderApp } from "@/test/backend";
+import { resetNavigation } from "@/test/navigation";
+
+vi.mock("next/navigation", async () => (await import("@/test/navigation")).navigationModule);
+
+import AlmoxarifadoPage from "./almoxarifado/page";
+import FrequenciaPage from "./frequencia/page";
+import FrotaPage from "./frota/page";
+import OficinaPage from "./oficina/page";
+import PatrimonioPage from "./patrimonio/page";
+import SESMTPage from "./sesmt/page";
+
+describe("Telas operacionais (Fases 1 e 4)", () => {
+  beforeEach(() => resetNavigation());
+
+  it("renderiza Frequência com permissões de leitura/gestão", async () => {
+    mockBackend({
+      ...identityRoutes({ permissions: ["frequencia:read", "frequencia:manage"] }),
+      "GET v1/frequencia/marcacoes": { data: [] },
+      "GET v1/frequencia/abonos": { data: [] },
+      "GET v1/frequencia/espelhos": { data: [] },
+      "GET v1/rh/vinculos": { data: [] },
+    });
+    renderApp(<FrequenciaPage />);
+    expect(await screen.findByText("Frequência e Ponto")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Nova marcação/ })).toBeInTheDocument();
+  });
+
+  it("renderiza SESMT e oculta ações de escrita sem sesmt:manage", async () => {
+    mockBackend({
+      ...identityRoutes({ permissions: ["sesmt:read"] }),
+      "GET v1/sesmt/asos": { data: [] },
+      "GET v1/sesmt/cats": { data: [] },
+      "GET v1/sesmt/riscos": { data: [] },
+      "GET v1/sesmt/epis-entregas": { data: [] },
+      "GET v1/rh/vinculos": { data: [] },
+    });
+    renderApp(<SESMTPage />);
+    expect(await screen.findByText("SESMT")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Novo ASO/ })).not.toBeInTheDocument();
+  });
+
+  it("renderiza Almoxarifado com botão de entregar EPI quando tem almoxarifado:manage", async () => {
+    mockBackend({
+      ...identityRoutes({ permissions: ["almoxarifado:read", "almoxarifado:manage"] }),
+      "GET v1/almoxarifado/itens": { data: [] },
+      "GET v1/almoxarifado/movimentacoes": { data: [] },
+      "GET v1/almoxarifado/epis-entregas": { data: [] },
+      "GET v1/pessoas": { data: [] },
+    });
+    renderApp(<AlmoxarifadoPage />);
+    expect(await screen.findByText("Almoxarifado e EPIs")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Entregar EPI/ })).toBeInTheDocument();
+  });
+
+  it("renderiza Patrimônio com ação Tombar bem", async () => {
+    mockBackend({
+      ...identityRoutes({ permissions: ["patrimonio:read", "patrimonio:manage"] }),
+      "GET v1/patrimonio/bens": { data: [] },
+      "GET v1/patrimonio/movimentacoes": { data: [] },
+      "GET v1/iam/org-tree": { data: [] },
+    });
+    renderApp(<PatrimonioPage />);
+    expect(await screen.findByText("Patrimônio")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Tombar bem/ })).toBeInTheDocument();
+  });
+
+  it("renderiza Frota com ação Novo veículo", async () => {
+    mockBackend({
+      ...identityRoutes({ permissions: ["frota:read", "frota:manage"] }),
+      "GET v1/frota/veiculos": { data: [] },
+      "GET v1/frota/motoristas": { data: [] },
+      "GET v1/frota/abastecimentos": { data: [] },
+      "GET v1/iam/org-tree": { data: [] },
+      "GET v1/pessoas": { data: [] },
+    });
+    renderApp(<FrotaPage />);
+    expect(await screen.findByText("Frota e Maquinário")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Novo veículo/ })).toBeInTheDocument();
+  });
+
+  it("renderiza Oficina com ação Abrir OS", async () => {
+    mockBackend({
+      ...identityRoutes({ permissions: ["oficina:read", "oficina:manage"] }),
+      "GET v1/oficina/os": { data: [] },
+      "GET v1/oficina/pneus": { data: [] },
+      "GET v1/frota/veiculos": { data: [] },
+      "GET v1/almoxarifado/itens": { data: [] },
+    });
+    renderApp(<OficinaPage />);
+    expect(await screen.findByText("Oficina Mecânica")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Abrir OS/ })).toBeInTheDocument();
+  });
+});

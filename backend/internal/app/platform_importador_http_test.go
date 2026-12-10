@@ -24,10 +24,8 @@ func TestImportadorHTTP(t *testing.T) {
 		t.Fatalf("quarentena deveria detalhar data inválida: %s", quar)
 	}
 
-	ef := h.expect(http.StatusOK, http.MethodPost, "/api/v1/importador/lotes/"+lote.ID+"/efetivar", admin, "").Body.String()
-	if !strings.Contains(ef, `"total_efetivadas":1`) {
-		t.Fatalf("efetivação deveria carregar 1 válido: %s", ef)
-	}
+	// Efetivação HTTP sem executor registrado para a entidade de destino deve falhar fechado (422).
+	h.expect(http.StatusUnprocessableEntity, http.MethodPost, "/api/v1/importador/lotes/"+lote.ID+"/efetivar", admin, "")
 	lotes := h.expect(http.StatusOK, http.MethodGet, "/api/v1/importador/lotes", admin, "").Body.String()
 	if !strings.Contains(lotes, lote.ID) {
 		t.Fatalf("listagem deveria conter lote %s", lote.ID)

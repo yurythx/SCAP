@@ -413,12 +413,15 @@ func (s *Store) Decidir(ctx context.Context, db database.DBTX, instanciaID, ator
 	if decisao == DecisaoRecusado && strings.TrimSpace(justificativa) == "" {
 		return Instancia{}, fmt.Errorf("%w: recusa exige justificativa", ErrInvalido)
 	}
-	inst, err := s.ObterInstancia(ctx, db, instanciaID)
+	inst, err := s.obterInstancia(ctx, db, instanciaID, true)
 	if err != nil {
 		return Instancia{}, err
 	}
 	if inst.Status != StatusEmAndamento {
 		return Instancia{}, ErrEncerrado
+	}
+	if atorID == inst.SolicitanteID {
+		return Instancia{}, ErrNaoAutorizado
 	}
 	etapas, err := listarEtapas(ctx, db, inst.DefinicaoID)
 	if err != nil {
@@ -439,11 +442,14 @@ func (s *Store) Decidir(ctx context.Context, db database.DBTX, instanciaID, ator
 		}
 		esperado = &uid
 	case AprovadorChefiaImediata:
-		if s.resolverChefia != nil {
-			if cid, err := s.resolverChefia(ctx, inst.SolicitanteID); err == nil && cid != uuid.Nil {
-				esperado = &cid
-			}
+		if s.resolverChefia == nil {
+			return Instancia{}, ErrNaoAutorizado
 		}
+		cid, err := s.resolverChefia(ctx, inst.SolicitanteID)
+		if err != nil || cid == uuid.Nil {
+			return Instancia{}, ErrNaoAutorizado
+		}
+		esperado = &cid
 	case AprovadorPerfilUnidade:
 		// Resolvido por permissão/perfil no módulo consumidor; registra quem decidiu.
 	}
@@ -503,11 +509,19 @@ func (s *Store) Decidir(ctx context.Context, db database.DBTX, instanciaID, ator
 
 // ObterInstancia carrega a instância e o histórico completo de decisões.
 func (s *Store) ObterInstancia(ctx context.Context, db database.DBTX, id uuid.UUID) (Instancia, error) {
-	var inst Instancia
-	err := db.QueryRow(ctx, `
+	return s.obterInstancia(ctx, db, id, false)
+}
+
+func (s *Store) obterInstancia(ctx context.Context, db database.DBTX, id uuid.UUID, forUpdate bool) (Instancia, error) {
+	q := `
 		SELECT id, definicao_id, tipo, referencia_id, solicitante_id, unidade_id, valor, etapa_atual, status, created_at, updated_at
 		FROM public.fluxo_instancias
-		WHERE id = $1`, id).
+		WHERE id = $1`
+	if forUpdate {
+		q += " FOR UPDATE"
+	}
+	var inst Instancia
+	err := db.QueryRow(ctx, q, id).
 		Scan(&inst.ID, &inst.DefinicaoID, &inst.Tipo, &inst.ReferenciaID, &inst.SolicitanteID,
 			&inst.UnidadeID, &inst.Valor, &inst.EtapaAtual, &inst.Status, &inst.CreatedAt, &inst.UpdatedAt)
 	if database.IsNoRows(err) {

@@ -157,12 +157,44 @@ func (r *Repository) CreateAfastamento(ctx context.Context, db database.DBTX, a 
 	return out, wrap("create afastamento", err)
 }
 
+func (r *Repository) HasAfastamentoSobreposto(ctx context.Context, db database.DBTX, vinculoID uuid.UUID, inicio, fim string) (bool, error) {
+	ini, _ := time.Parse("2006-01-02", inicio)
+	f, _ := time.Parse("2006-01-02", fim)
+	var exists bool
+	err := db.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM public.rh_afastamentos
+			WHERE vinculo_id = $1
+			  AND status IN ('solicitado', 'aprovado')
+			  AND inicio <= $3 AND fim >= $2
+		)`, vinculoID, ini, f).Scan(&exists)
+	return exists, wrap("overlap afastamento", err)
+}
+
 func (r *Repository) DecidirAfastamento(ctx context.Context, db database.DBTX, id uuid.UUID, status, obs string) (domain.Afastamento, error) {
 	out, err := scanAfastamento(db.QueryRow(ctx, `
 		UPDATE public.rh_afastamentos
 		SET status = $2, observacao = CASE WHEN $3 <> '' THEN $3 ELSE observacao END, updated_at = now()
-		WHERE id = $1
+		WHERE id = $1 AND status = 'solicitado'
 		RETURNING id, vinculo_id, tipo, inicio, fim, status, observacao, fluxo_instancia_id, created_at, updated_at`,
 		id, status, obs))
+	if database.IsNoRows(err) {
+		var atual string
+		if qerr := db.QueryRow(ctx, `SELECT status FROM public.rh_afastamentos WHERE id = $1`, id).Scan(&atual); qerr == nil {
+			return domain.Afastamento{}, fmt.Errorf("%w: afastamento já se encontra %s", domain.ErrConflito, atual)
+		}
+		return domain.Afastamento{}, domain.ErrNaoEncontrado
+	}
 	return out, wrap("decidir afastamento", err)
+}
+
+func (r *Repository) UpdateVinculoSituacao(ctx context.Context, db database.DBTX, vinculoID uuid.UUID, situacao string) error {
+	_, err := db.Exec(ctx, `UPDATE public.rh_vinculos SET situacao = $2, updated_at = now() WHERE id = $1`, vinculoID, situacao)
+	return wrap("update vinculo situacao", err)
+}
+
+func (r *Repository) GetPessoaNome(ctx context.Context, db database.DBTX, pessoaID uuid.UUID) (string, error) {
+	var nome string
+	err := db.QueryRow(ctx, `SELECT nome FROM public.pessoas WHERE id = $1`, pessoaID).Scan(&nome)
+	return nome, wrap("get pessoa nome", err)
 }

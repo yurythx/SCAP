@@ -29,8 +29,13 @@ func TestFrequenciaESesmtHTTP(t *testing.T) {
 		`{"pessoa_id":"`+pes.ID+`","entidade_id":"`+ent.ID+`","cargo_id":"`+cargo.ID+`","matricula":"F`+sfx+`","regime_trabalho":"clt","regime_previdencia":"rgps","carga_horaria_semanal":44,"salario_mensal":3200,"data_admissao":"2026-02-01"}`))
 
 	// --- Frequência ---
+	// Marcação fora da faixa (2020) deve ser recusada.
+	h.expect(http.StatusUnprocessableEntity, http.MethodPost, "/api/v1/frequencia/marcacoes", admin,
+		`{"vinculo_id":"`+vinc.ID+`","data_hora":"2020-01-01T08:00:00Z","tipo":"entrada","origem":"rep_p"}`)
 	h.expect(http.StatusCreated, http.MethodPost, "/api/v1/frequencia/marcacoes", admin,
 		`{"vinculo_id":"`+vinc.ID+`","data_hora":"2026-12-09T08:00:00Z","tipo":"entrada","origem":"rep_p","nsr":"000123"}`)
+	h.expect(http.StatusCreated, http.MethodPost, "/api/v1/frequencia/marcacoes", admin,
+		`{"vinculo_id":"`+vinc.ID+`","data_hora":"2026-12-09T12:00:00Z","tipo":"saida","origem":"rep_p","nsr":"000124"}`)
 	abono := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/frequencia/abonos", admin,
 		`{"vinculo_id":"`+vinc.ID+`","data_referencia":"2026-12-09","minutos_abonados":60,"motivo":"Consulta médica"}`))
 	abDec := h.expect(http.StatusOK, http.MethodPost, "/api/v1/frequencia/abonos/"+abono.ID+"/decidir", admin,
@@ -38,12 +43,24 @@ func TestFrequenciaESesmtHTTP(t *testing.T) {
 	if !strings.Contains(abDec, `"status":"aprovado"`) {
 		t.Fatalf("abono não aprovado: %s", abDec)
 	}
-	esp := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/frequencia/espelhos", admin,
-		`{"vinculo_id":"`+vinc.ID+`","competencia":"2026-12","horas_previstas":176,"horas_trabalhadas":176,"horas_extras":4,"horas_falta":0}`))
+	// Redecidir abono já decidido -> 409.
+	h.expect(http.StatusConflict, http.MethodPost, "/api/v1/frequencia/abonos/"+abono.ID+"/decidir", admin,
+		`{"status":"recusado","observacao":"Tentativa"}`)
+	// Espelho calcula horas trabalhadas a partir das marcações (4h) + abono aprovado (1h) = 5h (ignora 999h digitadas).
+	espRec := h.expect(http.StatusCreated, http.MethodPost, "/api/v1/frequencia/espelhos", admin,
+		`{"vinculo_id":"`+vinc.ID+`","competencia":"2026-12","horas_previstas":8,"horas_trabalhadas":999,"horas_extras":500,"horas_falta":0}`)
+	if !strings.Contains(espRec.Body.String(), `"horas_trabalhadas":5`) {
+		t.Fatalf("espelho deveria calcular 5h reais (4h ponto + 1h abono): %s", espRec.Body.String())
+	}
+	esp := data[idResp](t, espRec)
 	espHom := h.expect(http.StatusOK, http.MethodPost, "/api/v1/frequencia/espelhos/"+esp.ID+"/homologar", admin, "").Body.String()
 	if !strings.Contains(espHom, `"status":"homologado"`) {
 		t.Fatalf("espelho não homologado: %s", espHom)
 	}
+	// Re-homologar espelho ou lançar marcação/abono em competência homologada -> 409.
+	h.expect(http.StatusConflict, http.MethodPost, "/api/v1/frequencia/espelhos/"+esp.ID+"/homologar", admin, "")
+	h.expect(http.StatusConflict, http.MethodPost, "/api/v1/frequencia/abonos", admin,
+		`{"vinculo_id":"`+vinc.ID+`","data_referencia":"2026-12-10","minutos_abonados":30,"motivo":"Tardio"}`)
 
 	// --- SESMT ---
 	aso := h.expect(http.StatusCreated, http.MethodPost, "/api/v1/sesmt/asos", admin,

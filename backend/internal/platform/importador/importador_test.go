@@ -2,8 +2,11 @@ package importador_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/yurythx/scap/internal/platform/database/dbtest"
 	"github.com/yurythx/scap/internal/platform/importador"
@@ -43,14 +46,23 @@ func TestImportadorStagingQuarentenaEIdempotencia(t *testing.T) {
 		t.Fatalf("motivo esperado de data inválida, veio %q", quar[0].MotivoQuarentena)
 	}
 
+	// Efetivação sem executor deve falhar fechado (não marca efetivado sem gravar).
+	if _, err := store.EfetivarLote(ctx, lote.ID, nil); !errors.Is(err, importador.ErrInvalido) {
+		t.Fatalf("esperava ErrInvalido sem executor, veio %v", err)
+	}
+	gravados := 0
+	exec := func(_ context.Context, _ pgx.Tx, _ string, _ map[string]any) (string, error) {
+		gravados++
+		return "ok", nil
+	}
 	// Efetivação 1: carrega apenas os 2 válidos.
-	ef1, err := store.EfetivarLote(ctx, lote.ID, nil)
-	if err != nil || ef1.Status != importador.StatusEfetivado || ef1.TotalEfetivadas != 2 {
-		t.Fatalf("EfetivarLote 1: %+v err=%v", ef1, err)
+	ef1, err := store.EfetivarLote(ctx, lote.ID, exec)
+	if err != nil || ef1.Status != importador.StatusEfetivado || ef1.TotalEfetivadas != 2 || gravados != 2 {
+		t.Fatalf("EfetivarLote 1: %+v gravados=%d err=%v", ef1, gravados, err)
 	}
 	// Efetivação 2 (reexecução idempotente): não duplica, mantém total_efetivadas = 2.
-	ef2, err := store.EfetivarLote(ctx, lote.ID, nil)
-	if err != nil || ef2.TotalEfetivadas != 2 {
-		t.Fatalf("EfetivarLote idempotente: %+v err=%v", ef2, err)
+	ef2, err := store.EfetivarLote(ctx, lote.ID, exec)
+	if err != nil || ef2.TotalEfetivadas != 2 || gravados != 2 {
+		t.Fatalf("EfetivarLote idempotente: %+v gravados=%d err=%v", ef2, gravados, err)
 	}
 }

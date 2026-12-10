@@ -64,6 +64,24 @@ func (r *Repository) ListOS(ctx context.Context, db database.DBTX) ([]domain.Ord
 	return out, mapErr(rows.Err())
 }
 
+func (r *Repository) GetOSForUpdate(ctx context.Context, db database.DBTX, id uuid.UUID) (domain.OrdemServico, error) {
+	var os domain.OrdemServico
+	err := db.QueryRow(ctx, `
+		SELECT id, veiculo_id, numero, tipo, status, medidor_abertura, descricao_problema, custo_pecas, custo_mao_obra, aberta_em, concluida_em, created_at, updated_at
+		FROM oficina_ordens_servico WHERE id = $1 FOR UPDATE`, id,
+	).Scan(&os.ID, &os.VeiculoID, &os.Numero, &os.Tipo, &os.Status, &os.MedidorAbertura, &os.DescricaoProblema, &os.CustoPecas, &os.CustoMaoObra, &os.AbertaEm, &os.ConcluidaEm, &os.CreatedAt, &os.UpdatedAt)
+	return os, mapErr(err)
+}
+
+func (r *Repository) LookupAlmoxCustoMedio(ctx context.Context, db database.DBTX, itemID uuid.UUID) (float64, error) {
+	var custo float64
+	err := db.QueryRow(ctx, `SELECT custo_medio FROM public.almox_itens WHERE id = $1`, itemID).Scan(&custo)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, domain.ErrInvalid
+	}
+	return custo, mapErr(err)
+}
+
 func (r *Repository) AddOSItem(ctx context.Context, db database.DBTX, it domain.OSItem) (domain.OSItem, error) {
 	err := db.QueryRow(ctx, `
 		INSERT INTO oficina_os_itens (os_id, tipo, almox_item_id, descricao, quantidade, valor_unitario)
@@ -88,9 +106,16 @@ func (r *Repository) ConcluirOS(ctx context.Context, db database.DBTX, id uuid.U
 	err := db.QueryRow(ctx, `
 		UPDATE oficina_ordens_servico
 		SET status = 'concluida', concluida_em = now(), updated_at = now()
-		WHERE id = $1
+		WHERE id = $1 AND status IN ('aberta', 'em_execucao')
 		RETURNING id, veiculo_id, numero, tipo, status, medidor_abertura, descricao_problema, custo_pecas, custo_mao_obra, aberta_em, concluida_em, created_at, updated_at`, id,
 	).Scan(&os.ID, &os.VeiculoID, &os.Numero, &os.Tipo, &os.Status, &os.MedidorAbertura, &os.DescricaoProblema, &os.CustoPecas, &os.CustoMaoObra, &os.AbertaEm, &os.ConcluidaEm, &os.CreatedAt, &os.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		var atual string
+		if qerr := db.QueryRow(ctx, `SELECT status FROM oficina_ordens_servico WHERE id = $1`, id).Scan(&atual); qerr == nil {
+			return domain.OrdemServico{}, domain.ErrConflict
+		}
+		return domain.OrdemServico{}, domain.ErrNotFound
+	}
 	return os, mapErr(err)
 }
 

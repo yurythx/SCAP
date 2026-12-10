@@ -112,6 +112,9 @@ func ValidarVinculo(v *Vinculo) error {
 	default:
 		return fmt.Errorf("%w: regime_previdencia inválido", ErrInvalido)
 	}
+	if v.RegimePrevidencia == PrevidenciaRPPS && v.RegimeTrabalho != RegimeEstatutario {
+		return fmt.Errorf("%w: RPPS é exclusivo para vínculo estatutário (CLT e demais devem usar RGPS)", ErrInvalido)
+	}
 	if v.CargaHorariaSemanal <= 0 {
 		v.CargaHorariaSemanal = 40
 	}
@@ -152,6 +155,9 @@ type Repository interface {
 	GetVinculo(ctx context.Context, db database.DBTX, id uuid.UUID) (Vinculo, error)
 	CreateVinculo(ctx context.Context, db database.DBTX, v Vinculo) (Vinculo, error)
 	ListAfastamentos(ctx context.Context, db database.DBTX, vinculoID *uuid.UUID) ([]Afastamento, error)
+	HasAfastamentoSobreposto(ctx context.Context, db database.DBTX, vinculoID uuid.UUID, inicio, fim string) (bool, error)
 	CreateAfastamento(ctx context.Context, db database.DBTX, a Afastamento) (Afastamento, error)
 	DecidirAfastamento(ctx context.Context, db database.DBTX, id uuid.UUID, status, obs string) (Afastamento, error)
+	UpdateVinculoSituacao(ctx context.Context, db database.DBTX, vinculoID uuid.UUID, situacao string) error
+	GetPessoaNome(ctx context.Context, db database.DBTX, pessoaID uuid.UUID) (string, error)
 }

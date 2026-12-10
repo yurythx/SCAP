@@ -3,6 +3,8 @@ package application
 import (
 	"context"
 	"errors"
+	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -56,8 +58,8 @@ func (s *Service) CreateVeiculo(ctx context.Context, v domain.Veiculo) (domain.V
 			v.MedidorTipo = "hodometro"
 		}
 	}
-	if v.AnoFabricacao == 0 {
-		v.AnoFabricacao = 2020
+	if v.AnoFabricacao < 1950 || v.AnoFabricacao > time.Now().Year()+1 {
+		return domain.Veiculo{}, domain.ErrInvalid
 	}
 	var out domain.Veiculo
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
@@ -75,9 +77,27 @@ func (s *Service) ListMotoristas(ctx context.Context) ([]domain.Motorista, error
 	return s.repo.ListMotoristas(ctx, s.pool)
 }
 
+func cnhCompativel(tipoVeiculo, categoria string) bool {
+	cat := strings.ToUpper(strings.TrimSpace(categoria))
+	switch tipoVeiculo {
+	case "caminhao", "maquina_pesada":
+		return strings.ContainsAny(cat, "CDE")
+	case "onibus":
+		return strings.ContainsAny(cat, "DE")
+	case "moto":
+		return strings.Contains(cat, "A")
+	default:
+		return strings.ContainsAny(cat, "BCDE")
+	}
+}
+
 func (s *Service) CreateMotorista(ctx context.Context, m domain.Motorista) (domain.Motorista, error) {
+	val, err := time.Parse("2006-01-02", m.CNHValidade)
+	if err != nil || val.Before(time.Now().Truncate(24*time.Hour)) {
+		return domain.Motorista{}, domain.ErrInvalid
+	}
 	var out domain.Motorista
-	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+	err = database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
 		var err error
 		out, err = s.repo.CreateMotorista(ctx, tx, m)
 		if err != nil {
@@ -95,7 +115,23 @@ func (s *Service) ListAbastecimentos(ctx context.Context, veiculoID *uuid.UUID) 
 func (s *Service) RegistrarAbastecimento(ctx context.Context, a domain.Abastecimento) (domain.Abastecimento, error) {
 	var out domain.Abastecimento
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
-		var err error
+		veic, err := s.repo.GetVeiculoForUpdate(ctx, tx, a.VeiculoID)
+		if err != nil {
+			return err
+		}
+		if a.MedidorLeitura < veic.MedidorAtual {
+			return domain.ErrInvalid
+		}
+		if a.MotoristaID != nil {
+			mot, err := s.repo.GetMotorista(ctx, tx, *a.MotoristaID)
+			if err != nil {
+				return err
+			}
+			val, verr := time.Parse("2006-01-02", mot.CNHValidade)
+			if verr != nil || val.Before(a.DataHora.Truncate(24*time.Hour)) || !cnhCompativel(veic.Tipo, mot.CNHCategoria) {
+				return domain.ErrInvalid
+			}
+		}
 		out, err = s.repo.CreateAbastecimento(ctx, tx, a)
 		if err != nil {
 			return err

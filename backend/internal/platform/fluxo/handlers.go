@@ -144,6 +144,11 @@ func (h *Handlers) CriarDelegacao(w http.ResponseWriter, r *http.Request) {
 
 // ObterInstancia — GET /fluxos/instancias/{id}
 func (h *Handlers) ObterInstancia(w http.ResponseWriter, r *http.Request) {
+	actor, ok := auth.IdentityFromContext(r.Context())
+	if !ok {
+		httputil.WriteError(w, r, h.logger, apperrors.Unauthorized("não autenticado"))
+		return
+	}
 	id, err := httputil.UUIDParam(r, "id")
 	if err != nil {
 		httputil.WriteError(w, r, h.logger, err)
@@ -152,6 +157,19 @@ func (h *Handlers) ObterInstancia(w http.ResponseWriter, r *http.Request) {
 	out, err := h.store.ObterInstancia(r.Context(), h.store.pool, id)
 	if err != nil {
 		h.fail(w, r, err)
+		return
+	}
+	podeVer := auth.HasPermission(actor, auth.PermParametrosManage) || out.SolicitanteID == actor.UserID
+	if !podeVer {
+		for _, d := range out.Decisoes {
+			if d.DecididoPorID == actor.UserID || (d.AprovadorEsperadoID != nil && *d.AprovadorEsperadoID == actor.UserID) {
+				podeVer = true
+				break
+			}
+		}
+	}
+	if !podeVer {
+		h.fail(w, r, ErrNaoAutorizado)
 		return
 	}
 	httputil.WriteOK(w, out)

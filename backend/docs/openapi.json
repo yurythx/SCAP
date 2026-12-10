@@ -12783,6 +12783,7 @@
             "type": "number"
           },
           "valor_atual": {
+            "nullable": true,
             "type": "number"
           }
         },

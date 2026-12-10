@@ -52,8 +52,8 @@ type BemRequest struct {
 	Categoria            string     `json:"categoria" validate:"max=60"`
 	PadraoContabil       string     `json:"padrao_contabil" validate:"omitempty,oneof=mcasp cpc"`
 	DataAquisicao        string     `json:"data_aquisicao" validate:"required,len=10"`
-	ValorAquisicao       float64    `json:"valor_aquisicao"`
-	ValorAtual           float64    `json:"valor_atual"`
+	ValorAquisicao       float64    `json:"valor_aquisicao" validate:"gt=0"`
+	ValorAtual           *float64   `json:"valor_atual"`
 	TaxaDepreciacaoAnual float64    `json:"taxa_depreciacao_anual"`
 }
 
@@ -82,12 +82,16 @@ func (h *Handlers) TombarBem(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	var valAtual float64
+	if req.ValorAtual != nil {
+		valAtual = *req.ValorAtual
+	}
 	out, err := h.svc.TombarBem(r.Context(), domain.Bem{
 		EntidadeID: req.EntidadeID, UnidadeID: req.UnidadeID, ResponsavelPessoaID: req.ResponsavelPessoaID,
 		Tombamento: req.Tombamento, Descricao: req.Descricao, Categoria: req.Categoria,
 		PadraoContabil: req.PadraoContabil, DataAquisicao: req.DataAquisicao,
-		ValorAquisicao: req.ValorAquisicao, ValorAtual: req.ValorAtual, TaxaDepreciacaoAnual: req.TaxaDepreciacaoAnual,
-	})
+		ValorAquisicao: req.ValorAquisicao, ValorAtual: valAtual, TaxaDepreciacaoAnual: req.TaxaDepreciacaoAnual,
+	}, req.ValorAtual != nil)
 	if err != nil {
 		h.fail(w, r, err)
 		return

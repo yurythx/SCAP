@@ -1142,3 +1142,49 @@ Plug-in `protocolos`, desligado até a ativação em Configurações → Módulo
 2. **Agrupamento de Incidentes Correlatos (AIOps):**
    - Em cenários de crise ou falha sistêmica, chamados gerados pela mesma causa raiz podem ser vinculados a um **Incidente Pai** (`incidente_pai_id`).
    - O encerramento ou solução técnica do Incidente Pai propaga notificações e atualizações de status sincronizadas para a esteira de chamados correlatos dependentes.
+
+---
+
+## Módulos de Pessoas, Gestão de Bens e Fundação Operacional (Fases 0, 1 e 4 — ADR 098 e ADR 099)
+
+Todos os módulos abaixo nascem desligados por padrão (`DefaultEnabled: false`), isolados por `cliente_id` com RLS estrito, e seguem o padrão Microkernel (comunicação entre plug-ins exclusivamente por portas no domínio ou eventos via Transactional Outbox).
+
+### Pessoas (`pessoas`, ADR 098)
+- Validação matemática de CPF/CNPJ, endereço com CEP e município IBGE, e papéis com base legal LGPD (`servidor`, `fornecedor`, `contribuinte`, `cidadao`, `dependente`, `representante`).
+- Documentos são exibidos mascarados conforme permissão; cadastro único compartilhado por RH, frota, patrimônio e almoxarifado.
+
+### Gestão de Pessoas — RH (`rh`)
+- **Regime previdenciário:** `rpps` é exclusivo para vínculos `estatutario`; vínculos `clt`, `comissionado`, `temporario` e `estagiario` utilizam obrigatoriamente `rgps`.
+- **Afastamentos e férias:** vínculo `desligado` não pode solicitar afastamento; períodos sobrepostos no mesmo vínculo (com status `solicitado` ou `aprovado`) são recusados (`409`).
+- **Máquina de estados e portaria eletrônica:** somente afastamentos `solicitado` podem ser decididos (`aprovado`, `recusado` ou `cancelado`). A aprovação atualiza automaticamente `rh_vinculos.situacao` (`ferias` ou `afastado`) e emite, **na mesma transação**, uma portaria eletrônica (`0.6`) numerada pela série `rh.portaria` (`platform/numeracao`), identificando servidor e matrícula.
+
+### Frequência e Ponto (`frequencia`, `DependsOn: ["rh"]`)
+- **Portaria 671:** marcações com `origem = web` utilizam obrigatoriamente o relógio do servidor (UTC). Origens externas (`rep_p`, `rep_c`, `manual`, `ajuste`) recusam datas fora da janela plausível (`[hoje - 1 ano, hoje + 1 dia]`).
+- **Cálculo do espelho:** `horas_trabalhadas`, `horas_extras` e `horas_falta` são calculados no servidor a partir dos pares de marcações da competência somados aos abonos aprovados.
+- **Competência homologada:** após a homologação do espelho, novas marcações, abonos ou re-homologações naquela competência são recusados (`409`). Abonos já decididos não podem ser redecididos.
+
+### Saúde e Segurança do Trabalho — SESMT (`sesmt`, `DependsOn: ["rh"]`)
+- Registra ASO (S-2220), CAT (S-2210), ambientes/agentes nocivos (S-2240) e prontuário de entregas de EPIs.
+- Consome de forma assíncrona e idempotente o evento `almoxarifado.epi.entregue` (`nova.sesmt.almoxarifado`), espelhando entregas do almoxarifado por `referencia_almoxarifado_id` sem acoplamento direto entre pacotes.
+
+### Almoxarifado e EPIs (`almoxarifado`)
+- **Custo médio ponderado:** recalculado atomicamente a cada entrada; toda saída (`saida`, `ajuste_saida`, `baixa_oficina`) é valorada obrigatoriamente pelo custo médio vigente e bloqueia saldo negativo.
+- **Regras de EPI (NR-6):** item de categoria `epi` exige número de CA; entrega de EPI só é permitida para itens marcados como EPI e com CA dentro da validade na data da entrega. Publica `almoxarifado.epi.entregue` no outbox.
+- **Integração com oficina:** consome `oficina.os.peca_aplicada` (`nova.almoxarifado.oficina`) aplicando `baixa_oficina`; divergências (item inexistente ou saldo insuficiente) são registradas na trilha de auditoria (`almoxarifado.oficina.baixa_divergente`).
+
+### Patrimônio (`patrimonio`)
+- Tombamento único por entidade com padrão contábil `mcasp` ou `cpc` (sugerido automaticamente pelo `entidades.regime`). Exige `valor_aquisicao > 0` e aceita `valor_atual` explícito (inclusive `0` para bens totalmente depreciados).
+- Bem `baixado` não aceita novas movimentações (`409`). A depreciação pode usar a quota mensal automática da `taxa_depreciacao_anual`; a baixa registra o valor contábil baixado na movimentação antes de zerar o valor atual.
+
+### Frota e Maquinário (`frota`)
+- Veículos e máquinas pesadas (`hodometro` ou `horimetro`), exigindo `ano_fabricacao` válido (`1950..ano+1`).
+- Motoristas exigem CNH dentro da validade; abastecimentos recusam leitura regressiva de hodômetro/horímetro (`medidor_leitura < medidor_atual`), CNH vencida ou categoria incompatível com o tipo de veículo (ex.: caminhão/máquina exige C/D/E; ônibus exige D/E).
+
+### Oficina Mecânica (`oficina`, `DependsOn: ["frota", "almoxarifado"]`)
+- Ordens de serviço preventivas, corretivas, revisão e lubrificação com máquina de estados estrita: OS `concluida` ou `cancelada` não aceita novos itens nem nova conclusão (`409`).
+- Peças vinculadas a `almox_item_id` validam existência do item e adotam o custo médio vigente do almoxarifado, publicando `oficina.os.peca_aplicada` no outbox. Controle de pneus por número de fogo, sulco e recapagens.
+
+### Serviços de Plataforma (`0.4`, `0.5`, `0.8`)
+- **Tabelas nacionais (`0.4`):** tabela compartilhada da plataforma (`controle.tabelas_da_plataforma()`); carga em lote (`POST /tabelas/{tabela}/lote`) restrita a operador da plataforma (`RequireOperador` + `parametros:manage`).
+- **Motor de fluxo (`0.5`):** trava a instância (`FOR UPDATE`) ao decidir, impede auto-aprovação (`ator == solicitante`), falha fechado quando a chefia imediata não é resolvida e restringe `GET /fluxos/instancias/{id}` a solicitante, participantes ou gestor de parâmetros.
+- **Importador de migração (`0.8`):** área de staging com validação CPF/CNPJ e quarentena auditável de datas fora de `[1900..2100]`; **recusa** efetivação (`422`) quando não houver executor registrado para a entidade de destino.

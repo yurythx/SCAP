@@ -284,7 +284,11 @@ func (s *Store) PrepararLote(ctx context.Context, req PrepararPedido) (Lote, err
 
 // EfetivarLote aplica os itens válidos de forma idempotente (itens em
 // quarentena nunca são carregados; itens já efetivados não são duplicados).
+// Recusa efetivação sem executor registrado para a entidade de destino.
 func (s *Store) EfetivarLote(ctx context.Context, loteID uuid.UUID, exec Executor) (Lote, error) {
+	if exec == nil {
+		return Lote{}, fmt.Errorf("%w: nenhum executor registrado para efetivar este lote", ErrInvalido)
+	}
 	var lote Lote
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, `

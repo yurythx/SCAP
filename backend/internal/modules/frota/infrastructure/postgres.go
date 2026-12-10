@@ -93,6 +93,24 @@ func (r *Repository) ListMotoristas(ctx context.Context, db database.DBTX) ([]do
 	return out, mapErr(rows.Err())
 }
 
+func (r *Repository) GetVeiculoForUpdate(ctx context.Context, db database.DBTX, id uuid.UUID) (domain.Veiculo, error) {
+	var v domain.Veiculo
+	err := db.QueryRow(ctx, `
+		SELECT id, entidade_id, codigo_frota, placa, tipo, marca_modelo, ano_fabricacao, medidor_tipo, medidor_atual, situacao, created_at, updated_at
+		FROM frota_veiculos WHERE id = $1 FOR UPDATE`, id,
+	).Scan(&v.ID, &v.EntidadeID, &v.CodigoFrota, &v.Placa, &v.Tipo, &v.MarcaModelo, &v.AnoFabricacao, &v.MedidorTipo, &v.MedidorAtual, &v.Situacao, &v.CreatedAt, &v.UpdatedAt)
+	return v, mapErr(err)
+}
+
+func (r *Repository) GetMotorista(ctx context.Context, db database.DBTX, id uuid.UUID) (domain.Motorista, error) {
+	var m domain.Motorista
+	err := db.QueryRow(ctx, `
+		SELECT id, pessoa_id, cnh_numero, cnh_categoria, to_char(cnh_validade, 'YYYY-MM-DD'), ativo, created_at
+		FROM frota_motoristas WHERE id = $1`, id,
+	).Scan(&m.ID, &m.PessoaID, &m.CNHNumero, &m.CNHCategoria, &m.CNHValidade, &m.Ativo, &m.CreatedAt)
+	return m, mapErr(err)
+}
+
 func (r *Repository) CreateAbastecimento(ctx context.Context, db database.DBTX, a domain.Abastecimento) (domain.Abastecimento, error) {
 	err := db.QueryRow(ctx, `
 		INSERT INTO frota_abastecimentos (veiculo_id, motorista_id, data_hora, combustivel, litros, valor_total, medidor_leitura)
@@ -104,7 +122,7 @@ func (r *Repository) CreateAbastecimento(ctx context.Context, db database.DBTX, 
 		return a, mapErr(err)
 	}
 	_, err = db.Exec(ctx, `
-		UPDATE frota_veiculos SET medidor_atual = GREATEST(medidor_atual, $2), updated_at = now() WHERE id = $1`,
+		UPDATE frota_veiculos SET medidor_atual = $2, updated_at = now() WHERE id = $1`,
 		a.VeiculoID, a.MedidorLeitura)
 	return a, mapErr(err)
 }

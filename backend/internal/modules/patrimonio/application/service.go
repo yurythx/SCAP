@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"math"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -49,14 +50,17 @@ func (s *Service) GetBem(ctx context.Context, id uuid.UUID) (domain.Bem, error) 
 	return s.repo.GetBem(ctx, s.pool, id, false)
 }
 
-func (s *Service) TombarBem(ctx context.Context, b domain.Bem) (domain.Bem, error) {
+func (s *Service) TombarBem(ctx context.Context, b domain.Bem, valorAtualInformado bool) (domain.Bem, error) {
+	if b.ValorAquisicao <= 0 || b.ValorAtual < 0 || b.TaxaDepreciacaoAnual < 0 {
+		return domain.Bem{}, domain.ErrInvalid
+	}
 	if b.Categoria == "" {
 		b.Categoria = "moveis_equipamentos"
 	}
 	if b.PadraoContabil == "" {
 		b.PadraoContabil = "mcasp"
 	}
-	if b.ValorAtual == 0 {
+	if !valorAtualInformado {
 		b.ValorAtual = b.ValorAquisicao
 	}
 	var out domain.Bem
@@ -85,6 +89,9 @@ func (s *Service) RegistrarMovimentacao(ctx context.Context, m domain.Movimentac
 		if err != nil {
 			return err
 		}
+		if bem.Situacao == "baixado" {
+			return domain.ErrConflict
+		}
 		switch m.Tipo {
 		case "transferencia":
 			if m.UnidadeDestinoID != nil {
@@ -94,16 +101,24 @@ func (s *Service) RegistrarMovimentacao(ctx context.Context, m domain.Movimentac
 				bem.ResponsavelPessoaID = m.ResponsavelDestinoID
 			}
 		case "depreciacao":
-			if m.ValorAjuste < 0 || bem.ValorAtual-m.ValorAjuste < 0 {
+			if m.ValorAjuste == 0 && bem.TaxaDepreciacaoAnual > 0 {
+				quota := math.Round((bem.ValorAquisicao*(bem.TaxaDepreciacaoAnual/100.0)/12.0)*100) / 100
+				if quota > bem.ValorAtual {
+					quota = bem.ValorAtual
+				}
+				m.ValorAjuste = quota
+			}
+			if m.ValorAjuste <= 0 || bem.ValorAtual-m.ValorAjuste < 0 {
 				return domain.ErrInvalid
 			}
-			bem.ValorAtual -= m.ValorAjuste
+			bem.ValorAtual = math.Round((bem.ValorAtual-m.ValorAjuste)*100) / 100
 		case "reavaliacao":
 			if m.ValorAjuste < 0 {
 				return domain.ErrInvalid
 			}
 			bem.ValorAtual = m.ValorAjuste
 		case "baixa":
+			m.ValorAjuste = bem.ValorAtual
 			bem.Situacao = "baixado"
 			bem.ValorAtual = 0
 		case "inventario":

@@ -67,7 +67,23 @@ func (s *Service) AbrirOS(ctx context.Context, os domain.OrdemServico) (domain.O
 func (s *Service) AdicionarItemOS(ctx context.Context, it domain.OSItem) (domain.OSItem, error) {
 	var out domain.OSItem
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
-		var err error
+		os, err := s.repo.GetOSForUpdate(ctx, tx, it.OSID)
+		if err != nil {
+			return err
+		}
+		if os.Status == "concluida" || os.Status == "cancelada" {
+			return domain.ErrConflict
+		}
+		if it.Tipo == "peca" && it.AlmoxItemID != nil {
+			custo, err := s.repo.LookupAlmoxCustoMedio(ctx, tx, *it.AlmoxItemID)
+			if err != nil {
+				return err
+			}
+			// Valor unitário da peça do almoxarifado segue o custo médio vigente.
+			if custo > 0 {
+				it.ValorUnitario = custo
+			}
+		}
 		out, err = s.repo.AddOSItem(ctx, tx, it)
 		if err != nil {
 			return err

@@ -17,9 +17,9 @@ import (
 	"github.com/yurythx/scap/internal/platform/outbox"
 )
 
-// PortariaEmitter emite ato oficial via plataforma de documentos (0.6).
+// PortariaEmitter emite ato oficial via plataforma de documentos (0.6) na mesma transação.
 type PortariaEmitter interface {
-	EmitirPortariaAfastamento(ctx context.Context, afastamento domain.Afastamento) error
+	EmitirPortariaAfastamento(ctx context.Context, db database.DBTX, vinculo domain.Vinculo, servidorNome string, afastamento domain.Afastamento) error
 }
 
 type Service struct {
@@ -113,7 +113,20 @@ func (s *Service) SolicitarAfastamento(ctx context.Context, a domain.Afastamento
 	}
 	var out domain.Afastamento
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
-		var err error
+		vinc, err := s.repo.GetVinculo(ctx, tx, a.VinculoID)
+		if err != nil {
+			return err
+		}
+		if vinc.Situacao == domain.SituacaoDesligado {
+			return fmt.Errorf("%w: vínculo desligado não pode solicitar afastamento", domain.ErrInvalido)
+		}
+		sobreposto, err := s.repo.HasAfastamentoSobreposto(ctx, tx, a.VinculoID, a.Inicio, a.Fim)
+		if err != nil {
+			return err
+		}
+		if sobreposto {
+			return fmt.Errorf("%w: já existe afastamento solicitado ou aprovado sobreposto neste período", domain.ErrConflito)
+		}
 		out, err = s.repo.CreateAfastamento(ctx, tx, a)
 		if err != nil {
 			return err
@@ -134,10 +147,26 @@ func (s *Service) DecidirAfastamento(ctx context.Context, id uuid.UUID, status, 
 		if err != nil {
 			return err
 		}
+		if status == domain.AfastamentoAprovado {
+			novaSit := domain.SituacaoAfastado
+			if out.Tipo == "ferias" {
+				novaSit = domain.SituacaoFerias
+			}
+			if err := s.repo.UpdateVinculoSituacao(ctx, tx, out.VinculoID, novaSit); err != nil {
+				return err
+			}
+			if s.portarias != nil {
+				vinc, err := s.repo.GetVinculo(ctx, tx, out.VinculoID)
+				if err != nil {
+					return err
+				}
+				nome, _ := s.repo.GetPessoaNome(ctx, tx, vinc.PessoaID)
+				if err := s.portarias.EmitirPortariaAfastamento(ctx, tx, vinc, nome, out); err != nil {
+					return err
+				}
+			}
+		}
 		return s.registrar(ctx, tx, "rh.afastamento.decidido", "rh_afastamento", out.ID, nil, out)
 	})
-	if err == nil && status == domain.AfastamentoAprovado && s.portarias != nil {
-		_ = s.portarias.EmitirPortariaAfastamento(ctx, out)
-	}
 	return out, err
 }

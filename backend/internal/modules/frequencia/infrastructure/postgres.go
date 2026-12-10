@@ -104,11 +104,59 @@ func (r *Repository) DecidirAbono(ctx context.Context, db database.DBTX, id uuid
 	err := db.QueryRow(ctx, `
 		UPDATE frequencia_abonos
 		SET status = $2, observacao_decisao = $3, updated_at = now()
-		WHERE id = $1
+		WHERE id = $1 AND status = 'solicitado'
 		RETURNING id, vinculo_id, to_char(data_referencia, 'YYYY-MM-DD'), minutos_abonados, motivo, status, observacao_decisao, created_at, updated_at`,
 		id, status, obs,
 	).Scan(&a.ID, &a.VinculoID, &a.DataReferencia, &a.MinutosAbonados, &a.Motivo, &a.Status, &a.ObservacaoDecisao, &a.CreatedAt, &a.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		var atual string
+		if qerr := db.QueryRow(ctx, `SELECT status FROM frequencia_abonos WHERE id = $1`, id).Scan(&atual); qerr == nil {
+			return domain.Abono{}, domain.ErrConflict
+		}
+		return domain.Abono{}, domain.ErrNotFound
+	}
 	return a, mapErr(err)
+}
+
+func (r *Repository) CompetenciaHomologada(ctx context.Context, db database.DBTX, vinculoID uuid.UUID, competencia string) (bool, error) {
+	var ok bool
+	err := db.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM frequencia_espelhos
+			WHERE vinculo_id = $1 AND competencia = $2 AND status = 'homologado'
+		)`, vinculoID, competencia).Scan(&ok)
+	return ok, mapErr(err)
+}
+
+func (r *Repository) ListMarcacoesCompetencia(ctx context.Context, db database.DBTX, vinculoID uuid.UUID, competencia string) ([]domain.Marcacao, error) {
+	rows, err := db.Query(ctx, `
+		SELECT id, vinculo_id, data_hora, tipo, origem, nsr, justificativa, created_at
+		FROM frequencia_marcacoes
+		WHERE vinculo_id = $1 AND to_char(data_hora AT TIME ZONE 'UTC', 'YYYY-MM') = $2
+		ORDER BY data_hora ASC`, vinculoID, competencia)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	defer rows.Close()
+	out := []domain.Marcacao{}
+	for rows.Next() {
+		var m domain.Marcacao
+		if err := rows.Scan(&m.ID, &m.VinculoID, &m.DataHora, &m.Tipo, &m.Origem, &m.NSR, &m.Justificativa, &m.CreatedAt); err != nil {
+			return nil, mapErr(err)
+		}
+		out = append(out, m)
+	}
+	return out, mapErr(rows.Err())
+}
+
+func (r *Repository) SumAbonosAprovadosMinutos(ctx context.Context, db database.DBTX, vinculoID uuid.UUID, competencia string) (int, error) {
+	var mins int
+	err := db.QueryRow(ctx, `
+		SELECT COALESCE(SUM(minutos_abonados), 0)
+		FROM frequencia_abonos
+		WHERE vinculo_id = $1 AND to_char(data_referencia, 'YYYY-MM') = $2 AND status = 'aprovado'`,
+		vinculoID, competencia).Scan(&mins)
+	return mins, mapErr(err)
 }
 
 func (r *Repository) CreateEspelho(ctx context.Context, db database.DBTX, e domain.Espelho) (domain.Espelho, error) {
@@ -148,9 +196,16 @@ func (r *Repository) HomologarEspelho(ctx context.Context, db database.DBTX, id 
 	err := db.QueryRow(ctx, `
 		UPDATE frequencia_espelhos
 		SET status = 'homologado', homologado_por = $2, homologado_em = now(), updated_at = now()
-		WHERE id = $1
+		WHERE id = $1 AND status = 'aberto'
 		RETURNING id, vinculo_id, competencia, horas_previstas, horas_trabalhadas, horas_extras, horas_falta, status, homologado_por, homologado_em, created_at, updated_at`,
 		id, actor,
 	).Scan(&e.ID, &e.VinculoID, &e.Competencia, &e.HorasPrevistas, &e.HorasTrabalhadas, &e.HorasExtras, &e.HorasFalta, &e.Status, &e.HomologadoPor, &e.HomologadoEm, &e.CreatedAt, &e.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		var atual string
+		if qerr := db.QueryRow(ctx, `SELECT status FROM frequencia_espelhos WHERE id = $1`, id).Scan(&atual); qerr == nil {
+			return domain.Espelho{}, domain.ErrConflict
+		}
+		return domain.Espelho{}, domain.ErrNotFound
+	}
 	return e, mapErr(err)
 }

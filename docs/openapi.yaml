@@ -9329,6 +9329,7 @@ components:
                 valor_aquisicao:
                     type: number
                 valor_atual:
+                    nullable: true
                     type: number
             required:
                 - data_aquisicao

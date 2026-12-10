@@ -182,13 +182,18 @@ func (s *Store) ListarModelos(ctx context.Context) ([]Modelo, error) {
 
 // Emitir gera um documento oficial com hash SHA-256 e código de verificação.
 func (s *Store) Emitir(ctx context.Context, req EmitirPedido) (Documento, error) {
+	return s.EmitirTx(ctx, s.pool, req)
+}
+
+// EmitirTx gera um documento oficial dentro de uma transação já aberta.
+func (s *Store) EmitirTx(ctx context.Context, db database.DBTX, req EmitirPedido) (Documento, error) {
 	var modeloID *uuid.UUID
 	tipo := strings.TrimSpace(req.Tipo)
 	corpo := req.Corpo
 	if mc := strings.TrimSpace(req.ModeloCodigo); mc != "" {
 		var mid uuid.UUID
 		var mTipo, mCorpo string
-		err := s.pool.QueryRow(ctx, `SELECT id, tipo, template_corpo FROM public.documento_modelos WHERE codigo = $1 AND ativo`, mc).
+		err := db.QueryRow(ctx, `SELECT id, tipo, template_corpo FROM public.documento_modelos WHERE codigo = $1 AND ativo`, mc).
 			Scan(&mid, &mTipo, &mCorpo)
 		if database.IsNoRows(err) {
 			return Documento{}, ErrNaoEncontrado
@@ -217,7 +222,7 @@ func (s *Store) Emitir(ctx context.Context, req EmitirPedido) (Documento, error)
 	codVerif := strings.ToUpper(strings.ReplaceAll(uuid.NewString(), "-", "")[:12])
 
 	var doc Documento
-	err := s.pool.QueryRow(ctx, `
+	err := db.QueryRow(ctx, `
 		INSERT INTO public.documentos_emitidos
 			(modelo_id, tipo, numero, exercicio, entidade_id, unidade_id, titulo, corpo_renderizado, hash_sha256, codigo_verificacao, status, emitido_por)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)

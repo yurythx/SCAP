@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -56,7 +57,19 @@ import (
 	"github.com/yurythx/scap/internal/platform/keycloakadmin"
 	"github.com/yurythx/scap/internal/platform/lgpd"
 	"github.com/yurythx/scap/internal/platform/modkit"
+	"github.com/yurythx/scap/internal/platform/numeracao"
 )
+
+func init() {
+	numeracao.Registrar(numeracao.Serie{
+		Serie:      "rh.portaria",
+		Nome:       "Portarias de Pessoal (RH)",
+		Escopo:     numeracao.EscopoOrgao,
+		Formato:    "PORT-{seq:5}/{ano}",
+		Anual:      true,
+		SemUnidade: true,
+	})
+}
 
 // registerPlugins monta o catálogo de módulos (skill §6) e o registra no
 // Kernel via RegisterModule. A ordem é a do menu.
@@ -251,17 +264,28 @@ func (p programasDoAtivo) Contar(ctx context.Context, db database.DBTX, restrito
 	return contratosapp.UsoDePrograma{Instalados: c.Instalados, ComInventario: c.ComInventario, Parcial: c.Parcial}, nil
 }
 
-// portariaRH emite portaria eletrônica (0.6) ao aprovar afastamento no RH.
+// portariaRH emite portaria eletrônica (0.6) numerada (0.2) na mesma transação do RH.
 type portariaRH struct {
 	docs *documentos.Store
 }
 
-func (p portariaRH) EmitirPortariaAfastamento(ctx context.Context, af rhDomain.Afastamento) error {
-	_, err := p.docs.Emitir(ctx, documentos.EmitirPedido{
-		Tipo:   "portaria",
-		Numero: "RH-" + af.ID.String()[:8],
-		Titulo: "Portaria de " + af.Tipo,
-		Corpo:  "Fica deferido o afastamento (" + af.Tipo + ") no período de " + af.Inicio + " a " + af.Fim + ".",
+func (p portariaRH) EmitirPortariaAfastamento(ctx context.Context, db database.DBTX, vinc rhDomain.Vinculo, servidorNome string, af rhDomain.Afastamento) error {
+	numero, err := numeracao.Proximo(ctx, db, "rh.portaria", nil, time.Now())
+	if err != nil {
+		return err
+	}
+	ident := "matrícula " + vinc.Matricula
+	if servidorNome != "" {
+		ident = servidorNome + " (matrícula " + vinc.Matricula + ")"
+	}
+	entID := vinc.EntidadeID
+	_, err = p.docs.EmitirTx(ctx, db, documentos.EmitirPedido{
+		Tipo:       "portaria",
+		Numero:     numero,
+		EntidadeID: &entID,
+		UnidadeID:  vinc.UnidadeID,
+		Titulo:     "Portaria " + numero + " — " + af.Tipo,
+		Corpo:      "Fica deferido ao servidor " + ident + " o afastamento (" + af.Tipo + ") no período de " + af.Inicio + " a " + af.Fim + ".",
 	})
 	return err
 }

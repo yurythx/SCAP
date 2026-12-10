@@ -12378,7 +12378,7 @@ export interface components {
             /** Format: uuid */
             unidade_id?: string | null;
             valor_aquisicao?: number;
-            valor_atual?: number;
+            valor_atual?: number | null;
         };
         PatrimonioMovimentacao: {
             /** Format: uuid */

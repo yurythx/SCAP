@@ -29,11 +29,12 @@ func NewHandlers(store *Store, logger *slog.Logger) *Handlers {
 // sob parametros:manage.
 func (h *Handlers) RegisterRoutes(r chi.Router) {
 	gerir := auth.RequirePermission(h.logger, auth.PermParametrosManage)
+	operador := auth.RequireOperador(h.logger)
 	r.Route("/tabelas", func(r chi.Router) {
 		r.Get("/", h.Resumos)
 		r.Get("/{tabela}", h.Buscar)
 		r.Get("/{tabela}/{codigo}", h.Obter)
-		r.With(gerir).Post("/{tabela}/lote", h.CarregarLote)
+		r.With(gerir, operador).Post("/{tabela}/lote", h.CarregarLote)
 	})
 }
 

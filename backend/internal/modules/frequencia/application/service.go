@@ -3,6 +3,8 @@ package application
 import (
 	"context"
 	"errors"
+	"math"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -57,9 +59,23 @@ func (s *Service) RegistrarMarcacao(ctx context.Context, m domain.Marcacao) (dom
 	if m.Origem == "" {
 		m.Origem = "web"
 	}
+	now := time.Now().UTC()
+	if m.Origem == "web" {
+		// Portaria 671: registro via web usa sempre o relógio do servidor.
+		m.DataHora = now
+	} else if m.DataHora.Before(now.AddDate(-1, 0, 0)) || m.DataHora.After(now.Add(24*time.Hour)) {
+		return domain.Marcacao{}, domain.ErrInvalid
+	}
+	comp := m.DataHora.UTC().Format("2006-01")
 	var out domain.Marcacao
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
-		var err error
+		hom, err := s.repo.CompetenciaHomologada(ctx, tx, m.VinculoID, comp)
+		if err != nil {
+			return err
+		}
+		if hom {
+			return domain.ErrConflict
+		}
 		out, err = s.repo.CreateMarcacao(ctx, tx, m)
 		if err != nil {
 			return err
@@ -77,9 +93,19 @@ func (s *Service) ListAbonos(ctx context.Context, vinculoID *uuid.UUID) ([]domai
 }
 
 func (s *Service) SolicitarAbono(ctx context.Context, a domain.Abono) (domain.Abono, error) {
+	if len(a.DataReferencia) < 7 {
+		return domain.Abono{}, domain.ErrInvalid
+	}
+	comp := a.DataReferencia[:7]
 	var out domain.Abono
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
-		var err error
+		hom, err := s.repo.CompetenciaHomologada(ctx, tx, a.VinculoID, comp)
+		if err != nil {
+			return err
+		}
+		if hom {
+			return domain.ErrConflict
+		}
 		out, err = s.repo.CreateAbono(ctx, tx, a)
 		if err != nil {
 			return err
@@ -112,13 +138,56 @@ func (s *Service) ListEspelhos(ctx context.Context, vinculoID *uuid.UUID) ([]dom
 	return s.repo.ListEspelhos(ctx, s.pool, vinculoID)
 }
 
+func calcularHorasMarcacoes(marcs []domain.Marcacao) float64 {
+	var total time.Duration
+	var inicio *time.Time
+	for _, m := range marcs {
+		switch m.Tipo {
+		case "entrada", "retorno_intervalo":
+			t := m.DataHora
+			inicio = &t
+		case "saida_intervalo", "saida":
+			if inicio != nil && m.DataHora.After(*inicio) {
+				total += m.DataHora.Sub(*inicio)
+				inicio = nil
+			}
+		}
+	}
+	return math.Round((total.Hours())*100) / 100
+}
+
 func (s *Service) AbrirEspelho(ctx context.Context, e domain.Espelho) (domain.Espelho, error) {
 	if err := domain.ValidarCompetencia(e.Competencia); err != nil {
 		return domain.Espelho{}, err
 	}
+	if e.HorasPrevistas < 0 || e.HorasPrevistas > 744 {
+		return domain.Espelho{}, domain.ErrInvalid
+	}
 	var out domain.Espelho
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
-		var err error
+		marcs, err := s.repo.ListMarcacoesCompetencia(ctx, tx, e.VinculoID, e.Competencia)
+		if err != nil {
+			return err
+		}
+		abonoMin, err := s.repo.SumAbonosAprovadosMinutos(ctx, tx, e.VinculoID, e.Competencia)
+		if err != nil {
+			return err
+		}
+		trabalhadas := math.Round((calcularHorasMarcacoes(marcs)+float64(abonoMin)/60.0)*100) / 100
+		e.HorasTrabalhadas = trabalhadas
+		if e.HorasPrevistas > 0 {
+			diff := math.Round((trabalhadas-e.HorasPrevistas)*100) / 100
+			if diff > 0 {
+				e.HorasExtras = diff
+				e.HorasFalta = 0
+			} else {
+				e.HorasExtras = 0
+				e.HorasFalta = math.Abs(diff)
+			}
+		} else {
+			e.HorasExtras = 0
+			e.HorasFalta = 0
+		}
 		out, err = s.repo.CreateEspelho(ctx, tx, e)
 		if err != nil {
 			return err

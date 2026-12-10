@@ -26,10 +26,16 @@ func TestFase4GestaoBensHTTP(t *testing.T) {
 		`{"tipo":"fisica","documento_tipo":"cpf","documento":"`+gerarCPFValido()+`","nome":"Marcos `+sfx+`"}`))
 
 	// --- Almoxarifado + EPIs ---
+	// EPI sem CA deve ser recusado (NR-6).
+	h.expect(http.StatusUnprocessableEntity, http.MethodPost, "/api/v1/almoxarifado/itens", admin,
+		`{"codigo":"EPIERR-`+sfx+`","descricao":"Sem CA","categoria":"epi"}`)
 	epiItem := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/almoxarifado/itens", admin,
 		`{"codigo":"EPI-`+sfx+`","descricao":"Capacete aba frontal","unidade_medida":"UN","categoria":"epi","estoque_minimo":5,"ca_numero":"31469","ca_validade":"2028-12-31","vida_util_dias":365}`))
 	h.expect(http.StatusCreated, http.MethodPost, "/api/v1/almoxarifado/movimentacoes", admin,
 		`{"item_id":"`+epiItem.ID+`","tipo":"entrada","quantidade":10,"valor_unitario":45.50,"documento_ref":"NF-1001"}`)
+	// Entrega de EPI com CA vencido -> 422.
+	h.expect(http.StatusUnprocessableEntity, http.MethodPost, "/api/v1/almoxarifado/epis-entregas", admin,
+		`{"item_id":"`+epiItem.ID+`","pessoa_id":"`+pes.ID+`","quantidade":1,"data_entrega":"2026-12-09","ca_validade":"2025-01-01"}`)
 	h.expect(http.StatusCreated, http.MethodPost, "/api/v1/almoxarifado/epis-entregas", admin,
 		`{"item_id":"`+epiItem.ID+`","pessoa_id":"`+pes.ID+`","quantidade":1,"data_entrega":"2026-12-09","tamanho":"U","termo_assinado":true}`)
 	itensBody := h.expect(http.StatusOK, http.MethodGet, "/api/v1/almoxarifado/itens", admin, "").Body.String()
@@ -46,26 +52,42 @@ func TestFase4GestaoBensHTTP(t *testing.T) {
 	if !strings.Contains(bemDet, `"valor_atual":14875`) {
 		t.Fatalf("valor atual esperado 14875 após depreciação: %s", bemDet)
 	}
+	// Baixa registra valor baixado e impede movimentações futuras (409).
+	h.expect(http.StatusCreated, http.MethodPost, "/api/v1/patrimonio/movimentacoes", admin,
+		`{"bem_id":"`+bem.ID+`","tipo":"baixa","motivo":"Inservível","data_movimento":"2026-12-09"}`)
+	h.expect(http.StatusConflict, http.MethodPost, "/api/v1/patrimonio/movimentacoes", admin,
+		`{"bem_id":"`+bem.ID+`","tipo":"reavaliacao","valor_ajuste":1000,"data_movimento":"2026-12-09"}`)
 
 	// --- Frota (maquinário pesado com horímetro) ---
 	veic := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/frota/veiculos", admin,
 		`{"entidade_id":"`+ent.ID+`","codigo_frota":"MAQ-`+sfx+`","tipo":"maquina_pesada","marca_modelo":"Motoniveladora 120K","ano_fabricacao":2022,"medidor_tipo":"horimetro","medidor_atual":1200}`))
+	// Motorista com CNH vencida -> 422.
+	h.expect(http.StatusUnprocessableEntity, http.MethodPost, "/api/v1/frota/motoristas", admin,
+		`{"pessoa_id":"`+pes.ID+`","cnh_numero":"CNHV`+sfx+`","cnh_categoria":"D","cnh_validade":"2020-01-01"}`)
 	mot := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/frota/motoristas", admin,
 		`{"pessoa_id":"`+pes.ID+`","cnh_numero":"CNH`+sfx+`","cnh_categoria":"D","cnh_validade":"2029-05-01"}`))
+	// Horímetro regressivo -> 422.
+	h.expect(http.StatusUnprocessableEntity, http.MethodPost, "/api/v1/frota/abastecimentos", admin,
+		`{"veiculo_id":"`+veic.ID+`","motorista_id":"`+mot.ID+`","data_hora":"2026-12-09T09:00:00Z","combustivel":"diesel_s10","litros":120,"valor_total":744,"medidor_leitura":1100}`)
 	h.expect(http.StatusCreated, http.MethodPost, "/api/v1/frota/abastecimentos", admin,
 		`{"veiculo_id":"`+veic.ID+`","motorista_id":"`+mot.ID+`","data_hora":"2026-12-09T09:00:00Z","combustivel":"diesel_s10","litros":120,"valor_total":744,"medidor_leitura":1215.5}`)
 
 	// --- Oficina (OS + peça + mão de obra + conclusão + pneu) ---
 	osResp := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/oficina/os", admin,
 		`{"veiculo_id":"`+veic.ID+`","numero":"OS-`+sfx+`","tipo":"preventiva","medidor_abertura":1215.5,"descricao_problema":"Troca de filtro hidráulico"}`))
+	// Peça vinculada ao almoxarifado usa o custo médio (45.50 * 2 = 91).
 	h.expect(http.StatusCreated, http.MethodPost, "/api/v1/oficina/os/"+osResp.ID+"/itens", admin,
 		`{"tipo":"peca","almox_item_id":"`+epiItem.ID+`","descricao":"Filtro hidráulico","quantidade":2,"valor_unitario":180}`)
 	h.expect(http.StatusCreated, http.MethodPost, "/api/v1/oficina/os/"+osResp.ID+"/itens", admin,
 		`{"tipo":"mao_obra","descricao":"Mecânico interno","quantidade":3,"valor_unitario":90}`)
 	osConc := h.expect(http.StatusOK, http.MethodPost, "/api/v1/oficina/os/"+osResp.ID+"/concluir", admin, "").Body.String()
-	if !strings.Contains(osConc, `"status":"concluida"`) || !strings.Contains(osConc, `"custo_pecas":360`) || !strings.Contains(osConc, `"custo_mao_obra":270`) {
+	if !strings.Contains(osConc, `"status":"concluida"`) || !strings.Contains(osConc, `"custo_pecas":91`) || !strings.Contains(osConc, `"custo_mao_obra":270`) {
 		t.Fatalf("OS concluída inesperada: %s", osConc)
 	}
+	// OS concluída não aceita novo item nem nova conclusão (409).
+	h.expect(http.StatusConflict, http.MethodPost, "/api/v1/oficina/os/"+osResp.ID+"/concluir", admin, "")
+	h.expect(http.StatusConflict, http.MethodPost, "/api/v1/oficina/os/"+osResp.ID+"/itens", admin,
+		`{"tipo":"mao_obra","descricao":"Extra","quantidade":1,"valor_unitario":50}`)
 	h.expect(http.StatusCreated, http.MethodPost, "/api/v1/oficina/pneus", admin,
 		`{"numero_fogo":"FG-`+sfx+`","marca_modelo":"Pirelli 14.00-24","medida":"14.00-24","veiculo_id":"`+veic.ID+`","posicao":"TD1","sulco_mm":18.5}`)
 

@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -57,6 +59,9 @@ func (s *Service) CreateItem(ctx context.Context, it domain.Item) (domain.Item, 
 	if it.Categoria == "epi" {
 		it.EhEPI = true
 	}
+	if it.EhEPI && strings.TrimSpace(it.CANumero) == "" {
+		return domain.Item{}, domain.ErrInvalid
+	}
 	var out domain.Item
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
 		var err error
@@ -93,9 +98,8 @@ func (s *Service) RegistrarMovimentacao(ctx context.Context, m domain.Movimentac
 				return domain.ErrSaldoInsuficiente
 			}
 			novoSaldo = it.SaldoAtual - m.Quantidade
-			if m.ValorUnitario == 0 {
-				m.ValorUnitario = it.CustoMedio
-			}
+			// Saídas são sempre valoradas pelo custo médio ponderado vigente.
+			m.ValorUnitario = it.CustoMedio
 		default:
 			return domain.ErrInvalid
 		}
@@ -128,14 +132,27 @@ func (s *Service) EntregarEPI(ctx context.Context, e domain.EPIEntrega) (domain.
 		if err != nil {
 			return err
 		}
+		if !it.EhEPI {
+			return domain.ErrInvalid
+		}
 		if it.SaldoAtual < e.Quantidade {
 			return domain.ErrSaldoInsuficiente
 		}
-		if e.CANumero == "" {
+		if strings.TrimSpace(e.CANumero) == "" {
 			e.CANumero = it.CANumero
+		}
+		if strings.TrimSpace(e.CANumero) == "" {
+			return domain.ErrInvalid
 		}
 		if e.CAValidade == nil {
 			e.CAValidade = it.CAValidade
+		}
+		if e.CAValidade != nil && strings.TrimSpace(*e.CAValidade) != "" {
+			valDate, err1 := time.Parse("2006-01-02", *e.CAValidade)
+			entDate, err2 := time.Parse("2006-01-02", e.DataEntrega)
+			if err1 != nil || err2 != nil || valDate.Before(entDate) {
+				return domain.ErrInvalid
+			}
 		}
 		if err := s.repo.UpdateSaldoCusto(ctx, tx, it.ID, it.SaldoAtual-e.Quantidade, it.CustoMedio); err != nil {
 			return err
@@ -197,6 +214,11 @@ func (s *Service) HandleOficinaPecaEvent(ctx context.Context, ev events.Event) e
 		Observacao:   "Baixa automática de peça aplicada na oficina",
 	})
 	if errors.Is(err, domain.ErrNotFound) || errors.Is(err, domain.ErrSaldoInsuficiente) {
+		_ = audit.NewWriter(s.pool).Record(ctx, audit.Meta(ctx, "almoxarifado.oficina.baixa_divergente", "almox_item", itemID.String(), nil, map[string]any{
+			"os_id":      p.OSID,
+			"quantidade": p.Quantidade,
+			"motivo":     err.Error(),
+		}))
 		return nil
 	}
 	return err
