@@ -82,8 +82,14 @@ export default function SESMTPage() {
   const epis = episQ.data ?? [];
   const vinculos = vinculosQ.data ?? [];
   const vinculoOpts = [
-    { value: "", label: vinculos.length ? "Selecione um vínculo..." : "Cadastre um vínculo em /rh" },
-    ...vinculos.map((v) => ({ value: v.id, label: `Matrícula ${v.matricula} (${v.regime_trabalho.toUpperCase()})` })),
+    {
+      value: "",
+      label: vinculos.length ? "Selecione um vínculo..." : "Cadastre um vínculo em /rh",
+    },
+    ...vinculos.map((v) => ({
+      value: v.id,
+      label: `Matrícula ${v.matricula} (${v.regime_trabalho.toUpperCase()})`,
+    })),
   ];
 
   async function submitASO(e: FormEvent<HTMLFormElement>) {
@@ -161,43 +167,89 @@ export default function SESMTPage() {
         actions={
           canManage ? (
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="secondary" onClick={() => setDialog("aso")}><Plus className="h-4 w-4" />Novo ASO</Button>
-              <Button size="sm" variant="secondary" onClick={() => setDialog("cat")}><Plus className="h-4 w-4" />Nova CAT</Button>
-              <Button size="sm" onClick={() => setDialog("risco")}><Plus className="h-4 w-4" />Novo risco</Button>
+              <Button size="sm" variant="secondary" onClick={() => setDialog("aso")}>
+                <Plus className="h-4 w-4" />
+                Novo ASO
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => setDialog("cat")}>
+                <Plus className="h-4 w-4" />
+                Nova CAT
+              </Button>
+              <Button size="sm" onClick={() => setDialog("risco")}>
+                <Plus className="h-4 w-4" />
+                Novo risco
+              </Button>
             </div>
           ) : null
         }
       />
 
       <div className="flex flex-wrap gap-2" role="tablist">
-        <Button size="sm" variant={aba === "asos" ? "primary" : "secondary"} onClick={() => setAba("asos")}>
-          <Stethoscope className="h-4 w-4" />ASOs ({asos.length})
+        <Button
+          size="sm"
+          variant={aba === "asos" ? "primary" : "secondary"}
+          onClick={() => setAba("asos")}
+        >
+          <Stethoscope className="h-4 w-4" />
+          ASOs ({asos.length})
         </Button>
-        <Button size="sm" variant={aba === "cats" ? "primary" : "secondary"} onClick={() => setAba("cats")}>
-          <AlertTriangle className="h-4 w-4" />CATs ({cats.length})
+        <Button
+          size="sm"
+          variant={aba === "cats" ? "primary" : "secondary"}
+          onClick={() => setAba("cats")}
+        >
+          <AlertTriangle className="h-4 w-4" />
+          CATs ({cats.length})
         </Button>
-        <Button size="sm" variant={aba === "riscos" ? "primary" : "secondary"} onClick={() => setAba("riscos")}>
-          <Shield className="h-4 w-4" />Agentes nocivos ({riscos.length})
+        <Button
+          size="sm"
+          variant={aba === "riscos" ? "primary" : "secondary"}
+          onClick={() => setAba("riscos")}
+        >
+          <Shield className="h-4 w-4" />
+          Agentes nocivos ({riscos.length})
         </Button>
-        <Button size="sm" variant={aba === "epis" ? "primary" : "secondary"} onClick={() => setAba("epis")}>
-          <HardHat className="h-4 w-4" />Prontuário EPIs ({epis.length})
+        <Button
+          size="sm"
+          variant={aba === "epis" ? "primary" : "secondary"}
+          onClick={() => setAba("epis")}
+        >
+          <HardHat className="h-4 w-4" />
+          Prontuário EPIs ({epis.length})
         </Button>
       </div>
 
       {aba === "asos" && (
-        <DataState loading={asosQ.isLoading} error={asosQ.error} empty={asos.length === 0} emptyTitle="Nenhum ASO registrado">
+        <DataState
+          loading={asosQ.isLoading}
+          error={asosQ.error}
+          empty={asos.length === 0}
+          emptyTitle="Nenhum ASO registrado"
+        >
           <ul className="grid gap-3">
             {asos.map((a) => (
               <li key={a.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div>
-                    <div className="font-medium">{a.tipo} · Exame em {a.data_exame}</div>
+                    <div className="font-medium">
+                      {a.tipo} · Exame em {a.data_exame}
+                    </div>
                     <div className="text-xs text-muted-foreground">
                       {a.validade ? `Validade: ${a.validade}` : "Sem validade"}
                       {a.medico_crm ? ` · ${a.medico_crm}` : ""}
                     </div>
                   </div>
-                  <Badge tone={a.resultado === "apto" ? "success" : a.resultado === "inapto" ? "danger" : "warning"}>{a.resultado}</Badge>
+                  <Badge
+                    tone={
+                      a.resultado === "apto"
+                        ? "success"
+                        : a.resultado === "inapto"
+                          ? "danger"
+                          : "warning"
+                    }
+                  >
+                    {a.resultado}
+                  </Badge>
                 </Card>
               </li>
             ))}
@@ -206,12 +258,20 @@ export default function SESMTPage() {
       )}
 
       {aba === "cats" && (
-        <DataState loading={catsQ.isLoading} error={catsQ.error} empty={cats.length === 0} emptyTitle="Nenhuma CAT registrada">
+        <DataState
+          loading={catsQ.isLoading}
+          error={catsQ.error}
+          empty={cats.length === 0}
+          emptyTitle="Nenhuma CAT registrada"
+        >
           <ul className="grid gap-3">
             {cats.map((c) => (
               <li key={c.id}>
                 <Card className="p-4">
-                  <div className="font-medium">{c.tipo} {c.numero_cat ? `· CAT ${c.numero_cat}` : ""} {c.cid ? `· CID ${c.cid}` : ""}</div>
+                  <div className="font-medium">
+                    {c.tipo} {c.numero_cat ? `· CAT ${c.numero_cat}` : ""}{" "}
+                    {c.cid ? `· CID ${c.cid}` : ""}
+                  </div>
                   <div className="text-xs text-muted-foreground">{c.descricao}</div>
                 </Card>
               </li>
@@ -221,16 +281,28 @@ export default function SESMTPage() {
       )}
 
       {aba === "riscos" && (
-        <DataState loading={riscosQ.isLoading} error={riscosQ.error} empty={riscos.length === 0} emptyTitle="Nenhum agente nocivo cadastrado">
+        <DataState
+          loading={riscosQ.isLoading}
+          error={riscosQ.error}
+          empty={riscos.length === 0}
+          emptyTitle="Nenhum agente nocivo cadastrado"
+        >
           <ul className="grid gap-3">
             {riscos.map((r) => (
               <li key={r.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div>
-                    <div className="font-medium">{r.agente_codigo} — {r.agente_descricao}</div>
-                    <div className="text-xs text-muted-foreground">Vigência: {r.vigencia_inicio}{r.intensidade ? ` · ${r.intensidade}` : ""}</div>
+                    <div className="font-medium">
+                      {r.agente_codigo} — {r.agente_descricao}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      Vigência: {r.vigencia_inicio}
+                      {r.intensidade ? ` · ${r.intensidade}` : ""}
+                    </div>
                   </div>
-                  <Badge tone={r.epi_eficaz ? "success" : "warning"}>{r.epi_eficaz ? "EPI eficaz" : "Sem EPI eficaz"}</Badge>
+                  <Badge tone={r.epi_eficaz ? "success" : "warning"}>
+                    {r.epi_eficaz ? "EPI eficaz" : "Sem EPI eficaz"}
+                  </Badge>
                 </Card>
               </li>
             ))}
@@ -239,14 +311,23 @@ export default function SESMTPage() {
       )}
 
       {aba === "epis" && (
-        <DataState loading={episQ.isLoading} error={episQ.error} empty={epis.length === 0} emptyTitle="Nenhuma entrega de EPI no prontuário">
+        <DataState
+          loading={episQ.isLoading}
+          error={episQ.error}
+          empty={epis.length === 0}
+          emptyTitle="Nenhuma entrega de EPI no prontuário"
+        >
           <ul className="grid gap-3">
             {epis.map((e) => (
               <li key={e.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div>
-                    <div className="font-medium">{e.descricao_epi} (CA {e.ca_numero})</div>
-                    <div className="text-xs text-muted-foreground">Entrega: {e.data_entrega} · Quantidade: {e.quantidade}</div>
+                    <div className="font-medium">
+                      {e.descricao_epi} (CA {e.ca_numero})
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      Entrega: {e.data_entrega} · Quantidade: {e.quantidade}
+                    </div>
                   </div>
                   <Badge tone="neutral">CA {e.ca_numero}</Badge>
                 </Card>
@@ -258,59 +339,120 @@ export default function SESMTPage() {
 
       <Dialog open={dialog === "aso"} onClose={() => setDialog(null)} title="Registrar ASO">
         <form onSubmit={submitASO} className="flex flex-col gap-3">
-          <Select id="aso-vinc" name="vinculo_id" label="Vínculo *" options={vinculoOpts} required />
+          <Select
+            id="aso-vinc"
+            name="vinculo_id"
+            label="Vínculo *"
+            options={vinculoOpts}
+            required
+          />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Select id="aso-tipo" name="tipo" label="Tipo *" options={[
-              { value: "admissional", label: "Admissional" },
-              { value: "periodico", label: "Periódico" },
-              { value: "retorno_trabalho", label: "Retorno ao trabalho" },
-              { value: "mudanca_risco", label: "Mudança de risco" },
-              { value: "demissional", label: "Demissional" },
-            ]} />
-            <Select id="aso-res" name="resultado" label="Resultado *" options={[
-              { value: "apto", label: "Apto" },
-              { value: "apto_com_restricao", label: "Apto com restrição" },
-              { value: "inapto", label: "Inapto" },
-            ]} />
+            <Select
+              id="aso-tipo"
+              name="tipo"
+              label="Tipo *"
+              options={[
+                { value: "admissional", label: "Admissional" },
+                { value: "periodico", label: "Periódico" },
+                { value: "retorno_trabalho", label: "Retorno ao trabalho" },
+                { value: "mudanca_risco", label: "Mudança de risco" },
+                { value: "demissional", label: "Demissional" },
+              ]}
+            />
+            <Select
+              id="aso-res"
+              name="resultado"
+              label="Resultado *"
+              options={[
+                { value: "apto", label: "Apto" },
+                { value: "apto_com_restricao", label: "Apto com restrição" },
+                { value: "inapto", label: "Inapto" },
+              ]}
+            />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Input id="aso-data" name="data_exame" label="Data do exame *" type="date" required />
             <Input id="aso-val" name="validade" label="Validade" type="date" />
           </div>
           <Input id="aso-crm" name="medico_crm" label="Médico / CRM" />
-          <div className="flex justify-end"><Button type="submit" disabled={pending}>Salvar</Button></div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Salvar
+            </Button>
+          </div>
         </form>
       </Dialog>
 
       <Dialog open={dialog === "cat"} onClose={() => setDialog(null)} title="Registrar CAT">
         <form onSubmit={submitCAT} className="flex flex-col gap-3">
-          <Select id="cat-vinc" name="vinculo_id" label="Vínculo *" options={vinculoOpts} required />
+          <Select
+            id="cat-vinc"
+            name="vinculo_id"
+            label="Vínculo *"
+            options={vinculoOpts}
+            required
+          />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input id="cat-dh" name="data_ocorrencia" label="Data/hora *" type="datetime-local" required />
-            <Select id="cat-tipo" name="tipo" label="Tipo *" options={[
-              { value: "tipico", label: "Típico" },
-              { value: "trajeto", label: "Trajeto" },
-              { value: "doenca_ocupacional", label: "Doença ocupacional" },
-            ]} />
+            <Input
+              id="cat-dh"
+              name="data_ocorrencia"
+              label="Data/hora *"
+              type="datetime-local"
+              required
+            />
+            <Select
+              id="cat-tipo"
+              name="tipo"
+              label="Tipo *"
+              options={[
+                { value: "tipico", label: "Típico" },
+                { value: "trajeto", label: "Trajeto" },
+                { value: "doenca_ocupacional", label: "Doença ocupacional" },
+              ]}
+            />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Input id="cat-num" name="numero_cat" label="Número CAT" />
             <Input id="cat-cid" name="cid" label="CID" />
           </div>
           <Input id="cat-desc" name="descricao" label="Descrição *" required />
-          <div className="flex justify-end"><Button type="submit" disabled={pending}>Salvar</Button></div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Salvar
+            </Button>
+          </div>
         </form>
       </Dialog>
 
-      <Dialog open={dialog === "risco"} onClose={() => setDialog(null)} title="Registrar agente nocivo">
+      <Dialog
+        open={dialog === "risco"}
+        onClose={() => setDialog(null)}
+        title="Registrar agente nocivo"
+      >
         <form onSubmit={submitRisco} className="flex flex-col gap-3">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input id="r-cod" name="agente_codigo" label="Código eSocial *" placeholder="02.01.001" required />
-            <Input id="r-vig" name="vigencia_inicio" label="Início vigência *" type="date" required />
+            <Input
+              id="r-cod"
+              name="agente_codigo"
+              label="Código eSocial *"
+              placeholder="02.01.001"
+              required
+            />
+            <Input
+              id="r-vig"
+              name="vigencia_inicio"
+              label="Início vigência *"
+              type="date"
+              required
+            />
           </div>
           <Input id="r-desc" name="agente_descricao" label="Descrição *" required />
           <Input id="r-int" name="intensidade" label="Intensidade" placeholder="Ex.: 87 dB(A)" />
-          <div className="flex justify-end"><Button type="submit" disabled={pending}>Salvar</Button></div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Salvar
+            </Button>
+          </div>
         </form>
       </Dialog>
     </div>

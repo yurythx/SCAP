@@ -151,43 +151,81 @@ export default function OficinaPage() {
         actions={
           canManage ? (
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="secondary" onClick={() => setDialog("pneu")}><Plus className="h-4 w-4" />Novo pneu</Button>
-              <Button size="sm" onClick={() => setDialog("os")}><Plus className="h-4 w-4" />Abrir OS</Button>
+              <Button size="sm" variant="secondary" onClick={() => setDialog("pneu")}>
+                <Plus className="h-4 w-4" />
+                Novo pneu
+              </Button>
+              <Button size="sm" onClick={() => setDialog("os")}>
+                <Plus className="h-4 w-4" />
+                Abrir OS
+              </Button>
             </div>
           ) : null
         }
       />
 
       <div className="flex flex-wrap gap-2" role="tablist">
-        <Button size="sm" variant={aba === "os" ? "primary" : "secondary"} onClick={() => setAba("os")}>
-          <Wrench className="h-4 w-4" />Ordens de serviço ({ordens.length})
+        <Button
+          size="sm"
+          variant={aba === "os" ? "primary" : "secondary"}
+          onClick={() => setAba("os")}
+        >
+          <Wrench className="h-4 w-4" />
+          Ordens de serviço ({ordens.length})
         </Button>
-        <Button size="sm" variant={aba === "pneus" ? "primary" : "secondary"} onClick={() => setAba("pneus")}>
-          <CircleDot className="h-4 w-4" />Pneus ({pneus.length})
+        <Button
+          size="sm"
+          variant={aba === "pneus" ? "primary" : "secondary"}
+          onClick={() => setAba("pneus")}
+        >
+          <CircleDot className="h-4 w-4" />
+          Pneus ({pneus.length})
         </Button>
       </div>
 
       {aba === "os" && (
-        <DataState loading={osQ.isLoading} error={osQ.error} empty={ordens.length === 0} emptyTitle="Nenhuma ordem de serviço aberta">
+        <DataState
+          loading={osQ.isLoading}
+          error={osQ.error}
+          empty={ordens.length === 0}
+          emptyTitle="Nenhuma ordem de serviço aberta"
+        >
           <ul className="grid gap-3">
             {ordens.map((o) => (
               <li key={o.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div>
-                    <div className="font-medium">OS {o.numero} ({o.tipo})</div>
+                    <div className="font-medium">
+                      OS {o.numero} ({o.tipo})
+                    </div>
                     <div className="text-xs text-muted-foreground">
-                      {o.descricao_problema} · Peças: {BRL.format(o.custo_pecas)} · Mão de obra: {BRL.format(o.custo_mao_obra)}
+                      {o.descricao_problema} · Peças: {BRL.format(o.custo_pecas)} · Mão de obra:{" "}
+                      {BRL.format(o.custo_mao_obra)}
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge tone={o.status === "concluida" ? "success" : "warning"}>{o.status}</Badge>
+                    <Badge tone={o.status === "concluida" ? "success" : "warning"}>
+                      {o.status}
+                    </Badge>
                     {canManage && o.status !== "concluida" && o.status !== "cancelada" ? (
                       <>
-                        <Button size="sm" variant="secondary" disabled={pending} onClick={() => setItemOsId(o.id)}>
-                          <Plus className="h-4 w-4" />Peça/MO
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={pending}
+                          onClick={() => setItemOsId(o.id)}
+                        >
+                          <Plus className="h-4 w-4" />
+                          Peça/MO
                         </Button>
-                        <Button size="sm" variant="secondary" disabled={pending} onClick={() => void concluirOS(o.id)}>
-                          <CheckCircle2 className="h-4 w-4" />Concluir
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={pending}
+                          onClick={() => void concluirOS(o.id)}
+                        >
+                          <CheckCircle2 className="h-4 w-4" />
+                          Concluir
                         </Button>
                       </>
                     ) : null}
@@ -200,18 +238,28 @@ export default function OficinaPage() {
       )}
 
       {aba === "pneus" && (
-        <DataState loading={pneusQ.isLoading} error={pneusQ.error} empty={pneus.length === 0} emptyTitle="Nenhum pneu cadastrado">
+        <DataState
+          loading={pneusQ.isLoading}
+          error={pneusQ.error}
+          empty={pneus.length === 0}
+          emptyTitle="Nenhum pneu cadastrado"
+        >
           <ul className="grid gap-3">
             {pneus.map((p) => (
               <li key={p.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div>
-                    <div className="font-medium">Fogo {p.numero_fogo} — {p.marca_modelo} ({p.medida})</div>
+                    <div className="font-medium">
+                      Fogo {p.numero_fogo} — {p.marca_modelo} ({p.medida})
+                    </div>
                     <div className="text-xs text-muted-foreground">
-                      Sulco: {p.sulco_mm} mm · Recapagens: {p.recapagens}{p.posicao ? ` · Posição: ${p.posicao}` : ""}
+                      Sulco: {p.sulco_mm} mm · Recapagens: {p.recapagens}
+                      {p.posicao ? ` · Posição: ${p.posicao}` : ""}
                     </div>
                   </div>
-                  <Badge tone={p.situacao === "montado" ? "success" : "neutral"}>{p.situacao}</Badge>
+                  <Badge tone={p.situacao === "montado" ? "success" : "neutral"}>
+                    {p.situacao}
+                  </Badge>
                 </Card>
               </li>
             ))}
@@ -227,24 +275,46 @@ export default function OficinaPage() {
               name="veiculo_id"
               label="Veículo *"
               options={[
-                { value: "", label: veiculos.length ? "Selecione um veículo..." : "Cadastre em /frota" },
-                ...veiculos.map((v) => ({ value: v.id, label: `${v.codigo_frota} — ${v.marca_modelo}` })),
+                {
+                  value: "",
+                  label: veiculos.length ? "Selecione um veículo..." : "Cadastre em /frota",
+                },
+                ...veiculos.map((v) => ({
+                  value: v.id,
+                  label: `${v.codigo_frota} — ${v.marca_modelo}`,
+                })),
               ]}
               required
             />
             <Input id="os-num" name="numero" label="Número da OS *" required />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Select id="os-tipo" name="tipo" label="Tipo" options={[
-              { value: "corretiva", label: "Corretiva" },
-              { value: "preventiva", label: "Preventiva" },
-              { value: "revisao", label: "Revisão" },
-              { value: "lubrificacao", label: "Lubrificação" },
-            ]} />
-            <Input id="os-med" name="medidor_abertura" label="Medidor abertura" type="number" step="0.1" defaultValue="0" />
+            <Select
+              id="os-tipo"
+              name="tipo"
+              label="Tipo"
+              options={[
+                { value: "corretiva", label: "Corretiva" },
+                { value: "preventiva", label: "Preventiva" },
+                { value: "revisao", label: "Revisão" },
+                { value: "lubrificacao", label: "Lubrificação" },
+              ]}
+            />
+            <Input
+              id="os-med"
+              name="medidor_abertura"
+              label="Medidor abertura"
+              type="number"
+              step="0.1"
+              defaultValue="0"
+            />
           </div>
           <Input id="os-desc" name="descricao_problema" label="Descrição do problema *" required />
-          <div className="flex justify-end"><Button type="submit" disabled={pending}>Salvar</Button></div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Salvar
+            </Button>
+          </div>
         </form>
       </Dialog>
 
@@ -257,31 +327,84 @@ export default function OficinaPage() {
           <Input id="pn-mod" name="marca_modelo" label="Marca / Modelo *" required />
           <div className="grid gap-3 sm:grid-cols-3">
             <Input id="pn-pos" name="posicao" label="Posição" />
-            <Input id="pn-sul" name="sulco_mm" label="Sulco (mm)" type="number" step="0.1" defaultValue="0" />
-            <Input id="pn-rec" name="recapagens" label="Recapagens" type="number" defaultValue="0" />
+            <Input
+              id="pn-sul"
+              name="sulco_mm"
+              label="Sulco (mm)"
+              type="number"
+              step="0.1"
+              defaultValue="0"
+            />
+            <Input
+              id="pn-rec"
+              name="recapagens"
+              label="Recapagens"
+              type="number"
+              defaultValue="0"
+            />
           </div>
-          <div className="flex justify-end"><Button type="submit" disabled={pending}>Salvar</Button></div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Salvar
+            </Button>
+          </div>
         </form>
       </Dialog>
 
-      <Dialog open={itemOsId !== null} onClose={() => setItemOsId(null)} title="Apontar peça ou mão de obra">
+      <Dialog
+        open={itemOsId !== null}
+        onClose={() => setItemOsId(null)}
+        title="Apontar peça ou mão de obra"
+      >
         <form onSubmit={submitItemOS} className="flex flex-col gap-3">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Select id="osi-tipo" name="tipo" label="Tipo *" options={[
-              { value: "peca", label: "Peça (baixa almoxarifado)" },
-              { value: "mao_obra", label: "Mão de obra" },
-            ]} />
-            <Select id="osi-almox" name="almox_item_id" label="Item almoxarifado (opcional)" options={[
-              { value: "", label: "Nenhum / avulso" },
-              ...almoxItens.map((it) => ({ value: it.id, label: `${it.codigo} — ${it.descricao} (saldo ${it.saldo_atual})` })),
-            ]} />
+            <Select
+              id="osi-tipo"
+              name="tipo"
+              label="Tipo *"
+              options={[
+                { value: "peca", label: "Peça (baixa almoxarifado)" },
+                { value: "mao_obra", label: "Mão de obra" },
+              ]}
+            />
+            <Select
+              id="osi-almox"
+              name="almox_item_id"
+              label="Item almoxarifado (opcional)"
+              options={[
+                { value: "", label: "Nenhum / avulso" },
+                ...almoxItens.map((it) => ({
+                  value: it.id,
+                  label: `${it.codigo} — ${it.descricao} (saldo ${it.saldo_atual})`,
+                })),
+              ]}
+            />
           </div>
           <Input id="osi-desc" name="descricao" label="Descrição *" required />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input id="osi-qtd" name="quantidade" label="Quantidade *" type="number" step="0.01" defaultValue="1" required />
-            <Input id="osi-val" name="valor_unitario" label="Valor unitário (R$)" type="number" step="0.01" defaultValue="0" />
+            <Input
+              id="osi-qtd"
+              name="quantidade"
+              label="Quantidade *"
+              type="number"
+              step="0.01"
+              defaultValue="1"
+              required
+            />
+            <Input
+              id="osi-val"
+              name="valor_unitario"
+              label="Valor unitário (R$)"
+              type="number"
+              step="0.01"
+              defaultValue="0"
+            />
           </div>
-          <div className="flex justify-end"><Button type="submit" disabled={pending}>Apontar</Button></div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Apontar
+            </Button>
+          </div>
         </form>
       </Dialog>
     </div>

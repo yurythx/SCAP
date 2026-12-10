@@ -88,14 +88,15 @@ type Filtro struct {
 // Store acessa e atualiza public.tabelas_nacionais.
 type Store struct {
 	pool *pgxpool.Pool
+	db   database.DBTX // leituras avulsas (o pool, em produção)
 }
 
 // NewStore cria o serviço.
-func NewStore(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
+func NewStore(pool *pgxpool.Pool) *Store { return &Store{pool: pool, db: pool} }
 
 // Resumos devolve o inventário de tabelas/exercícios carregados.
 func (s *Store) Resumos(ctx context.Context) ([]Resumo, error) {
-	rows, err := s.pool.Query(ctx, `
+	rows, err := s.db.Query(ctx, `
 		SELECT tabela, exercicio, MAX(versao) AS versao, COUNT(*)::int AS total, MAX(updated_at) AS updated_at
 		FROM public.tabelas_nacionais
 		WHERE ativo
@@ -127,7 +128,7 @@ func (s *Store) Buscar(ctx context.Context, tabela string, f Filtro) ([]Item, er
 	}
 	q := strings.TrimSpace(f.Query)
 	uf := strings.ToUpper(strings.TrimSpace(f.UF))
-	rows, err := s.pool.Query(ctx, `
+	rows, err := s.db.Query(ctx, `
 		SELECT tabela, exercicio, codigo, descricao, uf, metadados, ativo, versao, updated_at
 		FROM public.tabelas_nacionais
 		WHERE tabela = $1
@@ -159,7 +160,7 @@ func (s *Store) Obter(ctx context.Context, tabela string, exercicio int, codigo 
 		return Item{}, ErrTabelaInvalida
 	}
 	var it Item
-	err := s.pool.QueryRow(ctx, `
+	err := s.db.QueryRow(ctx, `
 		SELECT tabela, exercicio, codigo, descricao, uf, metadados, ativo, versao, updated_at
 		FROM public.tabelas_nacionais
 		WHERE tabela = $1 AND exercicio = $2 AND codigo = $3`,
@@ -193,37 +194,45 @@ func (s *Store) CarregarLote(ctx context.Context, tabela string, exercicio int, 
 
 	var count int
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
-		for _, in := range itens {
-			cod := strings.TrimSpace(in.Codigo)
-			desc := strings.TrimSpace(in.Descricao)
-			if cod == "" || len(cod) > 40 || desc == "" || len(desc) > 300 {
-				return fmt.Errorf("%w: código ou descrição inválidos (%q)", ErrItemInvalido, cod)
-			}
-			uf := strings.ToUpper(strings.TrimSpace(in.UF))
-			meta := in.Metadados
-			if len(meta) == 0 {
-				meta = json.RawMessage(`{}`)
-			}
-			ativo := true
-			if in.Ativo != nil {
-				ativo = *in.Ativo
-			}
-			if _, err := tx.Exec(ctx, `
-				INSERT INTO public.tabelas_nacionais (tabela, exercicio, codigo, descricao, uf, metadados, ativo, versao)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-				ON CONFLICT (tabela, exercicio, codigo) DO UPDATE SET
-					descricao = EXCLUDED.descricao,
-					uf = EXCLUDED.uf,
-					metadados = EXCLUDED.metadados,
-					ativo = EXCLUDED.ativo,
-					versao = EXCLUDED.versao,
-					updated_at = now()`,
-				tabela, exercicio, cod, desc, uf, meta, ativo, versao); err != nil {
-				return fmt.Errorf("tabelas: gravar %s/%s: %w", tabela, cod, err)
-			}
-			count++
-		}
-		return nil
+		var err error
+		count, err = gravarLote(ctx, tx, tabela, exercicio, versao, itens)
+		return err
 	})
 	return count, err
+}
+
+// gravarLote faz o upsert de cada item na transação recebida.
+func gravarLote(ctx context.Context, tx database.DBTX, tabela string, exercicio int, versao string, itens []ItemEntrada) (int, error) {
+	count := 0
+	for _, in := range itens {
+		cod := strings.TrimSpace(in.Codigo)
+		desc := strings.TrimSpace(in.Descricao)
+		if cod == "" || len(cod) > 40 || desc == "" || len(desc) > 300 {
+			return 0, fmt.Errorf("%w: código ou descrição inválidos (%q)", ErrItemInvalido, cod)
+		}
+		uf := strings.ToUpper(strings.TrimSpace(in.UF))
+		meta := in.Metadados
+		if len(meta) == 0 {
+			meta = json.RawMessage(`{}`)
+		}
+		ativo := true
+		if in.Ativo != nil {
+			ativo = *in.Ativo
+		}
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO public.tabelas_nacionais (tabela, exercicio, codigo, descricao, uf, metadados, ativo, versao)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+			ON CONFLICT (tabela, exercicio, codigo) DO UPDATE SET
+				descricao = EXCLUDED.descricao,
+				uf = EXCLUDED.uf,
+				metadados = EXCLUDED.metadados,
+				ativo = EXCLUDED.ativo,
+				versao = EXCLUDED.versao,
+				updated_at = now()`,
+			tabela, exercicio, cod, desc, uf, meta, ativo, versao); err != nil {
+			return 0, fmt.Errorf("tabelas: gravar %s/%s: %w", tabela, cod, err)
+		}
+		count++
+	}
+	return count, nil
 }

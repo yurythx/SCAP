@@ -63,7 +63,9 @@ export default function PatrimonioPage() {
     setEntidadeId(id);
     const ent = entidades.find((e) => e.id === id);
     if (!ent) return;
-    setPadraoContabil(ent.regime === "empresa_estatal" || ent.regime === "organizacao_privada" ? "cpc" : "mcasp");
+    setPadraoContabil(
+      ent.regime === "empresa_estatal" || ent.regime === "organizacao_privada" ? "cpc" : "mcasp",
+    );
   }
 
   async function submitBem(e: FormEvent<HTMLFormElement>) {
@@ -120,35 +122,69 @@ export default function PatrimonioPage() {
         actions={
           canManage ? (
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="secondary" onClick={() => setDialog("mov")}><Plus className="h-4 w-4" />Movimentar bem</Button>
-              <Button size="sm" onClick={() => setDialog("bem")}><Plus className="h-4 w-4" />Tombar bem</Button>
+              <Button size="sm" variant="secondary" onClick={() => setDialog("mov")}>
+                <Plus className="h-4 w-4" />
+                Movimentar bem
+              </Button>
+              <Button size="sm" onClick={() => setDialog("bem")}>
+                <Plus className="h-4 w-4" />
+                Tombar bem
+              </Button>
             </div>
           ) : null
         }
       />
 
       <div className="flex flex-wrap gap-2" role="tablist">
-        <Button size="sm" variant={aba === "bens" ? "primary" : "secondary"} onClick={() => setAba("bens")}>
-          <Landmark className="h-4 w-4" />Bens ({bens.length})
+        <Button
+          size="sm"
+          variant={aba === "bens" ? "primary" : "secondary"}
+          onClick={() => setAba("bens")}
+        >
+          <Landmark className="h-4 w-4" />
+          Bens ({bens.length})
         </Button>
-        <Button size="sm" variant={aba === "movs" ? "primary" : "secondary"} onClick={() => setAba("movs")}>
-          <ArrowRightLeft className="h-4 w-4" />Movimentações ({movs.length})
+        <Button
+          size="sm"
+          variant={aba === "movs" ? "primary" : "secondary"}
+          onClick={() => setAba("movs")}
+        >
+          <ArrowRightLeft className="h-4 w-4" />
+          Movimentações ({movs.length})
         </Button>
       </div>
 
       {aba === "bens" && (
-        <DataState loading={bensQ.isLoading} error={bensQ.error} empty={bens.length === 0} emptyTitle="Nenhum bem tombado">
+        <DataState
+          loading={bensQ.isLoading}
+          error={bensQ.error}
+          empty={bens.length === 0}
+          emptyTitle="Nenhum bem tombado"
+        >
           <ul className="grid gap-3">
             {bens.map((b) => (
               <li key={b.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div>
-                    <div className="font-medium">{b.tombamento} — {b.descricao}</div>
+                    <div className="font-medium">
+                      {b.tombamento} — {b.descricao}
+                    </div>
                     <div className="text-xs text-muted-foreground">
-                      Padrão: {b.padrao_contabil.toUpperCase()} · Aquisição: {b.data_aquisicao} ({BRL.format(b.valor_aquisicao)}) · Atual: {BRL.format(b.valor_atual)}
+                      Padrão: {b.padrao_contabil.toUpperCase()} · Aquisição: {b.data_aquisicao} (
+                      {BRL.format(b.valor_aquisicao)}) · Atual: {BRL.format(b.valor_atual)}
                     </div>
                   </div>
-                  <Badge tone={b.situacao === "em_uso" ? "success" : b.situacao === "baixado" ? "danger" : "warning"}>{b.situacao}</Badge>
+                  <Badge
+                    tone={
+                      b.situacao === "em_uso"
+                        ? "success"
+                        : b.situacao === "baixado"
+                          ? "danger"
+                          : "warning"
+                    }
+                  >
+                    {b.situacao}
+                  </Badge>
                 </Card>
               </li>
             ))}
@@ -157,14 +193,23 @@ export default function PatrimonioPage() {
       )}
 
       {aba === "movs" && (
-        <DataState loading={movsQ.isLoading} error={movsQ.error} empty={movs.length === 0} emptyTitle="Nenhuma movimentação patrimonial">
+        <DataState
+          loading={movsQ.isLoading}
+          error={movsQ.error}
+          empty={movs.length === 0}
+          emptyTitle="Nenhuma movimentação patrimonial"
+        >
           <ul className="grid gap-3">
             {movs.map((m) => (
               <li key={m.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div>
-                    <div className="font-medium">{m.tipo} · {m.data_movimento}</div>
-                    <div className="text-xs text-muted-foreground">{m.motivo || "Sem observação"} · Ajuste: {BRL.format(m.valor_ajuste)}</div>
+                    <div className="font-medium">
+                      {m.tipo} · {m.data_movimento}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {m.motivo || "Sem observação"} · Ajuste: {BRL.format(m.valor_ajuste)}
+                    </div>
                   </div>
                   <Badge tone="neutral">{m.tipo}</Badge>
                 </Card>
@@ -174,7 +219,11 @@ export default function PatrimonioPage() {
         </DataState>
       )}
 
-      <Dialog open={dialog === "bem"} onClose={() => setDialog(null)} title="Tombar bem patrimonial">
+      <Dialog
+        open={dialog === "bem"}
+        onClose={() => setDialog(null)}
+        title="Tombar bem patrimonial"
+      >
         <form onSubmit={submitBem} className="flex flex-col gap-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <Select
@@ -184,7 +233,10 @@ export default function PatrimonioPage() {
               value={entidadeId}
               onChange={(e) => handleEntidadeChange(e.target.value)}
               options={[
-                { value: "", label: entidades.length ? "Selecione uma entidade..." : "Cadastre em Organização" },
+                {
+                  value: "",
+                  label: entidades.length ? "Selecione uma entidade..." : "Cadastre em Organização",
+                },
                 ...entidades.map((e) => ({ value: e.id, label: `${e.sigla} — ${e.nome}` })),
               ]}
               required
@@ -204,32 +256,78 @@ export default function PatrimonioPage() {
                 { value: "cpc", label: "CPC (Societário/Estatal)" },
               ]}
             />
-            <Input id="b-data" name="data_aquisicao" label="Data aquisição *" type="date" required />
+            <Input
+              id="b-data"
+              name="data_aquisicao"
+              label="Data aquisição *"
+              type="date"
+              required
+            />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input id="b-val" name="valor_aquisicao" label="Valor aquisição (R$)" type="number" step="0.01" defaultValue="0" />
-            <Input id="b-dep" name="taxa_depreciacao_anual" label="Depreciação (%/ano)" type="number" step="0.1" defaultValue="10" />
+            <Input
+              id="b-val"
+              name="valor_aquisicao"
+              label="Valor aquisição (R$)"
+              type="number"
+              step="0.01"
+              defaultValue="0"
+            />
+            <Input
+              id="b-dep"
+              name="taxa_depreciacao_anual"
+              label="Depreciação (%/ano)"
+              type="number"
+              step="0.1"
+              defaultValue="10"
+            />
           </div>
-          <div className="flex justify-end"><Button type="submit" disabled={pending}>Salvar</Button></div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Salvar
+            </Button>
+          </div>
         </form>
       </Dialog>
 
       <Dialog open={dialog === "mov"} onClose={() => setDialog(null)} title="Movimentar bem">
         <form onSubmit={submitMov} className="flex flex-col gap-3">
-          <Select id="pm-bem" name="bem_id" label="Bem *" options={bens.map((b) => ({ value: b.id, label: `${b.tombamento} — ${b.descricao}` }))} required />
+          <Select
+            id="pm-bem"
+            name="bem_id"
+            label="Bem *"
+            options={bens.map((b) => ({ value: b.id, label: `${b.tombamento} — ${b.descricao}` }))}
+            required
+          />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Select id="pm-tipo" name="tipo" label="Tipo *" options={[
-              { value: "transferencia", label: "Transferência" },
-              { value: "depreciacao", label: "Depreciação" },
-              { value: "reavaliacao", label: "Reavaliação" },
-              { value: "inventario", label: "Inventário" },
-              { value: "baixa", label: "Baixa" },
-            ]} />
+            <Select
+              id="pm-tipo"
+              name="tipo"
+              label="Tipo *"
+              options={[
+                { value: "transferencia", label: "Transferência" },
+                { value: "depreciacao", label: "Depreciação" },
+                { value: "reavaliacao", label: "Reavaliação" },
+                { value: "inventario", label: "Inventário" },
+                { value: "baixa", label: "Baixa" },
+              ]}
+            />
             <Input id="pm-data" name="data_movimento" label="Data *" type="date" required />
           </div>
-          <Input id="pm-val" name="valor_ajuste" label="Valor ajuste (R$)" type="number" step="0.01" defaultValue="0" />
+          <Input
+            id="pm-val"
+            name="valor_ajuste"
+            label="Valor ajuste (R$)"
+            type="number"
+            step="0.01"
+            defaultValue="0"
+          />
           <Input id="pm-mot" name="motivo" label="Motivo" />
-          <div className="flex justify-end"><Button type="submit" disabled={pending}>Salvar</Button></div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Salvar
+            </Button>
+          </div>
         </form>
       </Dialog>
     </div>

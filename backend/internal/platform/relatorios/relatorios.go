@@ -12,11 +12,14 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/yurythx/scap/internal/platform/database"
 )
 
 const (
@@ -43,6 +46,10 @@ type Definicao struct {
 	Descricao string   `json:"descricao"`
 	Colunas   []Coluna `json:"colunas"`
 	Formatos  []string `json:"formatos"`
+	// Permissao exigida para ver, gerar e consultar o histórico do
+	// relatório (ex.: "rh:read"). Obrigatória: relatório expõe dados de
+	// negócio e não pode herdar só o "estar autenticado".
+	Permissao string `json:"permissao"`
 }
 
 // Execucao registra uma geração de relatório no histórico.
@@ -74,18 +81,50 @@ type Resultado struct {
 
 // Engine mantém o catálogo de relatórios e grava o histórico no Postgres.
 type Engine struct {
-	pool *pgxpool.Pool
+	db   database.DBTX // o pool, em produção; nil = sem histórico (testes unitários)
 	mu   sync.RWMutex
 	regs map[string]registro
+	// moduloAtivo diz se o módulo dono do relatório está ligado (Kernel).
+	// Nil = todos ativos (testes unitários).
+	moduloAtivo func(modulo string) bool
+}
+
+// ComModulos liga o motor ao estado dos módulos: relatório de módulo
+// desligado some do catálogo e não é gerado.
+func (e *Engine) ComModulos(fn func(modulo string) bool) {
+	e.mu.Lock()
+	e.moduloAtivo = fn
+	e.mu.Unlock()
+}
+
+// Disponivel informa se o relatório existe e o módulo dono está ativo.
+func (e *Engine) Disponivel(chave string) (Definicao, bool) {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	reg, ok := e.regs[chave]
+	if !ok {
+		return Definicao{}, false
+	}
+	if e.moduloAtivo != nil && !e.moduloAtivo(reg.def.Modulo) {
+		return Definicao{}, false
+	}
+	return reg.def, true
 }
 
 // NewEngine cria o motor de relatórios.
 func NewEngine(pool *pgxpool.Pool) *Engine {
-	return &Engine{pool: pool, regs: map[string]registro{}}
+	e := &Engine{regs: map[string]registro{}}
+	if pool != nil {
+		e.db = pool
+	}
+	return e
 }
 
 // Registrar adiciona um relatório ao catálogo da plataforma.
 func (e *Engine) Registrar(def Definicao, fn GeradorFunc) {
+	if strings.TrimSpace(def.Permissao) == "" {
+		panic("relatorios: relatório " + def.Chave + " registrado sem Permissao")
+	}
 	if len(def.Formatos) == 0 {
 		def.Formatos = []string{FormatoCSV, FormatoJSON}
 	}
@@ -100,6 +139,9 @@ func (e *Engine) Catalogo() []Definicao {
 	defer e.mu.RUnlock()
 	out := make([]Definicao, 0, len(e.regs))
 	for _, r := range e.regs {
+		if e.moduloAtivo != nil && !e.moduloAtivo(r.def.Modulo) {
+			continue
+		}
 		out = append(out, r.def)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Chave < out[j].Chave })
@@ -114,12 +156,12 @@ func (e *Engine) Gerar(ctx context.Context, chave, formato string, params map[st
 	if formato != FormatoCSV && formato != FormatoJSON {
 		return Resultado{}, ErrFormatoInvalido
 	}
-	e.mu.RLock()
-	reg, ok := e.regs[chave]
-	e.mu.RUnlock()
-	if !ok {
+	if _, ok := e.Disponivel(chave); !ok {
 		return Resultado{}, ErrNaoEncontrado
 	}
+	e.mu.RLock()
+	reg := e.regs[chave]
+	e.mu.RUnlock()
 
 	linhas, err := reg.fn(ctx, params)
 	if err != nil {
@@ -162,22 +204,26 @@ func (e *Engine) Gerar(ctx context.Context, chave, formato string, params map[st
 		res.Dados = buf.Bytes()
 	}
 
-	if e.pool != nil {
+	if e.db != nil {
 		pjson, _ := json.Marshal(params)
 		if len(pjson) == 0 || string(pjson) == "null" {
 			pjson = []byte("{}")
 		}
-		_, _ = e.pool.Exec(ctx, `
+		// Falha fechada: exportação sem trilha no histórico não é entregue
+		// (quem gerou o quê precisa ficar registrado).
+		if _, err := e.db.Exec(ctx, `
 			INSERT INTO public.relatorios_execucoes (chave, formato, parametros, total_linhas, solicitado_por)
 			VALUES ($1, $2, $3, $4, $5)`,
-			chave, formato, pjson, len(linhas), atorID)
+			chave, formato, pjson, len(linhas), atorID); err != nil {
+			return Resultado{}, fmt.Errorf("relatorios: registrar execução de %s: %w", chave, err)
+		}
 	}
 	return res, nil
 }
 
 // Historico lista as últimas execuções de relatórios do cliente atual.
 func (e *Engine) Historico(ctx context.Context) ([]Execucao, error) {
-	rows, err := e.pool.Query(ctx, `
+	rows, err := e.db.Query(ctx, `
 		SELECT id, chave, formato, parametros, total_linhas, solicitado_por, created_at
 		FROM public.relatorios_execucoes
 		ORDER BY created_at DESC LIMIT 100`)

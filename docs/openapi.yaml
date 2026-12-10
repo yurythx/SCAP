@@ -6408,8 +6408,11 @@ components:
                     type: string
                 numero_documento:
                     type: string
+                origem:
+                    type: string
                 pessoa_id:
                     format: uuid
+                    nullable: true
                     type: string
                 referencia_externa_id:
                     format: uuid
@@ -6432,6 +6435,7 @@ components:
                 - descricao
                 - entidade_id
                 - id
+                - origem
                 - pessoa_id
                 - status
                 - tipo
@@ -12601,6 +12605,8 @@ components:
                     type: array
                 modulo:
                     type: string
+                permissao:
+                    type: string
                 titulo:
                     type: string
             required:
@@ -12609,6 +12615,7 @@ components:
                 - descricao
                 - formatos
                 - modulo
+                - permissao
                 - titulo
             type: object
             x-projeto-nova-generated: true

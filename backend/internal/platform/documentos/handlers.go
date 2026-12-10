@@ -48,6 +48,8 @@ func (h *Handlers) fail(w http.ResponseWriter, r *http.Request, err error) {
 		httputil.WriteError(w, r, h.logger, apperrors.NotFound(err.Error()))
 	case errors.Is(err, ErrInvalido):
 		httputil.WriteError(w, r, h.logger, apperrors.Validation(strings.TrimPrefix(err.Error(), ErrInvalido.Error()+": ")))
+	case errors.Is(err, ErrConflito):
+		httputil.WriteError(w, r, h.logger, apperrors.Conflict(err.Error()))
 	default:
 		httputil.WriteError(w, r, h.logger, err)
 	}

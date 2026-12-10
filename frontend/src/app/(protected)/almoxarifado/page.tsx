@@ -150,40 +150,74 @@ export default function AlmoxarifadoPage() {
         actions={
           canManage ? (
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="secondary" onClick={() => setDialog("item")}><Plus className="h-4 w-4" />Novo item</Button>
-              <Button size="sm" variant="secondary" onClick={() => setDialog("mov")}><Plus className="h-4 w-4" />Movimentar</Button>
-              <Button size="sm" onClick={() => setDialog("epi")}><Plus className="h-4 w-4" />Entregar EPI</Button>
+              <Button size="sm" variant="secondary" onClick={() => setDialog("item")}>
+                <Plus className="h-4 w-4" />
+                Novo item
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => setDialog("mov")}>
+                <Plus className="h-4 w-4" />
+                Movimentar
+              </Button>
+              <Button size="sm" onClick={() => setDialog("epi")}>
+                <Plus className="h-4 w-4" />
+                Entregar EPI
+              </Button>
             </div>
           ) : null
         }
       />
 
       <div className="flex flex-wrap gap-2" role="tablist">
-        <Button size="sm" variant={aba === "itens" ? "primary" : "secondary"} onClick={() => setAba("itens")}>
-          <Package className="h-4 w-4" />Itens ({itens.length})
+        <Button
+          size="sm"
+          variant={aba === "itens" ? "primary" : "secondary"}
+          onClick={() => setAba("itens")}
+        >
+          <Package className="h-4 w-4" />
+          Itens ({itens.length})
         </Button>
-        <Button size="sm" variant={aba === "movimentacoes" ? "primary" : "secondary"} onClick={() => setAba("movimentacoes")}>
-          <ArrowDownUp className="h-4 w-4" />Movimentações ({movs.length})
+        <Button
+          size="sm"
+          variant={aba === "movimentacoes" ? "primary" : "secondary"}
+          onClick={() => setAba("movimentacoes")}
+        >
+          <ArrowDownUp className="h-4 w-4" />
+          Movimentações ({movs.length})
         </Button>
-        <Button size="sm" variant={aba === "epis" ? "primary" : "secondary"} onClick={() => setAba("epis")}>
-          <HardHat className="h-4 w-4" />Entregas de EPI ({epis.length})
+        <Button
+          size="sm"
+          variant={aba === "epis" ? "primary" : "secondary"}
+          onClick={() => setAba("epis")}
+        >
+          <HardHat className="h-4 w-4" />
+          Entregas de EPI ({epis.length})
         </Button>
       </div>
 
       {aba === "itens" && (
-        <DataState loading={itensQ.isLoading} error={itensQ.error} empty={itens.length === 0} emptyTitle="Nenhum item no almoxarifado">
+        <DataState
+          loading={itensQ.isLoading}
+          error={itensQ.error}
+          empty={itens.length === 0}
+          emptyTitle="Nenhum item no almoxarifado"
+        >
           <ul className="grid gap-3">
             {itens.map((it) => (
               <li key={it.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div>
-                    <div className="font-medium">{it.codigo} — {it.descricao}</div>
+                    <div className="font-medium">
+                      {it.codigo} — {it.descricao}
+                    </div>
                     <div className="text-xs text-muted-foreground">
-                      Saldo: {it.saldo_atual} {it.unidade_medida} · Custo médio: {BRL.format(it.custo_medio)} · Mín.: {it.estoque_minimo}
+                      Saldo: {it.saldo_atual} {it.unidade_medida} · Custo médio:{" "}
+                      {BRL.format(it.custo_medio)} · Mín.: {it.estoque_minimo}
                       {it.ca_numero ? ` · CA ${it.ca_numero}` : ""}
                     </div>
                   </div>
-                  <Badge tone={it.saldo_atual < it.estoque_minimo ? "danger" : "success"}>{it.categoria}</Badge>
+                  <Badge tone={it.saldo_atual < it.estoque_minimo ? "danger" : "success"}>
+                    {it.categoria}
+                  </Badge>
                 </Card>
               </li>
             ))}
@@ -192,14 +226,24 @@ export default function AlmoxarifadoPage() {
       )}
 
       {aba === "movimentacoes" && (
-        <DataState loading={movsQ.isLoading} error={movsQ.error} empty={movs.length === 0} emptyTitle="Nenhuma movimentação registrada">
+        <DataState
+          loading={movsQ.isLoading}
+          error={movsQ.error}
+          empty={movs.length === 0}
+          emptyTitle="Nenhuma movimentação registrada"
+        >
           <ul className="grid gap-3">
             {movs.map((m) => (
               <li key={m.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div>
-                    <div className="font-medium">{m.tipo} · Qtd {m.quantidade} · Unit. {BRL.format(m.valor_unitario)}</div>
-                    <div className="text-xs text-muted-foreground">{m.documento_ref || "Sem documento"} · {new Date(m.created_at).toLocaleString("pt-BR")}</div>
+                    <div className="font-medium">
+                      {m.tipo} · Qtd {m.quantidade} · Unit. {BRL.format(m.valor_unitario)}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {m.documento_ref || "Sem documento"} ·{" "}
+                      {new Date(m.created_at).toLocaleString("pt-BR")}
+                    </div>
                   </div>
                   <Badge tone={m.tipo.includes("entrada") ? "success" : "warning"}>{m.tipo}</Badge>
                 </Card>
@@ -210,13 +254,21 @@ export default function AlmoxarifadoPage() {
       )}
 
       {aba === "epis" && (
-        <DataState loading={episQ.isLoading} error={episQ.error} empty={epis.length === 0} emptyTitle="Nenhuma entrega de EPI registrada">
+        <DataState
+          loading={episQ.isLoading}
+          error={episQ.error}
+          empty={epis.length === 0}
+          emptyTitle="Nenhuma entrega de EPI registrada"
+        >
           <ul className="grid gap-3">
             {epis.map((e) => (
               <li key={e.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div>
-                    <div className="font-medium">CA {e.ca_numero} · Qtd {e.quantidade}{e.tamanho ? ` · Tam. ${e.tamanho}` : ""}</div>
+                    <div className="font-medium">
+                      CA {e.ca_numero} · Qtd {e.quantidade}
+                      {e.tamanho ? ` · Tam. ${e.tamanho}` : ""}
+                    </div>
                     <div className="text-xs text-muted-foreground">Data: {e.data_entrega}</div>
                   </div>
                   <Badge tone="success">Entregue</Badge>
@@ -235,62 +287,130 @@ export default function AlmoxarifadoPage() {
           </div>
           <Input id="it-desc" name="descricao" label="Descrição *" required />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Select id="it-cat" name="categoria" label="Categoria" options={[
-              { value: "consumo", label: "Consumo" },
-              { value: "peca_oficina", label: "Peça de oficina" },
-              { value: "epi", label: "EPI" },
-              { value: "combustivel", label: "Combustível" },
-              { value: "outro", label: "Outro" },
-            ]} />
-            <Input id="it-min" name="estoque_minimo" label="Estoque mínimo" type="number" step="0.01" defaultValue="0" />
+            <Select
+              id="it-cat"
+              name="categoria"
+              label="Categoria"
+              options={[
+                { value: "consumo", label: "Consumo" },
+                { value: "peca_oficina", label: "Peça de oficina" },
+                { value: "epi", label: "EPI" },
+                { value: "combustivel", label: "Combustível" },
+                { value: "outro", label: "Outro" },
+              ]}
+            />
+            <Input
+              id="it-min"
+              name="estoque_minimo"
+              label="Estoque mínimo"
+              type="number"
+              step="0.01"
+              defaultValue="0"
+            />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Input id="it-ca" name="ca_numero" label="CA (se EPI)" />
             <Input id="it-caval" name="ca_validade" label="Validade CA" type="date" />
           </div>
-          <div className="flex justify-end"><Button type="submit" disabled={pending}>Salvar</Button></div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Salvar
+            </Button>
+          </div>
         </form>
       </Dialog>
 
-      <Dialog open={dialog === "mov"} onClose={() => setDialog(null)} title="Registrar movimentação">
+      <Dialog
+        open={dialog === "mov"}
+        onClose={() => setDialog(null)}
+        title="Registrar movimentação"
+      >
         <form onSubmit={submitMov} className="flex flex-col gap-3">
-          <Select id="mv-item" name="item_id" label="Item *" options={itens.map((i) => ({ value: i.id, label: `${i.codigo} — ${i.descricao}` }))} required />
+          <Select
+            id="mv-item"
+            name="item_id"
+            label="Item *"
+            options={itens.map((i) => ({ value: i.id, label: `${i.codigo} — ${i.descricao}` }))}
+            required
+          />
           <div className="grid gap-3 sm:grid-cols-3">
-            <Select id="mv-tipo" name="tipo" label="Tipo *" options={[
-              { value: "entrada", label: "Entrada" },
-              { value: "saida", label: "Saída" },
-              { value: "baixa_oficina", label: "Baixa oficina" },
-              { value: "ajuste_entrada", label: "Ajuste (+)" },
-              { value: "ajuste_saida", label: "Ajuste (-)" },
-            ]} />
-            <Input id="mv-qtd" name="quantidade" label="Quantidade *" type="number" step="0.001" required />
-            <Input id="mv-val" name="valor_unitario" label="Valor unit." type="number" step="0.01" defaultValue="0" />
+            <Select
+              id="mv-tipo"
+              name="tipo"
+              label="Tipo *"
+              options={[
+                { value: "entrada", label: "Entrada" },
+                { value: "saida", label: "Saída" },
+                { value: "baixa_oficina", label: "Baixa oficina" },
+                { value: "ajuste_entrada", label: "Ajuste (+)" },
+                { value: "ajuste_saida", label: "Ajuste (-)" },
+              ]}
+            />
+            <Input
+              id="mv-qtd"
+              name="quantidade"
+              label="Quantidade *"
+              type="number"
+              step="0.001"
+              required
+            />
+            <Input
+              id="mv-val"
+              name="valor_unitario"
+              label="Valor unit."
+              type="number"
+              step="0.01"
+              defaultValue="0"
+            />
           </div>
           <Input id="mv-doc" name="documento_ref" label="Documento / NF" />
           <Input id="mv-nfe" name="chave_nfe" label="Chave NF-e (44 dígitos)" />
-          <div className="flex justify-end"><Button type="submit" disabled={pending}>Salvar</Button></div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Salvar
+            </Button>
+          </div>
         </form>
       </Dialog>
 
       <Dialog open={dialog === "epi"} onClose={() => setDialog(null)} title="Entregar EPI">
         <form onSubmit={submitEPI} className="flex flex-col gap-3">
-          <Select id="ep-item" name="item_id" label="EPI *" options={itens.map((i) => ({ value: i.id, label: `${i.codigo} — ${i.descricao}` }))} required />
+          <Select
+            id="ep-item"
+            name="item_id"
+            label="EPI *"
+            options={itens.map((i) => ({ value: i.id, label: `${i.codigo} — ${i.descricao}` }))}
+            required
+          />
           <Select
             id="ep-pes"
             name="pessoa_id"
             label="Pessoa *"
             options={[
-              { value: "", label: pessoas.length ? "Selecione uma pessoa..." : "Cadastre em /pessoas" },
+              {
+                value: "",
+                label: pessoas.length ? "Selecione uma pessoa..." : "Cadastre em /pessoas",
+              },
               ...pessoas.map((p) => ({ value: p.id, label: `${p.nome} (${p.documento})` })),
             ]}
             required
           />
           <div className="grid gap-3 sm:grid-cols-3">
-            <Input id="ep-qtd" name="quantidade" label="Quantidade" type="number" defaultValue="1" />
+            <Input
+              id="ep-qtd"
+              name="quantidade"
+              label="Quantidade"
+              type="number"
+              defaultValue="1"
+            />
             <Input id="ep-data" name="data_entrega" label="Data *" type="date" required />
             <Input id="ep-tam" name="tamanho" label="Tamanho" />
           </div>
-          <div className="flex justify-end"><Button type="submit" disabled={pending}>Salvar</Button></div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Salvar
+            </Button>
+          </div>
         </form>
       </Dialog>
     </div>

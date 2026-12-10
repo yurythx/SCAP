@@ -161,3 +161,15 @@ type Repository interface {
 	UpdateVinculoSituacao(ctx context.Context, db database.DBTX, vinculoID uuid.UUID, situacao string) error
 	GetPessoaNome(ctx context.Context, db database.DBTX, pessoaID uuid.UUID) (string, error)
 }
+
+// PeriodoEmCurso diz se hoje (data local) está entre inicio e fim
+// (AAAA-MM-DD, inclusive).
+func PeriodoEmCurso(inicio, fim string, hoje time.Time) bool {
+	ini, err1 := time.Parse("2006-01-02", inicio)
+	f, err2 := time.Parse("2006-01-02", fim)
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	d := time.Date(hoje.Year(), hoje.Month(), hoje.Day(), 0, 0, 0, 0, time.UTC)
+	return !d.Before(ini) && !d.After(f)
+}

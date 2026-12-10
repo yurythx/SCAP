@@ -249,6 +249,7 @@ func build(ctx context.Context, cfg *config.Config, component string) (*Dependen
 	// Cada worker de módulo roda uma vez por cliente ativo (ADR 093).
 	d.Kernel.ComClientes(d.Clientes.Clientes)
 	registerPlugins(d)
+	ligarRelatoriosAoKernel(d.Relatorios, d.Kernel)
 	if err := d.Kernel.Start(ctx); err != nil {
 		return fail("kernel start", err)
 	}

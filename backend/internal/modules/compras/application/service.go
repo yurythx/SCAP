@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"time"
 
@@ -12,7 +13,6 @@ import (
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
 	"github.com/yurythx/scap/internal/modules/compras/domain"
-	"github.com/yurythx/scap/internal/modules/compras/infrastructure"
 	"github.com/yurythx/scap/internal/platform/audit"
 	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/database"
@@ -33,11 +33,11 @@ func init() {
 
 type Service struct {
 	pool   *pgxpool.Pool
-	repo   *infrastructure.Repository
+	repo   domain.Repository
 	outbox *outbox.Writer
 }
 
-func NewService(pool *pgxpool.Pool, repo *infrastructure.Repository, ob *outbox.Writer) *Service {
+func NewService(pool *pgxpool.Pool, repo domain.Repository, ob *outbox.Writer) *Service {
 	return &Service{pool: pool, repo: repo, outbox: ob}
 }
 
@@ -108,8 +108,9 @@ func (s *Service) DecidirRequisicao(ctx context.Context, id uuid.UUID, status st
 		if atual.Status != "rascunho" && atual.Status != "em_aprovacao" {
 			return domain.ErrConflict
 		}
-		// Segregação de funções: solicitante não pode aprovar a própria requisição (pode cancelar).
-		if status == "aprovada" && ator != uuid.Nil && atual.SolicitanteID == ator {
+		// Segregação de funções: solicitante não pode aprovar a própria
+		// requisição (pode cancelar). Sem ator identificado, falha fechado.
+		if status == "aprovada" && (ator == uuid.Nil || atual.SolicitanteID == ator) {
 			return domain.ErrForbidden
 		}
 		out, err = s.repo.DecidirRequisicao(ctx, tx, id, status, ator)
@@ -166,6 +167,35 @@ func (s *Service) EmitirOrdem(ctx context.Context, o domain.OrdemFornecimento) (
 		}
 		if req.Status != "aprovada" {
 			return domain.ErrConflict
+		}
+		// 2ª auditoria, A3: a ordem nasce da cotação vencedora e não passa
+		// do valor aprovado. Fornecedor sem cotação, valor acima da cotação
+		// ou soma acima do aprovado são recusados; acréscimo exige nova
+		// requisição/aditivo aprovado.
+		cotID, valorCot, err := s.repo.CotacaoDoFornecedor(ctx, tx, req.ID, o.FornecedorPessoaID)
+		if errors.Is(err, domain.ErrNotFound) {
+			return fmt.Errorf("%w: fornecedor sem cotação registrada nesta requisição", domain.ErrInvalid)
+		}
+		if err != nil {
+			return err
+		}
+		if outra, err := s.repo.OutraVencedora(ctx, tx, req.ID, o.FornecedorPessoaID); err != nil {
+			return err
+		} else if outra {
+			return fmt.Errorf("%w: outra cotação já é a vencedora desta requisição", domain.ErrConflict)
+		}
+		if o.ValorTotal > valorCot {
+			return fmt.Errorf("%w: valor da ordem (%.2f) acima da cotação (%.2f)", domain.ErrInvalid, o.ValorTotal, valorCot)
+		}
+		soma, err := s.repo.SomaOrdensAtivas(ctx, tx, req.ID)
+		if err != nil {
+			return err
+		}
+		if math.Round((soma+o.ValorTotal)*100) > math.Round(req.ValorEstimado*100) {
+			return fmt.Errorf("%w: ordens (%.2f) ultrapassam o valor aprovado (%.2f)", domain.ErrInvalid, soma+o.ValorTotal, req.ValorEstimado)
+		}
+		if err := s.repo.MarcarVencedora(ctx, tx, cotID); err != nil {
+			return err
 		}
 		num, err := numeracao.Proximo(ctx, tx, "compras.ordem", nil, time.Now())
 		if err != nil {

@@ -1,0 +1,65 @@
+package infrastructure_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/yurythx/scap/internal/modules/frota/domain"
+	"github.com/yurythx/scap/internal/modules/frota/infrastructure"
+	"github.com/yurythx/scap/internal/platform/database"
+	"github.com/yurythx/scap/internal/platform/database/dbtest"
+)
+
+// linhaOK lê sem erro (o INSERT "funcionou"); o Exec seguinte falha.
+type linhaOK struct{}
+
+func (linhaOK) Scan(...any) error { return nil }
+
+func TestFalhasDoBanco(t *testing.T) {
+	ctx := context.Background()
+	r := infrastructure.NewRepository()
+	id := uuid.New()
+	for nome, db := range map[string]database.DBTX{"fail": dbtest.Fail{}, "scan": dbtest.ScanFail{}, "rows": dbtest.RowsErr{}} {
+		erros := map[string]error{}
+		_, erros["CreateVeiculo"] = r.CreateVeiculo(ctx, db, domain.Veiculo{})
+		_, erros["ListVeiculos"] = r.ListVeiculos(ctx, db)
+		_, erros["CreateMotorista"] = r.CreateMotorista(ctx, db, domain.Motorista{})
+		_, erros["ListMotoristas"] = r.ListMotoristas(ctx, db)
+		_, erros["GetVeiculoForUpdate"] = r.GetVeiculoForUpdate(ctx, db, id)
+		_, erros["GetMotorista"] = r.GetMotorista(ctx, db, id)
+		_, erros["CreateAbastecimento"] = r.CreateAbastecimento(ctx, db, domain.Abastecimento{})
+		_, erros["ListAbastecimentos"] = r.ListAbastecimentos(ctx, db, &id)
+		for op, err := range erros {
+			if err == nil {
+				t.Errorf("%s/%s: erro engolido", nome, op)
+			}
+		}
+	}
+	if _, err := r.CreateAbastecimento(ctx, &dbtest.Seq{Row: linhaOK{}}, domain.Abastecimento{DataHora: time.Now()}); err == nil {
+		t.Error("falha ao atualizar o medidor foi engolida")
+	}
+}
+
+func TestErrosTraduzidos(t *testing.T) {
+	ctx := context.Background()
+	pool := dbtest.Pool(t)
+	r := infrastructure.NewRepository()
+	v := domain.Veiculo{EntidadeID: dbtest.Entidade(t, pool), CodigoFrota: "V-" + uuid.NewString()[:8], Tipo: "leve", MarcaModelo: "x", AnoFabricacao: 2020, MedidorTipo: "hodometro"}
+	if _, err := r.CreateVeiculo(ctx, pool, v); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.CreateVeiculo(ctx, pool, v); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("único: %v", err)
+	}
+	v.CodigoFrota, v.EntidadeID = "V-"+uuid.NewString()[:8], uuid.New()
+	if _, err := r.CreateVeiculo(ctx, pool, v); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatalf("FK: %v", err)
+	}
+	if _, err := r.GetMotorista(ctx, pool, uuid.New()); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("sem linha: %v", err)
+	}
+}

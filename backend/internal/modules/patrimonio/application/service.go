@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 
 	"github.com/google/uuid"
@@ -11,7 +12,6 @@ import (
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
 	"github.com/yurythx/scap/internal/modules/patrimonio/domain"
-	"github.com/yurythx/scap/internal/modules/patrimonio/infrastructure"
 	"github.com/yurythx/scap/internal/platform/audit"
 	"github.com/yurythx/scap/internal/platform/database"
 	"github.com/yurythx/scap/internal/platform/outbox"
@@ -19,11 +19,11 @@ import (
 
 type Service struct {
 	pool   *pgxpool.Pool
-	repo   *infrastructure.Repository
+	repo   domain.Repository
 	outbox *outbox.Writer
 }
 
-func NewService(pool *pgxpool.Pool, repo *infrastructure.Repository, ob *outbox.Writer) *Service {
+func NewService(pool *pgxpool.Pool, repo domain.Repository, ob *outbox.Writer) *Service {
 	return &Service{pool: pool, repo: repo, outbox: ob}
 }
 
@@ -101,6 +101,14 @@ func (s *Service) RegistrarMovimentacao(ctx context.Context, m domain.Movimentac
 				bem.ResponsavelPessoaID = m.ResponsavelDestinoID
 			}
 		case "depreciacao":
+			// Uma quota por bem por mês (2ª auditoria, C2).
+			ja, err := s.repo.DepreciacaoNoMes(ctx, tx, bem.ID, m.DataMovimento)
+			if err != nil {
+				return err
+			}
+			if ja {
+				return fmt.Errorf("%w: bem já possui depreciação lançada neste mês", domain.ErrConflict)
+			}
 			if m.ValorAjuste == 0 && bem.TaxaDepreciacaoAnual > 0 {
 				quota := math.Round((bem.ValorAquisicao*(bem.TaxaDepreciacaoAnual/100.0)/12.0)*100) / 100
 				if quota > bem.ValorAtual {

@@ -13,7 +13,6 @@ import (
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
 	"github.com/yurythx/scap/internal/modules/folha/domain"
-	"github.com/yurythx/scap/internal/modules/folha/infrastructure"
 	"github.com/yurythx/scap/internal/platform/audit"
 	"github.com/yurythx/scap/internal/platform/database"
 	"github.com/yurythx/scap/internal/platform/outbox"
@@ -21,11 +20,11 @@ import (
 
 type Service struct {
 	pool   *pgxpool.Pool
-	repo   *infrastructure.Repository
+	repo   domain.Repository
 	outbox *outbox.Writer
 }
 
-func NewService(pool *pgxpool.Pool, repo *infrastructure.Repository, ob *outbox.Writer) *Service {
+func NewService(pool *pgxpool.Pool, repo domain.Repository, ob *outbox.Writer) *Service {
 	return &Service{pool: pool, repo: repo, outbox: ob}
 }
 
@@ -162,8 +161,23 @@ func (s *Service) CalcularCompetencia(ctx context.Context, compID uuid.UUID) (do
 			return err
 		}
 
-		vinculos, err := s.repo.ListVinculosAtivos(ctx, tx, comp.EntidadeID)
+		// 13º, rescisão e complementar têm regras próprias (tributação
+		// exclusiva, verbas rescisórias, diferenças): até serem
+		// implementadas, recusar em vez de calcular como mês comum.
+		if comp.Tipo != "mensal" {
+			return fmt.Errorf("%w: cálculo do tipo %q ainda não implementado (só 'mensal')", domain.ErrValidation, comp.Tipo)
+		}
+		competencia := domain.Competencia1oDia(comp.Ano, comp.Mes)
+		fimMes := competencia.AddDate(0, 1, -1)
+		vinculos, err := s.repo.ListVinculosAtivos(ctx, tx, comp.EntidadeID, competencia, fimMes)
 		if err != nil {
+			return err
+		}
+		manter := make([]uuid.UUID, 0, len(vinculos))
+		for _, v := range vinculos {
+			manter = append(manter, v.VinculoID)
+		}
+		if err := s.repo.RemoverContrachequesFora(ctx, tx, compID, manter); err != nil {
 			return err
 		}
 		manuais, err := s.repo.ListLancamentosManuais(ctx, tx, compID)
@@ -173,7 +187,11 @@ func (s *Service) CalcularCompetencia(ctx context.Context, compID uuid.UUID) (do
 
 		var totBruto, totDesc, totLiq, totFGTS float64
 		for _, v := range vinculos {
-			proventos := domain.Round2(v.SalarioMensal)
+			// Mês comercial de 30 dias, proporcional à admissão e ao
+			// desligamento no mês (2ª auditoria, B2).
+			dias := domain.DiasNoMes(comp.Ano, comp.Mes, &v.DataAdmissao, v.DataDesligamento)
+			salarioMes := domain.Round2(v.SalarioMensal / 30 * float64(dias))
+			proventos := salarioMes
 			descontos := 0.0
 			baseINSS := proventos
 			baseIRRFProv := proventos
@@ -197,14 +215,17 @@ func (s *Service) CalcularCompetencia(ctx context.Context, compID uuid.UUID) (do
 				}
 			}
 
-			valINSS := domain.CalcularPrevidencia(baseINSS, v.RegimePrevidencia)
-			baseIRRF, valIRRF := domain.CalcularIRRF(baseIRRFProv, valINSS)
+			valINSS := domain.CalcularPrevidenciaNaCompetencia(baseINSS, v.RegimePrevidencia, competencia)
+			// TODO(auditoria-2): dependentes para IRRF ainda não cadastrados no RH (0).
+			irrf := domain.CalcularIRRFNaCompetencia(baseIRRFProv, valINSS, 0, competencia)
+			baseIRRF, valIRRF := irrf.Base, irrf.Valor
 			valFGTS := domain.CalcularFGTS(baseFGTS, v.RegimeTrabalho)
 
 			descontos = domain.Round2(descontos + valINSS + valIRRF)
 			liquido := domain.Round2(proventos - descontos)
 			if liquido < 0 {
-				liquido = 0
+				// Descontos maiores que os proventos: não zerar em silêncio.
+				return fmt.Errorf("%w: líquido negativo na matrícula %s (descontos %.2f > proventos %.2f); revise os lançamentos", domain.ErrValidation, v.Matricula, descontos, proventos)
 			}
 
 			cc, err := s.repo.UpsertContracheque(ctx, tx, domain.Contracheque{
@@ -230,9 +251,9 @@ func (s *Service) CalcularCompetencia(ctx context.Context, compID uuid.UUID) (do
 			if err := s.repo.LimparItensAutomaticos(ctx, tx, cc.ID); err != nil {
 				return err
 			}
-			if v.SalarioMensal > 0 {
+			if salarioMes > 0 {
 				if _, err := s.repo.InserirItem(ctx, tx, domain.ItemFolha{
-					ContrachequeID: cc.ID, RubricaID: rubSal, Referencia: 30, Valor: v.SalarioMensal, Origem: "automatica",
+					ContrachequeID: cc.ID, RubricaID: rubSal, Referencia: float64(dias), Valor: salarioMes, Origem: "automatica",
 				}); err != nil {
 					return err
 				}
@@ -297,6 +318,17 @@ func (s *Service) FecharCompetencia(ctx context.Context, compID uuid.UUID, ator 
 		if len(ccs) == 0 {
 			return fmt.Errorf("%w: não é possível fechar competência sem contracheques calculados", domain.ErrInvalidTransition)
 		}
+
+		var totPrevRGPS, totPrevRPPS, totIRRF float64
+		for _, cc := range ccs {
+			if cc.RegimePrevidencia == "rpps" {
+				totPrevRPPS += cc.ValorINSS
+			} else {
+				totPrevRGPS += cc.ValorINSS
+			}
+			totIRRF += cc.ValorIRRF
+		}
+		totPrevRGPS, totPrevRPPS, totIRRF = domain.Round2(totPrevRGPS), domain.Round2(totPrevRPPS), domain.Round2(totIRRF)
 
 		for _, cc := range ccs {
 			ccID := cc.ID
@@ -377,6 +409,9 @@ func (s *Service) FecharCompetencia(ctx context.Context, compID uuid.UUID, ator 
 				"total_descontos": out.TotalDescontos,
 				"total_liquido":   out.TotalLiquido,
 				"total_fgts":      out.TotalFGTS,
+				"total_prev_rgps": totPrevRGPS,
+				"total_prev_rpps": totPrevRPPS,
+				"total_irrf":      totIRRF,
 			})
 		}
 		return nil

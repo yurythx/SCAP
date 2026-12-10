@@ -12,20 +12,20 @@ import (
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
 	"github.com/yurythx/scap/internal/modules/frequencia/domain"
-	"github.com/yurythx/scap/internal/modules/frequencia/infrastructure"
 	"github.com/yurythx/scap/internal/platform/audit"
 	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/database"
+	"github.com/yurythx/scap/internal/platform/fuso"
 	"github.com/yurythx/scap/internal/platform/outbox"
 )
 
 type Service struct {
 	pool   *pgxpool.Pool
-	repo   *infrastructure.Repository
+	repo   domain.Repository
 	outbox *outbox.Writer
 }
 
-func NewService(pool *pgxpool.Pool, repo *infrastructure.Repository, ob *outbox.Writer) *Service {
+func NewService(pool *pgxpool.Pool, repo domain.Repository, ob *outbox.Writer) *Service {
 	return &Service{pool: pool, repo: repo, outbox: ob}
 }
 
@@ -66,7 +66,8 @@ func (s *Service) RegistrarMarcacao(ctx context.Context, m domain.Marcacao) (dom
 	} else if m.DataHora.Before(now.AddDate(-1, 0, 0)) || m.DataHora.After(now.Add(24*time.Hour)) {
 		return domain.Marcacao{}, domain.ErrInvalid
 	}
-	comp := m.DataHora.UTC().Format("2006-01")
+	// Competência no fuso da instalação (marcação 23h do dia 31 é do mês corrente).
+	comp := m.DataHora.In(fuso.Local()).Format("2006-01")
 	var out domain.Marcacao
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
 		hom, err := s.repo.CompetenciaHomologada(ctx, tx, m.VinculoID, comp)
@@ -156,6 +157,31 @@ func calcularHorasMarcacoes(marcs []domain.Marcacao) float64 {
 	return math.Round((total.Hours())*100) / 100
 }
 
+// apurar calcula horas trabalhadas (marcações + abonos aprovados) e o
+// saldo extra/falta contra as horas previstas da competência.
+func (s *Service) apurar(ctx context.Context, tx pgx.Tx, e domain.Espelho) (domain.Espelho, error) {
+	marcs, err := s.repo.ListMarcacoesCompetencia(ctx, tx, e.VinculoID, e.Competencia)
+	if err != nil {
+		return e, err
+	}
+	abonoMin, err := s.repo.SumAbonosAprovadosMinutos(ctx, tx, e.VinculoID, e.Competencia)
+	if err != nil {
+		return e, err
+	}
+	trabalhadas := math.Round((calcularHorasMarcacoes(marcs)+float64(abonoMin)/60.0)*100) / 100
+	e.HorasTrabalhadas = trabalhadas
+	e.HorasExtras, e.HorasFalta = 0, 0
+	if e.HorasPrevistas > 0 {
+		diff := math.Round((trabalhadas-e.HorasPrevistas)*100) / 100
+		if diff > 0 {
+			e.HorasExtras = diff
+		} else {
+			e.HorasFalta = math.Abs(diff)
+		}
+	}
+	return e, nil
+}
+
 func (s *Service) AbrirEspelho(ctx context.Context, e domain.Espelho) (domain.Espelho, error) {
 	if err := domain.ValidarCompetencia(e.Competencia); err != nil {
 		return domain.Espelho{}, err
@@ -165,28 +191,9 @@ func (s *Service) AbrirEspelho(ctx context.Context, e domain.Espelho) (domain.Es
 	}
 	var out domain.Espelho
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
-		marcs, err := s.repo.ListMarcacoesCompetencia(ctx, tx, e.VinculoID, e.Competencia)
-		if err != nil {
+		var err error
+		if e, err = s.apurar(ctx, tx, e); err != nil {
 			return err
-		}
-		abonoMin, err := s.repo.SumAbonosAprovadosMinutos(ctx, tx, e.VinculoID, e.Competencia)
-		if err != nil {
-			return err
-		}
-		trabalhadas := math.Round((calcularHorasMarcacoes(marcs)+float64(abonoMin)/60.0)*100) / 100
-		e.HorasTrabalhadas = trabalhadas
-		if e.HorasPrevistas > 0 {
-			diff := math.Round((trabalhadas-e.HorasPrevistas)*100) / 100
-			if diff > 0 {
-				e.HorasExtras = diff
-				e.HorasFalta = 0
-			} else {
-				e.HorasExtras = 0
-				e.HorasFalta = math.Abs(diff)
-			}
-		} else {
-			e.HorasExtras = 0
-			e.HorasFalta = 0
 		}
 		out, err = s.repo.CreateEspelho(ctx, tx, e)
 		if err != nil {
@@ -200,7 +207,22 @@ func (s *Service) AbrirEspelho(ctx context.Context, e domain.Espelho) (domain.Es
 func (s *Service) HomologarEspelho(ctx context.Context, id uuid.UUID) (domain.Espelho, error) {
 	var out domain.Espelho
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
-		var err error
+		// Recalcula antes de homologar: marcações/abonos aprovados depois da
+		// abertura do espelho entram na apuração (2ª auditoria, B7).
+		atual, err := s.repo.GetEspelhoForUpdate(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if atual.Status != "aberto" {
+			return domain.ErrConflict
+		}
+		atual, err = s.apurar(ctx, tx, atual)
+		if err != nil {
+			return err
+		}
+		if err := s.repo.AtualizarHorasEspelho(ctx, tx, atual); err != nil {
+			return err
+		}
 		out, err = s.repo.HomologarEspelho(ctx, tx, id, actorFrom(ctx))
 		if err != nil {
 			return err

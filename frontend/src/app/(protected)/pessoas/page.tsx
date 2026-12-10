@@ -15,12 +15,7 @@ import { Select } from "@/components/ui/Select";
 import { apiClient } from "@/lib/api/client";
 import { useApiQuery } from "@/lib/api/swr";
 import { usePlataforma } from "@/lib/plataforma/PlataformaProvider";
-import type {
-  PapelPessoa,
-  Pessoa,
-  TipoDocumentoPessoa,
-  TipoPessoa,
-} from "@/lib/plataforma/types";
+import type { PapelPessoa, Pessoa, TipoDocumentoPessoa, TipoPessoa } from "@/lib/plataforma/types";
 
 const PAPEL_LABEL: Record<PapelPessoa, string> = {
   servidor: "Servidor",
@@ -102,7 +97,9 @@ function PessoaForm({ editing, onDone }: { editing?: Pessoa; onDone: () => void 
 
     const ok = await run(
       () =>
-        editing ? apiClient.put(`v1/pessoas/${editing.id}`, body) : apiClient.post("v1/pessoas", body),
+        editing
+          ? apiClient.put(`v1/pessoas/${editing.id}`, body)
+          : apiClient.post("v1/pessoas", body),
       editing ? "Pessoa atualizada" : "Pessoa cadastrada",
     );
     if (ok) onDone();
@@ -194,9 +191,17 @@ function PessoaForm({ editing, onDone }: { editing?: Pessoa; onDone: () => void 
       </div>
 
       <fieldset className="flex flex-col gap-3 rounded-lg border border-surface-border p-3">
-        <legend className="px-1 text-xs font-medium text-muted">Endereço principal (opcional)</legend>
+        <legend className="px-1 text-xs font-medium text-muted">
+          Endereço principal (opcional)
+        </legend>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Input id="pessoa-cep" name="cep" label="CEP" maxLength={9} defaultValue={principal?.cep} />
+          <Input
+            id="pessoa-cep"
+            name="cep"
+            label="CEP"
+            maxLength={9}
+            defaultValue={principal?.cep}
+          />
           <Input
             id="pessoa-municipio"
             name="municipio_ibge"

@@ -28,12 +28,14 @@ func mapErr(err error) error {
 		switch pgErr.Code {
 		case "23505":
 			return domain.ErrConflict
-		case "22P02", "23503", "23514":
+		case "22P02", "22007", "22008", "23503", "23514":
 			return domain.ErrInvalid
 		}
 	}
 	return err
 }
+
+var _ domain.Repository = (*Repository)(nil)
 
 func (r *Repository) CreateItem(ctx context.Context, db database.DBTX, it domain.Item) (domain.Item, error) {
 	err := db.QueryRow(ctx, `

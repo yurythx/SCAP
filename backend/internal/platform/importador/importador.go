@@ -85,12 +85,13 @@ type Executor func(ctx context.Context, tx pgx.Tx, entidadeDestino string, norma
 // Store gerencia lotes, quarentena e efetivação idempotente.
 type Store struct {
 	pool       *pgxpool.Pool
+	db         database.DBTX // leituras avulsas (o pool, em produção)
 	executores map[string]Executor
 }
 
 // NewStore cria o serviço.
 func NewStore(pool *pgxpool.Pool) *Store {
-	return &Store{pool: pool, executores: map[string]Executor{}}
+	return &Store{pool: pool, db: pool, executores: map[string]Executor{}}
 }
 
 // RegisterExecutor registra um executor idempotente para uma entidade de destino.
@@ -233,63 +234,72 @@ func (s *Store) PrepararLote(ctx context.Context, req PrepararPedido) (Lote, err
 
 	var lote Lote
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `
-			INSERT INTO public.importador_lotes (origem, entidade_destino, status, total_linhas, criado_por)
-			VALUES ($1, $2, $3, $4, $5)
-			RETURNING id, origem, entidade_destino, status, total_linhas, total_validas, total_quarentena, total_efetivadas, resumo, criado_por, created_at, updated_at`,
-			origem, destino, StatusValidado, len(req.Itens), req.CriadoPor).
-			Scan(&lote.ID, &lote.Origem, &lote.EntidadeDestino, &lote.Status,
-				&lote.TotalLinhas, &lote.TotalValidas, &lote.TotalQuarentena, &lote.TotalEfetivadas,
-				&lote.Resumo, &lote.CriadoPor, &lote.CreatedAt, &lote.UpdatedAt); err != nil {
-			return fmt.Errorf("importador: criar lote: %w", err)
-		}
-
-		vistas := map[string]bool{}
-		validas, quarentena := 0, 0
-		for i, item := range req.Itens {
-			chave := strings.TrimSpace(item.ChaveOrigem)
-			norm, motivo := normalizarEValidar(item.Dados)
-			if chave != "" {
-				if vistas[chave] {
-					if motivo != "" {
-						motivo += "; "
-					}
-					motivo += fmt.Sprintf("chave duplicada no lote (%s)", chave)
-				}
-				vistas[chave] = true
-			}
-			st := ItemValido
-			if motivo != "" {
-				st = ItemQuarentena
-				quarentena++
-			} else {
-				validas++
-			}
-			rawJSON, _ := json.Marshal(item.Dados)
-			normJSON, _ := json.Marshal(norm)
-			if _, err := tx.Exec(ctx, `
-				INSERT INTO public.importador_itens (lote_id, linha, chave_origem, payload, normalizado, status, motivo_quarentena)
-				VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-				lote.ID, i+1, chave, rawJSON, normJSON, st, motivo); err != nil {
-				return fmt.Errorf("importador: gravar linha %d: %w", i+1, err)
-			}
-		}
-
-		resumo, _ := json.Marshal(map[string]any{
-			"total_linhas":     len(req.Itens),
-			"total_validas":    validas,
-			"total_quarentena": quarentena,
-		})
-		return tx.QueryRow(ctx, `
-			UPDATE public.importador_lotes
-			SET total_validas = $2, total_quarentena = $3, resumo = $4, updated_at = now()
-			WHERE id = $1
-			RETURNING id, origem, entidade_destino, status, total_linhas, total_validas, total_quarentena, total_efetivadas, resumo, criado_por, created_at, updated_at`,
-			lote.ID, validas, quarentena, resumo).
-			Scan(&lote.ID, &lote.Origem, &lote.EntidadeDestino, &lote.Status,
-				&lote.TotalLinhas, &lote.TotalValidas, &lote.TotalQuarentena, &lote.TotalEfetivadas,
-				&lote.Resumo, &lote.CriadoPor, &lote.CreatedAt, &lote.UpdatedAt)
+		var err error
+		lote, err = prepararTx(ctx, tx, origem, destino, req)
+		return err
 	})
+	return lote, err
+}
+
+// prepararTx grava o lote e os itens na transação recebida.
+func prepararTx(ctx context.Context, tx database.DBTX, origem, destino string, req PrepararPedido) (Lote, error) {
+	var lote Lote
+	if err := tx.QueryRow(ctx, `
+		INSERT INTO public.importador_lotes (origem, entidade_destino, status, total_linhas, criado_por)
+		VALUES ($1, $2, $3, $4, $5)
+		RETURNING id, origem, entidade_destino, status, total_linhas, total_validas, total_quarentena, total_efetivadas, resumo, criado_por, created_at, updated_at`,
+		origem, destino, StatusValidado, len(req.Itens), req.CriadoPor).
+		Scan(&lote.ID, &lote.Origem, &lote.EntidadeDestino, &lote.Status,
+			&lote.TotalLinhas, &lote.TotalValidas, &lote.TotalQuarentena, &lote.TotalEfetivadas,
+			&lote.Resumo, &lote.CriadoPor, &lote.CreatedAt, &lote.UpdatedAt); err != nil {
+		return Lote{}, fmt.Errorf("importador: criar lote: %w", err)
+	}
+
+	vistas := map[string]bool{}
+	validas, quarentena := 0, 0
+	for i, item := range req.Itens {
+		chave := strings.TrimSpace(item.ChaveOrigem)
+		norm, motivo := normalizarEValidar(item.Dados)
+		if chave != "" {
+			if vistas[chave] {
+				if motivo != "" {
+					motivo += "; "
+				}
+				motivo += fmt.Sprintf("chave duplicada no lote (%s)", chave)
+			}
+			vistas[chave] = true
+		}
+		st := ItemValido
+		if motivo != "" {
+			st = ItemQuarentena
+			quarentena++
+		} else {
+			validas++
+		}
+		rawJSON, _ := json.Marshal(item.Dados)
+		normJSON, _ := json.Marshal(norm)
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO public.importador_itens (lote_id, linha, chave_origem, payload, normalizado, status, motivo_quarentena)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+			lote.ID, i+1, chave, rawJSON, normJSON, st, motivo); err != nil {
+			return Lote{}, fmt.Errorf("importador: gravar linha %d: %w", i+1, err)
+		}
+	}
+
+	resumo, _ := json.Marshal(map[string]any{
+		"total_linhas":     len(req.Itens),
+		"total_validas":    validas,
+		"total_quarentena": quarentena,
+	})
+	err := tx.QueryRow(ctx, `
+		UPDATE public.importador_lotes
+		SET total_validas = $2, total_quarentena = $3, resumo = $4, updated_at = now()
+		WHERE id = $1
+		RETURNING id, origem, entidade_destino, status, total_linhas, total_validas, total_quarentena, total_efetivadas, resumo, criado_por, created_at, updated_at`,
+		lote.ID, validas, quarentena, resumo).
+		Scan(&lote.ID, &lote.Origem, &lote.EntidadeDestino, &lote.Status,
+			&lote.TotalLinhas, &lote.TotalValidas, &lote.TotalQuarentena, &lote.TotalEfetivadas,
+			&lote.Resumo, &lote.CriadoPor, &lote.CreatedAt, &lote.UpdatedAt)
 	return lote, err
 }
 
@@ -299,86 +309,91 @@ func (s *Store) PrepararLote(ctx context.Context, req PrepararPedido) (Lote, err
 func (s *Store) EfetivarLote(ctx context.Context, loteID uuid.UUID, exec Executor) (Lote, error) {
 	var lote Lote
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `
-			SELECT id, origem, entidade_destino, status, total_linhas, total_validas, total_quarentena, total_efetivadas, resumo, criado_por, created_at, updated_at
-			FROM public.importador_lotes WHERE id = $1 FOR UPDATE`, loteID).
-			Scan(&lote.ID, &lote.Origem, &lote.EntidadeDestino, &lote.Status,
-				&lote.TotalLinhas, &lote.TotalValidas, &lote.TotalQuarentena, &lote.TotalEfetivadas,
-				&lote.Resumo, &lote.CriadoPor, &lote.CreatedAt, &lote.UpdatedAt); err != nil {
-			if database.IsNoRows(err) {
-				return ErrNaoEncontrado
-			}
-			return fmt.Errorf("importador: obter lote: %w", err)
-		}
-		if exec == nil {
-			exec = s.executores[strings.ToLower(strings.TrimSpace(lote.EntidadeDestino))]
-		}
-		if exec == nil {
-			return fmt.Errorf("%w: nenhum executor registrado para efetivar a entidade %q", ErrInvalido, lote.EntidadeDestino)
-		}
-
-		rows, err := tx.Query(ctx, `
-			SELECT id, normalizado FROM public.importador_itens
-			WHERE lote_id = $1 AND status = $2
-			ORDER BY linha`, loteID, ItemValido)
-		if err != nil {
-			return fmt.Errorf("importador: listar válidos: %w", err)
-		}
-		type pendente struct {
-			id   uuid.UUID
-			norm map[string]any
-		}
-		var lista []pendente
-		for rows.Next() {
-			var pid uuid.UUID
-			var raw []byte
-			if err := rows.Scan(&pid, &raw); err != nil {
-				rows.Close()
-				return err
-			}
-			var m map[string]any
-			_ = json.Unmarshal(raw, &m)
-			lista = append(lista, pendente{id: pid, norm: m})
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return err
-		}
-
-		novos := 0
-		for _, p := range lista {
-			destID := p.id.String()
-			if exec != nil {
-				var err error
-				destID, err = exec(ctx, tx, lote.EntidadeDestino, p.norm)
-				if err != nil {
-					return err
-				}
-			}
-			if _, err := tx.Exec(ctx, `
-				UPDATE public.importador_itens SET status = $2, destino_id = $3 WHERE id = $1`,
-				p.id, ItemEfetivado, destID); err != nil {
-				return err
-			}
-			novos++
-		}
-
-		return tx.QueryRow(ctx, `
-			UPDATE public.importador_lotes
-			SET status = $2, total_efetivadas = total_efetivadas + $3, updated_at = now()
-			WHERE id = $1
-			RETURNING id, origem, entidade_destino, status, total_linhas, total_validas, total_quarentena, total_efetivadas, resumo, criado_por, created_at, updated_at`,
-			loteID, StatusEfetivado, novos).
-			Scan(&lote.ID, &lote.Origem, &lote.EntidadeDestino, &lote.Status,
-				&lote.TotalLinhas, &lote.TotalValidas, &lote.TotalQuarentena, &lote.TotalEfetivadas,
-				&lote.Resumo, &lote.CriadoPor, &lote.CreatedAt, &lote.UpdatedAt)
+		var err error
+		lote, err = s.efetivarTx(ctx, tx, loteID, exec)
+		return err
 	})
+	return lote, err
+}
+
+// efetivarTx aplica os itens válidos do lote na transação recebida.
+func (s *Store) efetivarTx(ctx context.Context, tx pgx.Tx, loteID uuid.UUID, exec Executor) (Lote, error) {
+	var lote Lote
+	if err := tx.QueryRow(ctx, `
+		SELECT id, origem, entidade_destino, status, total_linhas, total_validas, total_quarentena, total_efetivadas, resumo, criado_por, created_at, updated_at
+		FROM public.importador_lotes WHERE id = $1 FOR UPDATE`, loteID).
+		Scan(&lote.ID, &lote.Origem, &lote.EntidadeDestino, &lote.Status,
+			&lote.TotalLinhas, &lote.TotalValidas, &lote.TotalQuarentena, &lote.TotalEfetivadas,
+			&lote.Resumo, &lote.CriadoPor, &lote.CreatedAt, &lote.UpdatedAt); err != nil {
+		if database.IsNoRows(err) {
+			return Lote{}, ErrNaoEncontrado
+		}
+		return Lote{}, fmt.Errorf("importador: obter lote: %w", err)
+	}
+	if exec == nil {
+		exec = s.executores[strings.ToLower(strings.TrimSpace(lote.EntidadeDestino))]
+	}
+	if exec == nil {
+		return Lote{}, fmt.Errorf("%w: nenhum executor registrado para efetivar a entidade %q", ErrInvalido, lote.EntidadeDestino)
+	}
+
+	rows, err := tx.Query(ctx, `
+		SELECT id, normalizado FROM public.importador_itens
+		WHERE lote_id = $1 AND status = $2
+		ORDER BY linha`, loteID, ItemValido)
+	if err != nil {
+		return Lote{}, fmt.Errorf("importador: listar válidos: %w", err)
+	}
+	type pendente struct {
+		id   uuid.UUID
+		norm map[string]any
+	}
+	var lista []pendente
+	for rows.Next() {
+		var pid uuid.UUID
+		var raw []byte
+		if err := rows.Scan(&pid, &raw); err != nil {
+			rows.Close()
+			return Lote{}, err
+		}
+		var m map[string]any
+		_ = json.Unmarshal(raw, &m)
+		lista = append(lista, pendente{id: pid, norm: m})
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return Lote{}, err
+	}
+
+	novos := 0
+	for _, p := range lista {
+		destID, err := exec(ctx, tx, lote.EntidadeDestino, p.norm)
+		if err != nil {
+			return Lote{}, err
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE public.importador_itens SET status = $2, destino_id = $3 WHERE id = $1`,
+			p.id, ItemEfetivado, destID); err != nil {
+			return Lote{}, err
+		}
+		novos++
+	}
+
+	err = tx.QueryRow(ctx, `
+		UPDATE public.importador_lotes
+		SET status = $2, total_efetivadas = total_efetivadas + $3, updated_at = now()
+		WHERE id = $1
+		RETURNING id, origem, entidade_destino, status, total_linhas, total_validas, total_quarentena, total_efetivadas, resumo, criado_por, created_at, updated_at`,
+		loteID, StatusEfetivado, novos).
+		Scan(&lote.ID, &lote.Origem, &lote.EntidadeDestino, &lote.Status,
+			&lote.TotalLinhas, &lote.TotalValidas, &lote.TotalQuarentena, &lote.TotalEfetivadas,
+			&lote.Resumo, &lote.CriadoPor, &lote.CreatedAt, &lote.UpdatedAt)
 	return lote, err
 }
 
 // ListarLotes devolve os lotes do cliente atual.
 func (s *Store) ListarLotes(ctx context.Context) ([]Lote, error) {
-	rows, err := s.pool.Query(ctx, `
+	rows, err := s.db.Query(ctx, `
 		SELECT id, origem, entidade_destino, status, total_linhas, total_validas, total_quarentena, total_efetivadas, resumo, criado_por, created_at, updated_at
 		FROM public.importador_lotes ORDER BY created_at DESC LIMIT 100`)
 	if err != nil {
@@ -401,7 +416,7 @@ func (s *Store) ListarLotes(ctx context.Context) ([]Lote, error) {
 // ObterLote busca um lote pelo ID.
 func (s *Store) ObterLote(ctx context.Context, id uuid.UUID) (Lote, error) {
 	var l Lote
-	err := s.pool.QueryRow(ctx, `
+	err := s.db.QueryRow(ctx, `
 		SELECT id, origem, entidade_destino, status, total_linhas, total_validas, total_quarentena, total_efetivadas, resumo, criado_por, created_at, updated_at
 		FROM public.importador_lotes WHERE id = $1`, id).
 		Scan(&l.ID, &l.Origem, &l.EntidadeDestino, &l.Status,
@@ -418,7 +433,7 @@ func (s *Store) ListarItens(ctx context.Context, loteID uuid.UUID, status string
 	if _, err := s.ObterLote(ctx, loteID); err != nil {
 		return nil, err
 	}
-	rows, err := s.pool.Query(ctx, `
+	rows, err := s.db.Query(ctx, `
 		SELECT id, lote_id, linha, chave_origem, payload, normalizado, status, motivo_quarentena, destino_id, created_at
 		FROM public.importador_itens
 		WHERE lote_id = $1 AND ($2 = '' OR status = $2)

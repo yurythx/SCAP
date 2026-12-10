@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/pessoas/domain"
@@ -156,5 +157,32 @@ func TestFalhasDoBanco(t *testing.T) {
 	}
 	if _, err := r.papeis(ctx, &dbtest.Seq{Queries: []dbtest.QueryResult{{Rows: dbtest.ErrRows()}}}, nil); err == nil {
 		t.Fatal("fim dos papéis")
+	}
+}
+
+type linhaOK struct{}
+
+func (linhaOK) Scan(...any) error { return nil }
+
+func TestFalhasNoMeioDoCaminho(t *testing.T) {
+	ctx := context.Background()
+	r := NewPostgresRepository()
+	p := pessoa(t, "Meio")
+	falha := dbtest.ExecResult{Err: dbtest.ErrInjected}
+	casos := map[string]error{
+		"endereço ao inserir":   r.Inserir(ctx, &dbtest.Seq{Execs: []dbtest.ExecResult{dbtest.OK, falha}}, p),
+		"limpar endereços":      r.Atualizar(ctx, &dbtest.Seq{Execs: []dbtest.ExecResult{dbtest.OK, falha}}, p),
+		"atualizar inexistente": r.Atualizar(ctx, &dbtest.Seq{Execs: []dbtest.ExecResult{{Tag: pgconn.NewCommandTag("UPDATE 0")}}}, p),
+	}
+	_, casos["consulta de endereços"] = r.Obter(ctx, &dbtest.Seq{Row: linhaOK{}}, p.ID)
+	_, casos["leitura de endereços"] = r.Obter(ctx, &dbtest.Seq{Row: linhaOK{}, Queries: []dbtest.QueryResult{{Rows: dbtest.BadRows()}}}, p.ID)
+	_, casos["papéis ao obter"] = r.Obter(ctx, &dbtest.Seq{Row: linhaOK{}, Queries: []dbtest.QueryResult{{Rows: dbtest.NoRows()}, {Err: dbtest.ErrInjected}}}, p.ID)
+	_, _, casos["consulta da busca"] = r.Buscar(ctx, &dbtest.Seq{Row: linhaOK{}}, domain.Filtro{}, pagination.New(1, 5, 100))
+	_, _, casos["leitura da busca"] = r.Buscar(ctx, &dbtest.Seq{Row: linhaOK{}, Queries: []dbtest.QueryResult{{Rows: dbtest.BadRows()}}}, domain.Filtro{}, pagination.New(1, 5, 100))
+	_, _, casos["papéis da busca"] = r.Buscar(ctx, &dbtest.Seq{Row: linhaOK{}, Queries: []dbtest.QueryResult{{Rows: dbtest.NoRows()}, {Err: dbtest.ErrInjected}}}, domain.Filtro{}, pagination.New(1, 5, 100))
+	for nome, err := range casos {
+		if err == nil {
+			t.Errorf("%s: erro engolido", nome)
+		}
 	}
 }

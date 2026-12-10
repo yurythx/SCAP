@@ -87,6 +87,9 @@ func TestVinculosEApontamentos(t *testing.T) {
 	if err := (domain.Apontamento{Horas: 25, Descricao: "ok"}).Validar(); err != domain.ErrApontamentoInvalido {
 		t.Fatalf("horas > 24: %v", err)
 	}
+	if err := (domain.Apontamento{Horas: 4, Descricao: "ok", DataApontamento: "2026-02-30"}).Validar(); err != domain.ErrApontamentoInvalido {
+		t.Fatal("data inexistente deve ser recusada")
+	}
 	if err := (domain.Apontamento{Horas: 4, Descricao: "  "}).Validar(); err != domain.ErrApontamentoInvalido {
 		t.Fatalf("descrição vazia: %v", err)
 	}

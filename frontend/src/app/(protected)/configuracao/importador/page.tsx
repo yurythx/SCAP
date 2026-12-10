@@ -46,7 +46,9 @@ const ENTIDADES_DESTINO = [
   { value: "frota_veiculos", label: "Frota — Veículos e Máquinas" },
 ];
 
-function parsePayload(raw: string): Array<{ chave_origem: string; dados: Record<string, unknown> }> {
+function parsePayload(
+  raw: string,
+): Array<{ chave_origem: string; dados: Record<string, unknown> }> {
   const trimmed = raw.trim();
   if (!trimmed) return [];
   if (trimmed.startsWith("[")) {
@@ -173,11 +175,7 @@ export default function ImportadorPage() {
               </div>
               <div className="flex flex-wrap gap-2">
                 {l.total_quarentena > 0 ? (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => setLoteQuarentenaId(l.id)}
-                  >
+                  <Button size="sm" variant="secondary" onClick={() => setLoteQuarentenaId(l.id)}>
                     <AlertTriangle className="mr-1 h-4 w-4" /> Ver quarentena ({l.total_quarentena})
                   </Button>
                 ) : null}
@@ -228,7 +226,7 @@ export default function ImportadorPage() {
             name="conteudo"
             rows={8}
             required
-            placeholder={'nome;documento;nascimento\nAna Silva;529.982.247-25;1990-05-01'}
+            placeholder={"nome;documento;nascimento\nAna Silva;529.982.247-25;1990-05-01"}
           />
           {erroParse ? <p className="text-sm text-red-600">{erroParse}</p> : null}
           <div className="flex justify-end gap-2">

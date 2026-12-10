@@ -177,7 +177,7 @@ func (h *Handlers) CriarTitulo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.svc.CriarTitulo(r.Context(), domain.Titulo{
-		EntidadeID: req.EntidadeID, PessoaID: req.PessoaID, Tipo: req.Tipo,
+		EntidadeID: req.EntidadeID, PessoaID: &req.PessoaID, Origem: "manual", Tipo: req.Tipo,
 		NumeroDocumento: req.NumeroDocumento, Descricao: req.Descricao,
 		ValorOriginal: req.ValorOriginal, DataEmissao: req.DataEmissao, DataVencimento: req.DataVencimento,
 	})

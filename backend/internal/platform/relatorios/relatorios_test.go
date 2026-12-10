@@ -21,6 +21,7 @@ func TestEngineRelatoriosCSVJSONEHistorico(t *testing.T) {
 		Modulo:    "plataforma",
 		Titulo:    "Resumo de teste",
 		Descricao: "Valida exportação CSV e JSON",
+		Permissao: "teste:read",
 		Colunas: []relatorios.Coluna{
 			{Chave: "codigo", Rotulo: "Código"},
 			{Chave: "nome", Rotulo: "Nome"},

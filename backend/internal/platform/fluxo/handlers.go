@@ -154,7 +154,7 @@ func (h *Handlers) ObterInstancia(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteError(w, r, h.logger, err)
 		return
 	}
-	out, err := h.store.ObterInstancia(r.Context(), h.store.pool, id)
+	out, err := h.store.ObterInstancia(r.Context(), h.store.db, id)
 	if err != nil {
 		h.fail(w, r, err)
 		return

@@ -1,0 +1,23 @@
+package domain
+
+import (
+	"context"
+
+	"github.com/google/uuid"
+
+	"github.com/yurythx/scap/internal/platform/database"
+)
+
+// Repository é a persistência do módulo. O serviço depende desta interface
+// (e não do repositório concreto) para que os testes injetem falhas em cada
+// chamada (scripts/genfault.py).
+type Repository interface {
+	CreateItem(ctx context.Context, db database.DBTX, it Item) (Item, error)
+	GetItemForUpdate(ctx context.Context, db database.DBTX, id uuid.UUID) (Item, error)
+	UpdateSaldoCusto(ctx context.Context, db database.DBTX, id uuid.UUID, saldo, custoMedio float64) error
+	ListItens(ctx context.Context, db database.DBTX) ([]Item, error)
+	CreateMovimentacao(ctx context.Context, db database.DBTX, m Movimentacao) (Movimentacao, error)
+	ListMovimentacoes(ctx context.Context, db database.DBTX, itemID *uuid.UUID) ([]Movimentacao, error)
+	CreateEPIEntrega(ctx context.Context, db database.DBTX, e EPIEntrega) (EPIEntrega, error)
+	ListEPIEntregas(ctx context.Context, db database.DBTX) ([]EPIEntrega, error)
+}

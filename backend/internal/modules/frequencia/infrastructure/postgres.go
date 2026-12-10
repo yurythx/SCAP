@@ -10,6 +10,7 @@ import (
 
 	"github.com/yurythx/scap/internal/modules/frequencia/domain"
 	"github.com/yurythx/scap/internal/platform/database"
+	"github.com/yurythx/scap/internal/platform/fuso"
 )
 
 type Repository struct{}
@@ -28,12 +29,14 @@ func mapErr(err error) error {
 		switch pgErr.Code {
 		case "23505":
 			return domain.ErrConflict
-		case "22P02", "23503", "23514":
+		case "22P02", "22007", "22008", "23503", "23514":
 			return domain.ErrInvalid
 		}
 	}
 	return err
 }
+
+var _ domain.Repository = (*Repository)(nil)
 
 func (r *Repository) CreateMarcacao(ctx context.Context, db database.DBTX, m domain.Marcacao) (domain.Marcacao, error) {
 	err := db.QueryRow(ctx, `
@@ -132,8 +135,8 @@ func (r *Repository) ListMarcacoesCompetencia(ctx context.Context, db database.D
 	rows, err := db.Query(ctx, `
 		SELECT id, vinculo_id, data_hora, tipo, origem, nsr, justificativa, created_at
 		FROM frequencia_marcacoes
-		WHERE vinculo_id = $1 AND to_char(data_hora AT TIME ZONE 'UTC', 'YYYY-MM') = $2
-		ORDER BY data_hora ASC`, vinculoID, competencia)
+		WHERE vinculo_id = $1 AND to_char(data_hora AT TIME ZONE $3, 'YYYY-MM') = $2
+		ORDER BY data_hora ASC`, vinculoID, competencia, fuso.Nome())
 	if err != nil {
 		return nil, mapErr(err)
 	}
@@ -208,4 +211,26 @@ func (r *Repository) HomologarEspelho(ctx context.Context, db database.DBTX, id 
 		return domain.Espelho{}, domain.ErrNotFound
 	}
 	return e, mapErr(err)
+}
+
+// GetEspelhoForUpdate trava o espelho para a homologação recalcular as horas.
+func (r *Repository) GetEspelhoForUpdate(ctx context.Context, db database.DBTX, id uuid.UUID) (domain.Espelho, error) {
+	var e domain.Espelho
+	err := db.QueryRow(ctx, `
+		SELECT id, vinculo_id, competencia, horas_previstas, horas_trabalhadas, horas_extras, horas_falta, status, homologado_por, homologado_em, created_at, updated_at
+		FROM frequencia_espelhos WHERE id = $1 FOR UPDATE`, id,
+	).Scan(&e.ID, &e.VinculoID, &e.Competencia, &e.HorasPrevistas, &e.HorasTrabalhadas, &e.HorasExtras, &e.HorasFalta, &e.Status, &e.HomologadoPor, &e.HomologadoEm, &e.CreatedAt, &e.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Espelho{}, domain.ErrNotFound
+	}
+	return e, mapErr(err)
+}
+
+// AtualizarHorasEspelho grava a apuração refeita (marcações e abonos atuais).
+func (r *Repository) AtualizarHorasEspelho(ctx context.Context, db database.DBTX, e domain.Espelho) error {
+	_, err := db.Exec(ctx, `
+		UPDATE frequencia_espelhos
+		SET horas_trabalhadas = $2, horas_extras = $3, horas_falta = $4, updated_at = now()
+		WHERE id = $1 AND status = 'aberto'`, e.ID, e.HorasTrabalhadas, e.HorasExtras, e.HorasFalta)
+	return mapErr(err)
 }

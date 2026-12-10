@@ -99,9 +99,19 @@ function CargoForm({ onDone }: { onDone: () => void }) {
         <Input id="cargo-cbo" name="cbo" label="CBO" placeholder="Ex.: 992225" />
       </div>
       <Input id="cargo-nome" name="nome" label="Nome do cargo *" required />
-      <Input id="cargo-salario" name="salario_base" label="Salário-base (R$)" type="number" step="0.01" min="0" defaultValue="0" />
+      <Input
+        id="cargo-salario"
+        name="salario_base"
+        label="Salário-base (R$)"
+        type="number"
+        step="0.01"
+        min="0"
+        defaultValue="0"
+      />
       <div className="flex justify-end gap-2 pt-2">
-        <Button type="submit" disabled={pending}>Salvar</Button>
+        <Button type="submit" disabled={pending}>
+          Salvar
+        </Button>
       </div>
     </form>
   );
@@ -166,7 +176,10 @@ function VinculoForm({
           name="pessoa_id"
           label="Pessoa *"
           options={[
-            { value: "", label: pessoas.length ? "Selecione uma pessoa..." : "Cadastre em /pessoas" },
+            {
+              value: "",
+              label: pessoas.length ? "Selecione uma pessoa..." : "Cadastre em /pessoas",
+            },
             ...pessoas.map((p) => ({ value: p.id, label: `${p.nome} (${p.documento})` })),
           ]}
           required
@@ -178,7 +191,10 @@ function VinculoForm({
           value={entidadeId}
           onChange={(e) => handleEntidadeChange(e.target.value)}
           options={[
-            { value: "", label: entidades.length ? "Selecione uma entidade..." : "Cadastre em Organização" },
+            {
+              value: "",
+              label: entidades.length ? "Selecione uma entidade..." : "Cadastre em Organização",
+            },
             ...entidades.map((e) => ({ value: e.id, label: `${e.sigla} — ${e.nome}` })),
           ]}
           required
@@ -221,11 +237,29 @@ function VinculoForm({
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <Input id="vinc-admissao" name="data_admissao" label="Admissão *" type="date" required />
-        <Input id="vinc-carga" name="carga_horaria_semanal" label="Carga (h/sem)" type="number" min="1" max="60" defaultValue="40" />
-        <Input id="vinc-salario" name="salario_mensal" label="Salário (R$)" type="number" step="0.01" min="0" defaultValue="0" />
+        <Input
+          id="vinc-carga"
+          name="carga_horaria_semanal"
+          label="Carga (h/sem)"
+          type="number"
+          min="1"
+          max="60"
+          defaultValue="40"
+        />
+        <Input
+          id="vinc-salario"
+          name="salario_mensal"
+          label="Salário (R$)"
+          type="number"
+          step="0.01"
+          min="0"
+          defaultValue="0"
+        />
       </div>
       <div className="flex justify-end gap-2 pt-2">
-        <Button type="submit" disabled={pending}>Salvar</Button>
+        <Button type="submit" disabled={pending}>
+          Salvar
+        </Button>
       </div>
     </form>
   );
@@ -258,7 +292,10 @@ function AfastamentoForm({ vinculos, onDone }: { vinculos: Vinculo[]; onDone: ()
         id="af-vinc"
         name="vinculo_id"
         label="Vínculo *"
-        options={vinculos.map((v) => ({ value: v.id, label: `Matrícula ${v.matricula} (${v.regime_trabalho.toUpperCase()})` }))}
+        options={vinculos.map((v) => ({
+          value: v.id,
+          label: `Matrícula ${v.matricula} (${v.regime_trabalho.toUpperCase()})`,
+        }))}
         required
       />
       <Select
@@ -272,7 +309,11 @@ function AfastamentoForm({ vinculos, onDone }: { vinculos: Vinculo[]; onDone: ()
         <Input id="af-fim" name="fim" label="Fim *" type="date" required />
       </div>
       <Input id="af-obs" name="observacao" label="Observação" />
-      <div className="flex justify-end"><Button type="submit" disabled={pending}>Solicitar</Button></div>
+      <div className="flex justify-end">
+        <Button type="submit" disabled={pending}>
+          Solicitar
+        </Button>
+      </div>
     </form>
   );
 }
@@ -331,33 +372,60 @@ export default function RHPage() {
       />
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Seções de RH">
-        <Button size="sm" variant={aba === "cargos" ? "primary" : "secondary"} role="tab" aria-selected={aba === "cargos"} onClick={() => setAba("cargos")}>
+        <Button
+          size="sm"
+          variant={aba === "cargos" ? "primary" : "secondary"}
+          role="tab"
+          aria-selected={aba === "cargos"}
+          onClick={() => setAba("cargos")}
+        >
           <Briefcase className="h-4 w-4" />
           Cargos ({cargos.length})
         </Button>
-        <Button size="sm" variant={aba === "vinculos" ? "primary" : "secondary"} role="tab" aria-selected={aba === "vinculos"} onClick={() => setAba("vinculos")}>
+        <Button
+          size="sm"
+          variant={aba === "vinculos" ? "primary" : "secondary"}
+          role="tab"
+          aria-selected={aba === "vinculos"}
+          onClick={() => setAba("vinculos")}
+        >
           <UserCheck className="h-4 w-4" />
           Vínculos ({vinculos.length})
         </Button>
-        <Button size="sm" variant={aba === "afastamentos" ? "primary" : "secondary"} role="tab" aria-selected={aba === "afastamentos"} onClick={() => setAba("afastamentos")}>
+        <Button
+          size="sm"
+          variant={aba === "afastamentos" ? "primary" : "secondary"}
+          role="tab"
+          aria-selected={aba === "afastamentos"}
+          onClick={() => setAba("afastamentos")}
+        >
           <CalendarCheck2 className="h-4 w-4" />
           Afastamentos ({afastamentos.length})
         </Button>
       </div>
 
       {aba === "cargos" && (
-        <DataState loading={cargosQ.isLoading} error={cargosQ.error} empty={cargos.length === 0} emptyTitle="Nenhum cargo cadastrado">
+        <DataState
+          loading={cargosQ.isLoading}
+          error={cargosQ.error}
+          empty={cargos.length === 0}
+          emptyTitle="Nenhum cargo cadastrado"
+        >
           <ul className="grid gap-3">
             {cargos.map((c) => (
               <li key={c.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div>
-                    <div className="font-medium">{c.codigo} — {c.nome}</div>
+                    <div className="font-medium">
+                      {c.codigo} — {c.nome}
+                    </div>
                     <div className="text-xs text-muted-foreground">
                       {c.cbo ? `CBO ${c.cbo} · ` : ""}Salário-base: {BRL.format(c.salario_base)}
                     </div>
                   </div>
-                  <Badge tone={c.ativo ? "success" : "neutral"}>{c.ativo ? "Ativo" : "Inativo"}</Badge>
+                  <Badge tone={c.ativo ? "success" : "neutral"}>
+                    {c.ativo ? "Ativo" : "Inativo"}
+                  </Badge>
                 </Card>
               </li>
             ))}
@@ -366,7 +434,12 @@ export default function RHPage() {
       )}
 
       {aba === "vinculos" && (
-        <DataState loading={vinculosQ.isLoading} error={vinculosQ.error} empty={vinculos.length === 0} emptyTitle="Nenhum vínculo cadastrado">
+        <DataState
+          loading={vinculosQ.isLoading}
+          error={vinculosQ.error}
+          empty={vinculos.length === 0}
+          emptyTitle="Nenhum vínculo cadastrado"
+        >
           <ul className="grid gap-3">
             {vinculos.map((v) => (
               <li key={v.id}>
@@ -374,7 +447,9 @@ export default function RHPage() {
                   <div>
                     <div className="font-medium">Matrícula {v.matricula}</div>
                     <div className="text-xs text-muted-foreground">
-                      {REGIME_TRABALHO[v.regime_trabalho] ?? v.regime_trabalho} · {v.regime_previdencia.toUpperCase()} · {v.carga_horaria_semanal}h/sem · {BRL.format(v.salario_mensal)} · Admissão {v.data_admissao}
+                      {REGIME_TRABALHO[v.regime_trabalho] ?? v.regime_trabalho} ·{" "}
+                      {v.regime_previdencia.toUpperCase()} · {v.carga_horaria_semanal}h/sem ·{" "}
+                      {BRL.format(v.salario_mensal)} · Admissão {v.data_admissao}
                     </div>
                   </div>
                   <Badge tone={v.situacao === "ativo" ? "success" : "warning"}>{v.situacao}</Badge>
@@ -386,23 +461,54 @@ export default function RHPage() {
       )}
 
       {aba === "afastamentos" && (
-        <DataState loading={afastQ.isLoading} error={afastQ.error} empty={afastamentos.length === 0} emptyTitle="Nenhum afastamento registrado">
+        <DataState
+          loading={afastQ.isLoading}
+          error={afastQ.error}
+          empty={afastamentos.length === 0}
+          emptyTitle="Nenhum afastamento registrado"
+        >
           <ul className="grid gap-3">
             {afastamentos.map((a) => (
               <li key={a.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
                   <div>
-                    <div className="font-medium">{AFASTAMENTO_TIPO[a.tipo] ?? a.tipo} · {a.inicio} a {a.fim}</div>
-                    {a.observacao ? <div className="text-xs text-muted-foreground">{a.observacao}</div> : null}
+                    <div className="font-medium">
+                      {AFASTAMENTO_TIPO[a.tipo] ?? a.tipo} · {a.inicio} a {a.fim}
+                    </div>
+                    {a.observacao ? (
+                      <div className="text-xs text-muted-foreground">{a.observacao}</div>
+                    ) : null}
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge tone={a.status === "aprovado" ? "success" : a.status === "recusado" ? "danger" : "warning"}>{a.status}</Badge>
+                    <Badge
+                      tone={
+                        a.status === "aprovado"
+                          ? "success"
+                          : a.status === "recusado"
+                            ? "danger"
+                            : "warning"
+                      }
+                    >
+                      {a.status}
+                    </Badge>
                     {canManage && a.status === "solicitado" ? (
                       <>
-                        <Button size="sm" variant="secondary" disabled={pending} aria-label={`Aprovar afastamento ${a.id}`} onClick={() => void decidir(a.id, "aprovado")}>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={pending}
+                          aria-label={`Aprovar afastamento ${a.id}`}
+                          onClick={() => void decidir(a.id, "aprovado")}
+                        >
                           <Check className="h-4 w-4" />
                         </Button>
-                        <Button size="sm" variant="secondary" disabled={pending} aria-label={`Recusar afastamento ${a.id}`} onClick={() => void decidir(a.id, "recusado")}>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={pending}
+                          aria-label={`Recusar afastamento ${a.id}`}
+                          onClick={() => void decidir(a.id, "recusado")}
+                        >
                           <X className="h-4 w-4" />
                         </Button>
                       </>
@@ -416,15 +522,38 @@ export default function RHPage() {
       )}
 
       <Dialog open={dialog === "cargo"} onClose={() => setDialog(null)} title="Novo cargo">
-        <CargoForm onDone={() => { setDialog(null); void cargosQ.mutate(); }} />
+        <CargoForm
+          onDone={() => {
+            setDialog(null);
+            void cargosQ.mutate();
+          }}
+        />
       </Dialog>
 
       <Dialog open={dialog === "vinculo"} onClose={() => setDialog(null)} title="Novo vínculo">
-        <VinculoForm cargos={cargos} pessoas={pessoas} entidades={entidades} onDone={() => { setDialog(null); void vinculosQ.mutate(); }} />
+        <VinculoForm
+          cargos={cargos}
+          pessoas={pessoas}
+          entidades={entidades}
+          onDone={() => {
+            setDialog(null);
+            void vinculosQ.mutate();
+          }}
+        />
       </Dialog>
 
-      <Dialog open={dialog === "afastamento"} onClose={() => setDialog(null)} title="Solicitar afastamento">
-        <AfastamentoForm vinculos={vinculos} onDone={() => { setDialog(null); void afastQ.mutate(); }} />
+      <Dialog
+        open={dialog === "afastamento"}
+        onClose={() => setDialog(null)}
+        title="Solicitar afastamento"
+      >
+        <AfastamentoForm
+          vinculos={vinculos}
+          onDone={() => {
+            setDialog(null);
+            void afastQ.mutate();
+          }}
+        />
       </Dialog>
     </div>
   );
