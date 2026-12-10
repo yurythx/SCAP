@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -138,21 +139,28 @@ func (s *Service) EntregarEPI(ctx context.Context, e domain.EPIEntrega) (domain.
 		if it.SaldoAtual < e.Quantidade {
 			return domain.ErrSaldoInsuficiente
 		}
-		if strings.TrimSpace(e.CANumero) == "" {
-			e.CANumero = it.CANumero
+		// NR-6: o CA e a validade vêm SEMPRE do cadastro do item (2ª auditoria,
+		// B8). Valor divergente enviado pelo cliente é recusado — não se pode
+		// "renovar" um CA vencido digitando outra data na entrega.
+		caItem := strings.TrimSpace(it.CANumero)
+		if caItem == "" {
+			return fmt.Errorf("%w: item EPI sem CA cadastrado", domain.ErrInvalid)
 		}
-		if strings.TrimSpace(e.CANumero) == "" {
-			return domain.ErrInvalid
+		if informado := strings.TrimSpace(e.CANumero); informado != "" && informado != caItem {
+			return fmt.Errorf("%w: CA informado difere do CA cadastrado no item", domain.ErrInvalid)
 		}
-		if e.CAValidade == nil {
-			e.CAValidade = it.CAValidade
+		if it.CAValidade == nil || strings.TrimSpace(*it.CAValidade) == "" {
+			return fmt.Errorf("%w: item EPI sem validade do CA cadastrada", domain.ErrInvalid)
 		}
-		if e.CAValidade != nil && strings.TrimSpace(*e.CAValidade) != "" {
-			valDate, err1 := time.Parse("2006-01-02", *e.CAValidade)
-			entDate, err2 := time.Parse("2006-01-02", e.DataEntrega)
-			if err1 != nil || err2 != nil || valDate.Before(entDate) {
-				return domain.ErrInvalid
-			}
+		if e.CAValidade != nil && strings.TrimSpace(*e.CAValidade) != "" && strings.TrimSpace(*e.CAValidade) != strings.TrimSpace(*it.CAValidade) {
+			return fmt.Errorf("%w: validade do CA informada difere do cadastro do item", domain.ErrInvalid)
+		}
+		e.CANumero = caItem
+		e.CAValidade = it.CAValidade
+		valDate, err1 := time.Parse("2006-01-02", *e.CAValidade)
+		entDate, err2 := time.Parse("2006-01-02", e.DataEntrega)
+		if err1 != nil || err2 != nil || valDate.Before(entDate) {
+			return fmt.Errorf("%w: CA vencido na data da entrega", domain.ErrInvalid)
 		}
 		if err := s.repo.UpdateSaldoCusto(ctx, tx, it.ID, it.SaldoAtual-e.Quantidade, it.CustoMedio); err != nil {
 			return err

@@ -41,7 +41,8 @@ type ContaContabil struct {
 type Titulo struct {
 	ID                  uuid.UUID  `json:"id"`
 	EntidadeID          uuid.UUID  `json:"entidade_id"`
-	PessoaID            uuid.UUID  `json:"pessoa_id"`
+	PessoaID            *uuid.UUID `json:"pessoa_id"`
+	Origem              string     `json:"origem"`
 	Tipo                string     `json:"tipo"`
 	NumeroDocumento     string     `json:"numero_documento,omitempty"`
 	Descricao           string     `json:"descricao"`

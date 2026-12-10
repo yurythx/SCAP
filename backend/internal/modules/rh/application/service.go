@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -14,6 +15,7 @@ import (
 	"github.com/yurythx/scap/internal/modules/rh/domain"
 	"github.com/yurythx/scap/internal/platform/audit"
 	"github.com/yurythx/scap/internal/platform/database"
+	"github.com/yurythx/scap/internal/platform/fuso"
 	"github.com/yurythx/scap/internal/platform/outbox"
 )
 
@@ -148,12 +150,18 @@ func (s *Service) DecidirAfastamento(ctx context.Context, id uuid.UUID, status, 
 			return err
 		}
 		if status == domain.AfastamentoAprovado {
-			novaSit := domain.SituacaoAfastado
-			if out.Tipo == "ferias" {
-				novaSit = domain.SituacaoFerias
-			}
-			if err := s.repo.UpdateVinculoSituacao(ctx, tx, out.VinculoID, novaSit); err != nil {
-				return err
+			// A situação só muda se o período já está em curso (fuso da
+			// instalação). Afastamento futuro não altera o vínculo agora
+			// (2ª auditoria, B1). TODO(auditoria-2): rotina diária que
+			// aplica início e devolve a 'ativo' ao fim do período.
+			if domain.PeriodoEmCurso(out.Inicio, out.Fim, fuso.Hoje(time.Now())) {
+				novaSit := domain.SituacaoAfastado
+				if out.Tipo == "ferias" {
+					novaSit = domain.SituacaoFerias
+				}
+				if err := s.repo.UpdateVinculoSituacao(ctx, tx, out.VinculoID, novaSit); err != nil {
+					return err
+				}
 			}
 			if s.portarias != nil {
 				vinc, err := s.repo.GetVinculo(ctx, tx, out.VinculoID)

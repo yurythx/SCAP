@@ -39,17 +39,36 @@ type GerarRequest struct {
 	Parametros map[string]string `json:"parametros"`
 }
 
-// Catalogo — GET /relatorios
-func (h *Handlers) Catalogo(w http.ResponseWriter, r *http.Request) {
-	httputil.WriteOK(w, h.engine.Catalogo())
+// pode diz se a identidade tem a permissão exigida pelo relatório.
+func pode(r *http.Request, def Definicao) bool {
+	id, ok := auth.IdentityFromContext(r.Context())
+	return ok && auth.HasPermission(id, auth.Permission(def.Permissao))
 }
 
-// Historico — GET /relatorios/historico
+// Catalogo — GET /relatorios: só os relatórios que o usuário pode gerar.
+func (h *Handlers) Catalogo(w http.ResponseWriter, r *http.Request) {
+	out := []Definicao{}
+	for _, d := range h.engine.Catalogo() {
+		if pode(r, d) {
+			out = append(out, d)
+		}
+	}
+	httputil.WriteOK(w, out)
+}
+
+// Historico — GET /relatorios/historico: só execuções de relatórios que o
+// usuário pode gerar.
 func (h *Handlers) Historico(w http.ResponseWriter, r *http.Request) {
-	out, err := h.engine.Historico(r.Context())
+	todas, err := h.engine.Historico(r.Context())
 	if err != nil {
 		httputil.WriteError(w, r, h.logger, err)
 		return
+	}
+	out := []Execucao{}
+	for _, ex := range todas {
+		if def, ok := h.engine.Disponivel(ex.Chave); ok && pode(r, def) {
+			out = append(out, ex)
+		}
 	}
 	httputil.WriteOK(w, out)
 }
@@ -59,6 +78,15 @@ func (h *Handlers) Gerar(w http.ResponseWriter, r *http.Request) {
 	var req GerarRequest
 	if err := httputil.Bind(w, r, &req); err != nil {
 		httputil.WriteError(w, r, h.logger, err)
+		return
+	}
+	def, ok := h.engine.Disponivel(chi.URLParam(r, "chave"))
+	if !ok {
+		httputil.WriteError(w, r, h.logger, apperrors.NotFound(ErrNaoEncontrado.Error()))
+		return
+	}
+	if !pode(r, def) {
+		httputil.WriteError(w, r, h.logger, apperrors.Forbidden("sem permissão para este relatório"))
 		return
 	}
 	var ator *uuid.UUID

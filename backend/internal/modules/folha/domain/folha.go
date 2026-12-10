@@ -102,6 +102,8 @@ type VinculoAtivo struct {
 	RegimeTrabalho    string
 	RegimePrevidencia string
 	SalarioMensal     float64
+	DataAdmissao      time.Time
+	DataDesligamento  *time.Time
 }
 
 // LancamentoManual representa uma rubrica lançada manualmente antes/durante o cálculo.
@@ -119,66 +121,6 @@ type LancamentoManual struct {
 // Round2 arredonda valores monetários para duas casas decimais.
 func Round2(v float64) float64 {
 	return math.Round(v*100) / 100
-}
-
-// CalcularPrevidencia calcula a contribuição previdenciária mensal:
-// - RGPS: tabela progressiva 2026 (7,5%, 9%, 12%, 14% até o teto de 8.157,41);
-// - RPPS: alíquota padrão de 14% (EC 103/2019) sobre a base previdenciária.
-func CalcularPrevidencia(base float64, regimePrevidencia string) float64 {
-	if base <= 0 {
-		return 0
-	}
-	if regimePrevidencia == "rpps" {
-		return Round2(base * 0.14)
-	}
-	type faixa struct {
-		limite   float64
-		aliquota float64
-	}
-	faixas := []faixa{
-		{1518.00, 0.075},
-		{2793.88, 0.09},
-		{4190.83, 0.12},
-		{8157.41, 0.14},
-	}
-	var total, anterior float64
-	for _, f := range faixas {
-		if base <= anterior {
-			break
-		}
-		topo := math.Min(base, f.limite)
-		total += (topo - anterior) * f.aliquota
-		anterior = f.limite
-	}
-	return Round2(total)
-}
-
-// CalcularIRRF calcula o Imposto de Renda Retido na Fonte sobre a base tributável
-// já deduzida a contribuição previdenciária oficial.
-func CalcularIRRF(baseTributavel, previdencia float64) (baseIRRF, valorIRRF float64) {
-	baseIRRF = Round2(baseTributavel - previdencia)
-	if baseIRRF <= 2259.20 {
-		if baseIRRF < 0 {
-			baseIRRF = 0
-		}
-		return baseIRRF, 0
-	}
-	var aliquota, deducao float64
-	switch {
-	case baseIRRF <= 2826.65:
-		aliquota, deducao = 0.075, 169.44
-	case baseIRRF <= 3751.05:
-		aliquota, deducao = 0.15, 381.44
-	case baseIRRF <= 4664.68:
-		aliquota, deducao = 0.225, 662.77
-	default:
-		aliquota, deducao = 0.275, 896.00
-	}
-	valor := Round2(baseIRRF*aliquota - deducao)
-	if valor < 0 {
-		valor = 0
-	}
-	return baseIRRF, valor
 }
 
 // CalcularFGTS calcula o encargo patronal de FGTS (8%) apenas para vínculos CLT.

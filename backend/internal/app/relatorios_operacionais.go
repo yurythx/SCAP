@@ -20,6 +20,7 @@ func registrarRelatoriosOperacionais(eng *relatorios.Engine, pool *pgxpool.Pool)
 	eng.Registrar(relatorios.Definicao{
 		Chave:     "rh.vinculos_ativos",
 		Modulo:    "rh",
+		Permissao: "rh:read",
 		Titulo:    "Quadro de Vínculos Funcionais",
 		Descricao: "Relação de vínculos ativos/férias com matrícula, pessoa, cargo, regime e remuneração.",
 		Colunas: []relatorios.Coluna{
@@ -37,6 +38,7 @@ func registrarRelatoriosOperacionais(eng *relatorios.Engine, pool *pgxpool.Pool)
 			FROM public.rh_vinculos v
 			JOIN public.pessoas p ON p.id = v.pessoa_id
 			JOIN public.rh_cargos c ON c.id = v.cargo_id
+			WHERE v.situacao IN ('ativo', 'ferias', 'afastado')
 			ORDER BY p.nome LIMIT 5000`)
 		if err != nil {
 			return nil, err
@@ -61,6 +63,7 @@ func registrarRelatoriosOperacionais(eng *relatorios.Engine, pool *pgxpool.Pool)
 	eng.Registrar(relatorios.Definicao{
 		Chave:     "almox.posicao_estoque",
 		Modulo:    "almoxarifado",
+		Permissao: "almoxarifado:read",
 		Titulo:    "Posição de Estoque e Custo Médio",
 		Descricao: "Itens de almoxarifado e EPIs com saldo atual, estoque mínimo e custo médio ponderado.",
 		Colunas: []relatorios.Coluna{
@@ -102,6 +105,7 @@ func registrarRelatoriosOperacionais(eng *relatorios.Engine, pool *pgxpool.Pool)
 	eng.Registrar(relatorios.Definicao{
 		Chave:     "frota.veiculos_ativos",
 		Modulo:    "frota",
+		Permissao: "frota:read",
 		Titulo:    "Frota de Veículos e Maquinário",
 		Descricao: "Relação de veículos e máquinas com placa, tipo, medidor atual e situação.",
 		Colunas: []relatorios.Coluna{
@@ -141,6 +145,7 @@ func registrarRelatoriosOperacionais(eng *relatorios.Engine, pool *pgxpool.Pool)
 	eng.Registrar(relatorios.Definicao{
 		Chave:     "oficina.ordens_servico",
 		Modulo:    "oficina",
+		Permissao: "oficina:read",
 		Titulo:    "Ordens de Serviço de Oficina",
 		Descricao: "Ordens de manutenção vinculadas à frota com status, abertura e custos acumulados.",
 		Colunas: []relatorios.Coluna{
@@ -180,6 +185,7 @@ func registrarRelatoriosOperacionais(eng *relatorios.Engine, pool *pgxpool.Pool)
 	eng.Registrar(relatorios.Definicao{
 		Chave:     "financeiro.titulos_abertos",
 		Modulo:    "financeiro",
+		Permissao: "financeiro:read",
 		Titulo:    "Títulos Financeiros a Pagar e Receber",
 		Descricao: "Relação de títulos em aberto ou parciais com pessoa, vencimento e saldo.",
 		Colunas: []relatorios.Coluna{
@@ -222,6 +228,7 @@ func registrarRelatoriosOperacionais(eng *relatorios.Engine, pool *pgxpool.Pool)
 	eng.Registrar(relatorios.Definicao{
 		Chave:     "folha.resumo_competencias",
 		Modulo:    "folha",
+		Permissao: "folha:read",
 		Titulo:    "Resumo de Competências da Folha",
 		Descricao: "Totais consolidados (bruto, descontos, líquido e FGTS) por competência.",
 		Colunas: []relatorios.Coluna{

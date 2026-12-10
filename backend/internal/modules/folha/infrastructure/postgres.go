@@ -1,6 +1,8 @@
 package infrastructure
 
 import (
+	"time"
+
 	"context"
 	"errors"
 
@@ -121,13 +123,21 @@ func (r *Repository) GetCompetenciaForUpdate(ctx context.Context, tx pgx.Tx, id 
 	return out, err
 }
 
-func (r *Repository) ListVinculosAtivos(ctx context.Context, tx pgx.Tx, entidadeID uuid.UUID) ([]domain.VinculoAtivo, error) {
+// ListVinculosAtivos devolve os vínculos com dias a pagar na competência:
+// admitidos até o último dia do mês e não desligados antes do 1º dia,
+// qualquer que seja a situação momentânea (férias e afastamentos
+// continuam na folha; 2ª auditoria, B1).
+func (r *Repository) ListVinculosAtivos(ctx context.Context, tx pgx.Tx, entidadeID uuid.UUID, inicio, fim time.Time) ([]domain.VinculoAtivo, error) {
 	rows, err := tx.Query(ctx, `
-		SELECT v.id, v.pessoa_id, v.matricula, p.nome, v.regime_trabalho, v.regime_previdencia, v.salario_mensal::float8
+		SELECT v.id, v.pessoa_id, v.matricula, p.nome, v.regime_trabalho, v.regime_previdencia, v.salario_mensal::float8,
+		       v.data_admissao, v.data_desligamento
 		FROM rh_vinculos v
 		JOIN pessoas p ON p.id = v.pessoa_id
-		WHERE v.entidade_id = $1 AND v.situacao IN ('ativo', 'ferias')
-		ORDER BY v.matricula`, entidadeID)
+		WHERE v.entidade_id = $1
+		  AND v.data_admissao <= $3
+		  AND (v.data_desligamento IS NULL OR v.data_desligamento >= $2)
+		  AND (v.situacao <> 'desligado' OR v.data_desligamento IS NOT NULL)
+		ORDER BY v.matricula`, entidadeID, inicio, fim)
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +146,7 @@ func (r *Repository) ListVinculosAtivos(ctx context.Context, tx pgx.Tx, entidade
 	for rows.Next() {
 		var x domain.VinculoAtivo
 		if err := rows.Scan(&x.VinculoID, &x.PessoaID, &x.Matricula, &x.PessoaNome,
-			&x.RegimeTrabalho, &x.RegimePrevidencia, &x.SalarioMensal); err != nil {
+			&x.RegimeTrabalho, &x.RegimePrevidencia, &x.SalarioMensal, &x.DataAdmissao, &x.DataDesligamento); err != nil {
 			return nil, err
 		}
 		out = append(out, x)
@@ -356,4 +366,11 @@ func (r *Repository) ListEventosESocial(ctx context.Context, pool *pgxpool.Pool,
 		out = append(out, x)
 	}
 	return out, rows.Err()
+}
+
+// RemoverContrachequesFora apaga contracheques de um recálculo anterior
+// cujos vínculos não têm mais dias a pagar na competência.
+func (r *Repository) RemoverContrachequesFora(ctx context.Context, tx pgx.Tx, compID uuid.UUID, manter []uuid.UUID) error {
+	_, err := tx.Exec(ctx, `DELETE FROM folha_contracheques WHERE competencia_id = $1 AND NOT (vinculo_id = ANY($2))`, compID, manter)
+	return err
 }

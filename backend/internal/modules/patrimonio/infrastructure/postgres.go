@@ -114,3 +114,16 @@ func (r *Repository) ListMovimentacoes(ctx context.Context, db database.DBTX, be
 	}
 	return out, mapErr(rows.Err())
 }
+
+// DepreciacaoNoMes informa se o bem já tem quota de depreciação lançada no
+// mês de dataMov. O chamador mantém o bem travado (FOR UPDATE).
+func (r *Repository) DepreciacaoNoMes(ctx context.Context, db database.DBTX, bemID uuid.UUID, dataMov string) (bool, error) {
+	var ok bool
+	err := db.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM patrimonio_movimentacoes
+			WHERE bem_id = $1 AND tipo = 'depreciacao'
+			  AND date_trunc('month', data_movimento) = date_trunc('month', $2::date)
+		)`, bemID, dataMov).Scan(&ok)
+	return ok, err
+}

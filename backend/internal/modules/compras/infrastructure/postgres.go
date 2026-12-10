@@ -201,3 +201,39 @@ func (r *Repository) ListMedicoes(ctx context.Context, db database.DBTX, ordemID
 	}
 	return out, mapErr(rows.Err())
 }
+
+// CotacaoDoFornecedor devolve a menor cotação do fornecedor na requisição
+// e se ela já é a vencedora.
+func (r *Repository) CotacaoDoFornecedor(ctx context.Context, db database.DBTX, reqID, fornID uuid.UUID) (uuid.UUID, float64, error) {
+	var id uuid.UUID
+	var valor float64
+	err := db.QueryRow(ctx, `
+		SELECT id, valor_total::float8 FROM compras_cotacoes
+		WHERE requisicao_id = $1 AND fornecedor_pessoa_id = $2
+		ORDER BY valor_total ASC, created_at ASC LIMIT 1`, reqID, fornID).Scan(&id, &valor)
+	return id, valor, mapErr(err)
+}
+
+// OutraVencedora informa se outra cotação (de outro fornecedor) já venceu.
+func (r *Repository) OutraVencedora(ctx context.Context, db database.DBTX, reqID, fornID uuid.UUID) (bool, error) {
+	var existe bool
+	err := db.QueryRow(ctx, `
+		SELECT EXISTS (SELECT 1 FROM compras_cotacoes
+		WHERE requisicao_id = $1 AND vencedora AND fornecedor_pessoa_id <> $2)`, reqID, fornID).Scan(&existe)
+	return existe, mapErr(err)
+}
+
+// MarcarVencedora marca a cotação como vencedora da requisição.
+func (r *Repository) MarcarVencedora(ctx context.Context, db database.DBTX, cotacaoID uuid.UUID) error {
+	_, err := db.Exec(ctx, `UPDATE compras_cotacoes SET vencedora = true WHERE id = $1`, cotacaoID)
+	return mapErr(err)
+}
+
+// SomaOrdensAtivas soma as ordens não canceladas da requisição.
+func (r *Repository) SomaOrdensAtivas(ctx context.Context, db database.DBTX, reqID uuid.UUID) (float64, error) {
+	var soma float64
+	err := db.QueryRow(ctx, `
+		SELECT COALESCE(SUM(valor_total), 0)::float8 FROM compras_ordens
+		WHERE requisicao_id = $1 AND status <> 'cancelada'`, reqID).Scan(&soma)
+	return soma, mapErr(err)
+}

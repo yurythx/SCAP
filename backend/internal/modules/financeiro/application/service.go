@@ -18,6 +18,7 @@ import (
 	"github.com/yurythx/scap/internal/modules/financeiro/infrastructure"
 	"github.com/yurythx/scap/internal/platform/audit"
 	"github.com/yurythx/scap/internal/platform/database"
+	"github.com/yurythx/scap/internal/platform/fuso"
 	"github.com/yurythx/scap/internal/platform/outbox"
 )
 
@@ -233,7 +234,8 @@ func (s *Service) HandleComprasMedicaoEvent(ctx context.Context, ev events.Event
 	venc := time.Now().UTC().AddDate(0, 0, 30).Format("2006-01-02")
 	_, err = s.CriarTitulo(ctx, domain.Titulo{
 		EntidadeID:          entID,
-		PessoaID:            fornID,
+		PessoaID:            &fornID,
+		Origem:              "compras",
 		Tipo:                "pagar",
 		NumeroDocumento:     p.NotaFiscal,
 		Descricao:           "Medição de ordem de fornecimento (Compras)",
@@ -256,10 +258,18 @@ type folhaFechadaEvent struct {
 	Tipo          string  `json:"tipo"`
 	TotalLiquido  float64 `json:"total_liquido"`
 	TotalFGTS     float64 `json:"total_fgts"`
+	TotalPrevRGPS float64 `json:"total_prev_rgps"`
+	TotalPrevRPPS float64 `json:"total_prev_rpps"`
+	TotalIRRF     float64 `json:"total_irrf"`
 }
 
-// HandleFolhaFechadaEvent consome folha.competencia.fechada e gera de forma
-// idempotente o título a pagar da folha líquida na tesouraria.
+// HandleFolhaFechadaEvent consome folha.competencia.fechada e gera, de forma
+// idempotente (referência = competência, uma por origem), os títulos a
+// pagar da folha: líquido dos servidores e os recolhimentos retidos
+// (previdência RGPS/RPPS, IRRF) e o FGTS. Sem "pessoa" fictícia: o credor
+// fica nulo e a descrição diz a quem se paga (2ª auditoria, B3/B4).
+// TODO(auditoria-2): contribuição patronal (INSS/RAT/terceiros e RPPS
+// patronal) ainda não é calculada pela folha.
 func (s *Service) HandleFolhaFechadaEvent(ctx context.Context, ev events.Event) error {
 	var p folhaFechadaEvent
 	if err := json.Unmarshal(ev.Payload, &p); err != nil {
@@ -267,28 +277,49 @@ func (s *Service) HandleFolhaFechadaEvent(ctx context.Context, ev events.Event) 
 	}
 	compID, err1 := uuid.Parse(p.CompetenciaID)
 	entID, err2 := uuid.Parse(p.EntidadeID)
-	if err1 != nil || err2 != nil || p.TotalLiquido <= 0 {
+	if err1 != nil || err2 != nil {
 		return nil
 	}
-	pessoaID, err := s.repo.EnsurePessoaFolha(ctx, s.pool, entID)
-	if err != nil {
-		return err
+	hoje := fuso.Hoje(time.Now())
+	emissao := hoje.Format("2006-01-02")
+	// Recolhimentos (DCTFWeb, FGTS Digital): dia 20 do mês seguinte à competência.
+	mes := p.Mes
+	if mes > 12 {
+		mes = 12
 	}
-	hoje := time.Now().UTC().Format("2006-01-02")
-	venc := time.Now().UTC().AddDate(0, 0, 5).Format("2006-01-02")
-	_, err = s.CriarTitulo(ctx, domain.Titulo{
-		EntidadeID:          entID,
-		PessoaID:            pessoaID,
-		Tipo:                "pagar",
-		NumeroDocumento:     fmt.Sprintf("FOLHA-%04d-%02d", p.Ano, p.Mes),
-		Descricao:           fmt.Sprintf("Folha de pagamento %02d/%04d (%s)", p.Mes, p.Ano, p.Tipo),
-		ValorOriginal:       p.TotalLiquido,
-		DataEmissao:         hoje,
-		DataVencimento:      venc,
-		ReferenciaExternaID: &compID,
-	})
-	if errors.Is(err, domain.ErrConflict) {
-		return nil
+	recolhe := time.Date(p.Ano, time.Month(mes)+1, 20, 0, 0, 0, 0, hoje.Location())
+	if recolhe.Before(hoje) {
+		recolhe = hoje
 	}
-	return err
+	ref := fmt.Sprintf("%02d/%04d", p.Mes, p.Ano)
+	titulos := []struct {
+		origem, doc, desc, venc string
+		valor                   float64
+	}{
+		{"folha_liquido", "FOLHA-" + ref, "Folha de pagamento " + ref + " (" + p.Tipo + ") — líquido dos servidores", hoje.AddDate(0, 0, 5).Format("2006-01-02"), p.TotalLiquido},
+		{"folha_prev_rgps", "INSS-" + ref, "Contribuição previdenciária retida (RGPS/INSS) " + ref + " — Receita Federal (DCTFWeb)", recolhe.Format("2006-01-02"), p.TotalPrevRGPS},
+		{"folha_prev_rpps", "RPPS-" + ref, "Contribuição previdenciária retida (RPPS) " + ref + " — unidade gestora do RPPS", recolhe.Format("2006-01-02"), p.TotalPrevRPPS},
+		{"folha_irrf", "IRRF-" + ref, "IRRF retido na folha " + ref + " — Receita Federal", recolhe.Format("2006-01-02"), p.TotalIRRF},
+		{"folha_fgts", "FGTS-" + ref, "FGTS mensal " + ref + " — FGTS Digital", recolhe.Format("2006-01-02"), p.TotalFGTS},
+	}
+	for _, t := range titulos {
+		if t.valor <= 0 {
+			continue
+		}
+		_, err := s.CriarTitulo(ctx, domain.Titulo{
+			EntidadeID:          entID,
+			Tipo:                "pagar",
+			Origem:              t.origem,
+			NumeroDocumento:     t.doc,
+			Descricao:           t.desc,
+			ValorOriginal:       t.valor,
+			DataEmissao:         emissao,
+			DataVencimento:      t.venc,
+			ReferenciaExternaID: &compID,
+		})
+		if err != nil && !errors.Is(err, domain.ErrConflict) {
+			return err
+		}
+	}
+	return nil
 }

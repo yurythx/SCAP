@@ -45,7 +45,19 @@ interface Titulo {
   valor_pago: number;
   data_vencimento: string;
   status: string;
+  origem?: string;
 }
+
+// Títulos gerados por outros módulos (o credor fica na descrição: Receita
+// Federal, RPPS, FGTS Digital, servidores).
+const ORIGEM_TITULO: Record<string, string> = {
+  compras: "Compras (medição)",
+  folha_liquido: "Folha — líquido",
+  folha_prev_rgps: "Folha — INSS retido",
+  folha_prev_rpps: "Folha — RPPS retido",
+  folha_irrf: "Folha — IRRF retido",
+  folha_fgts: "Folha — FGTS",
+};
 
 interface Lancamento {
   id: string;
@@ -248,6 +260,7 @@ export default function FinanceiroPage() {
                     <div className="text-xs text-muted-foreground">
                       Venc.: {t.data_vencimento} · Original: {BRL.format(t.valor_original)} · Pago: {BRL.format(t.valor_pago)}
                       {t.numero_documento ? ` · Doc. ${t.numero_documento}` : ""}
+                      {t.origem && ORIGEM_TITULO[t.origem] ? ` · Origem: ${ORIGEM_TITULO[t.origem]}` : ""}
                     </div>
                   </div>
                   <div className="flex items-center gap-2">

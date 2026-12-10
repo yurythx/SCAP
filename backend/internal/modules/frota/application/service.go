@@ -77,17 +77,43 @@ func (s *Service) ListMotoristas(ctx context.Context) ([]domain.Motorista, error
 	return s.repo.ListMotoristas(ctx, s.pool)
 }
 
+// categoriasCNH interpreta a categoria da CNH (CTB art. 143): "A" habilita
+// motocicleta; B < C < D < E é cumulativo para veículos de 4+ rodas; "ACC"
+// (ciclomotor) não habilita motocicleta nem nada mais. Letras desconhecidas
+// tornam a categoria inválida (2ª auditoria, C3: antes "ACC" contava como C).
+func categoriasCNH(categoria string) (moto bool, nivel int, ok bool) {
+	cat := strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(categoria), " ", ""))
+	cat = strings.ReplaceAll(cat, "ACC", "")
+	for _, r := range cat {
+		switch r {
+		case 'A':
+			moto = true
+		case 'B', 'C', 'D', 'E':
+			if n := int(r-'B') + 1; n > nivel {
+				nivel = n
+			}
+		case '/', ',', '-':
+		default:
+			return false, 0, false
+		}
+	}
+	return moto, nivel, true
+}
+
 func cnhCompativel(tipoVeiculo, categoria string) bool {
-	cat := strings.ToUpper(strings.TrimSpace(categoria))
+	moto, nivel, ok := categoriasCNH(categoria)
+	if !ok {
+		return false
+	}
 	switch tipoVeiculo {
 	case "caminhao", "maquina_pesada":
-		return strings.ContainsAny(cat, "CDE")
+		return nivel >= 2 // C
 	case "onibus":
-		return strings.ContainsAny(cat, "DE")
+		return nivel >= 3 // D
 	case "moto":
-		return strings.Contains(cat, "A")
+		return moto
 	default:
-		return strings.ContainsAny(cat, "BCDE")
+		return nivel >= 1 // B
 	}
 }
 

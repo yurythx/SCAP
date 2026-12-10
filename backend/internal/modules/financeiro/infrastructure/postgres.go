@@ -3,7 +3,6 @@ package infrastructure
 import (
 	"context"
 	"errors"
-	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -119,26 +118,26 @@ func (r *Repository) ContaAceitaLancamento(ctx context.Context, db database.DBTX
 
 func (r *Repository) CreateTitulo(ctx context.Context, db database.DBTX, t domain.Titulo) (domain.Titulo, error) {
 	err := db.QueryRow(ctx, `
-		INSERT INTO fin_titulos (entidade_id, pessoa_id, tipo, numero_documento, descricao, valor_original, data_emissao, data_vencimento, referencia_externa_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7::date, $8::date, $9)
-		RETURNING id, entidade_id, pessoa_id, tipo, numero_documento, descricao, valor_original, valor_pago, to_char(data_emissao, 'YYYY-MM-DD'), to_char(data_vencimento, 'YYYY-MM-DD'), status, referencia_externa_id, created_at, updated_at`,
-		t.EntidadeID, t.PessoaID, t.Tipo, t.NumeroDocumento, t.Descricao, t.ValorOriginal, t.DataEmissao, t.DataVencimento, t.ReferenciaExternaID,
-	).Scan(&t.ID, &t.EntidadeID, &t.PessoaID, &t.Tipo, &t.NumeroDocumento, &t.Descricao, &t.ValorOriginal, &t.ValorPago, &t.DataEmissao, &t.DataVencimento, &t.Status, &t.ReferenciaExternaID, &t.CreatedAt, &t.UpdatedAt)
+		INSERT INTO fin_titulos (entidade_id, pessoa_id, tipo, numero_documento, descricao, valor_original, data_emissao, data_vencimento, referencia_externa_id, origem)
+		VALUES ($1, $2, $3, $4, $5, $6, $7::date, $8::date, $9, $10)
+		RETURNING id, entidade_id, pessoa_id, tipo, numero_documento, descricao, valor_original, valor_pago, to_char(data_emissao, 'YYYY-MM-DD'), to_char(data_vencimento, 'YYYY-MM-DD'), status, referencia_externa_id, origem, created_at, updated_at`,
+		t.EntidadeID, t.PessoaID, t.Tipo, t.NumeroDocumento, t.Descricao, t.ValorOriginal, t.DataEmissao, t.DataVencimento, t.ReferenciaExternaID, t.Origem,
+	).Scan(&t.ID, &t.EntidadeID, &t.PessoaID, &t.Tipo, &t.NumeroDocumento, &t.Descricao, &t.ValorOriginal, &t.ValorPago, &t.DataEmissao, &t.DataVencimento, &t.Status, &t.ReferenciaExternaID, &t.Origem, &t.CreatedAt, &t.UpdatedAt)
 	return t, mapErr(err)
 }
 
 func (r *Repository) GetTituloForUpdate(ctx context.Context, db database.DBTX, id uuid.UUID) (domain.Titulo, error) {
 	var t domain.Titulo
 	err := db.QueryRow(ctx, `
-		SELECT id, entidade_id, pessoa_id, tipo, numero_documento, descricao, valor_original, valor_pago, to_char(data_emissao, 'YYYY-MM-DD'), to_char(data_vencimento, 'YYYY-MM-DD'), status, referencia_externa_id, created_at, updated_at
+		SELECT id, entidade_id, pessoa_id, tipo, numero_documento, descricao, valor_original, valor_pago, to_char(data_emissao, 'YYYY-MM-DD'), to_char(data_vencimento, 'YYYY-MM-DD'), status, referencia_externa_id, origem, created_at, updated_at
 		FROM fin_titulos WHERE id = $1 FOR UPDATE`, id,
-	).Scan(&t.ID, &t.EntidadeID, &t.PessoaID, &t.Tipo, &t.NumeroDocumento, &t.Descricao, &t.ValorOriginal, &t.ValorPago, &t.DataEmissao, &t.DataVencimento, &t.Status, &t.ReferenciaExternaID, &t.CreatedAt, &t.UpdatedAt)
+	).Scan(&t.ID, &t.EntidadeID, &t.PessoaID, &t.Tipo, &t.NumeroDocumento, &t.Descricao, &t.ValorOriginal, &t.ValorPago, &t.DataEmissao, &t.DataVencimento, &t.Status, &t.ReferenciaExternaID, &t.Origem, &t.CreatedAt, &t.UpdatedAt)
 	return t, mapErr(err)
 }
 
 func (r *Repository) ListTitulos(ctx context.Context, db database.DBTX) ([]domain.Titulo, error) {
 	rows, err := db.Query(ctx, `
-		SELECT id, entidade_id, pessoa_id, tipo, numero_documento, descricao, valor_original, valor_pago, to_char(data_emissao, 'YYYY-MM-DD'), to_char(data_vencimento, 'YYYY-MM-DD'), status, referencia_externa_id, created_at, updated_at
+		SELECT id, entidade_id, pessoa_id, tipo, numero_documento, descricao, valor_original, valor_pago, to_char(data_emissao, 'YYYY-MM-DD'), to_char(data_vencimento, 'YYYY-MM-DD'), status, referencia_externa_id, origem, created_at, updated_at
 		FROM fin_titulos ORDER BY data_vencimento ASC LIMIT 200`)
 	if err != nil {
 		return nil, mapErr(err)
@@ -147,7 +146,7 @@ func (r *Repository) ListTitulos(ctx context.Context, db database.DBTX) ([]domai
 	out := []domain.Titulo{}
 	for rows.Next() {
 		var t domain.Titulo
-		if err := rows.Scan(&t.ID, &t.EntidadeID, &t.PessoaID, &t.Tipo, &t.NumeroDocumento, &t.Descricao, &t.ValorOriginal, &t.ValorPago, &t.DataEmissao, &t.DataVencimento, &t.Status, &t.ReferenciaExternaID, &t.CreatedAt, &t.UpdatedAt); err != nil {
+		if err := rows.Scan(&t.ID, &t.EntidadeID, &t.PessoaID, &t.Tipo, &t.NumeroDocumento, &t.Descricao, &t.ValorOriginal, &t.ValorPago, &t.DataEmissao, &t.DataVencimento, &t.Status, &t.ReferenciaExternaID, &t.Origem, &t.CreatedAt, &t.UpdatedAt); err != nil {
 			return nil, mapErr(err)
 		}
 		out = append(out, t)
@@ -219,15 +218,4 @@ func (r *Repository) LookupOrdemEntidade(ctx context.Context, db database.DBTX, 
 		JOIN compras_requisicoes r ON r.id = o.requisicao_id
 		WHERE o.id = $1`, ordemID).Scan(&entID)
 	return entID, mapErr(err)
-}
-
-func (r *Repository) EnsurePessoaFolha(ctx context.Context, db database.DBTX, entidadeID uuid.UUID) (uuid.UUID, error) {
-	var id uuid.UUID
-	doc := "FOLHA" + strings.ToUpper(strings.ReplaceAll(entidadeID.String(), "-", ""))[:12]
-	err := db.QueryRow(ctx, `
-		INSERT INTO pessoas (tipo, documento_tipo, documento, nome)
-		VALUES ('fisica', 'estrangeiro', $1, 'Folha de Pagamento (Crédito em Conta)')
-		ON CONFLICT (cliente_id, documento_tipo, documento) DO UPDATE SET nome = EXCLUDED.nome
-		RETURNING id`, doc).Scan(&id)
-	return id, mapErr(err)
 }

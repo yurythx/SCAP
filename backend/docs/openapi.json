@@ -8806,8 +8806,12 @@
           "numero_documento": {
             "type": "string"
           },
+          "origem": {
+            "type": "string"
+          },
           "pessoa_id": {
             "format": "uuid",
+            "nullable": true,
             "type": "string"
           },
           "referencia_externa_id": {
@@ -8838,6 +8842,7 @@
           "descricao",
           "entidade_id",
           "id",
+          "origem",
           "pessoa_id",
           "status",
           "tipo",
@@ -17271,6 +17276,9 @@
           "modulo": {
             "type": "string"
           },
+          "permissao": {
+            "type": "string"
+          },
           "titulo": {
             "type": "string"
           }
@@ -17281,6 +17289,7 @@
           "descricao",
           "formatos",
           "modulo",
+          "permissao",
           "titulo"
         ],
         "type": "object",

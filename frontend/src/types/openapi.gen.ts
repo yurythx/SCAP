@@ -11601,8 +11601,9 @@ export interface components {
             /** Format: uuid */
             id: string;
             numero_documento?: string;
+            origem: string;
             /** Format: uuid */
-            pessoa_id: string;
+            pessoa_id: string | null;
             /** Format: uuid */
             referencia_externa_id?: string;
             status: string;
@@ -14097,6 +14098,7 @@ export interface components {
             descricao: string;
             formatos: string[];
             modulo: string;
+            permissao: string;
             titulo: string;
         };
         RelatoriosExecucao: {

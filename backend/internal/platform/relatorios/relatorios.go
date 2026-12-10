@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -43,6 +44,10 @@ type Definicao struct {
 	Descricao string   `json:"descricao"`
 	Colunas   []Coluna `json:"colunas"`
 	Formatos  []string `json:"formatos"`
+	// Permissao exigida para ver, gerar e consultar o histórico do
+	// relatório (ex.: "rh:read"). Obrigatória: relatório expõe dados de
+	// negócio e não pode herdar só o "estar autenticado".
+	Permissao string `json:"permissao"`
 }
 
 // Execucao registra uma geração de relatório no histórico.
@@ -77,6 +82,31 @@ type Engine struct {
 	pool *pgxpool.Pool
 	mu   sync.RWMutex
 	regs map[string]registro
+	// moduloAtivo diz se o módulo dono do relatório está ligado (Kernel).
+	// Nil = todos ativos (testes unitários).
+	moduloAtivo func(modulo string) bool
+}
+
+// ComModulos liga o motor ao estado dos módulos: relatório de módulo
+// desligado some do catálogo e não é gerado.
+func (e *Engine) ComModulos(fn func(modulo string) bool) {
+	e.mu.Lock()
+	e.moduloAtivo = fn
+	e.mu.Unlock()
+}
+
+// Disponivel informa se o relatório existe e o módulo dono está ativo.
+func (e *Engine) Disponivel(chave string) (Definicao, bool) {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	reg, ok := e.regs[chave]
+	if !ok {
+		return Definicao{}, false
+	}
+	if e.moduloAtivo != nil && !e.moduloAtivo(reg.def.Modulo) {
+		return Definicao{}, false
+	}
+	return reg.def, true
 }
 
 // NewEngine cria o motor de relatórios.
@@ -86,6 +116,9 @@ func NewEngine(pool *pgxpool.Pool) *Engine {
 
 // Registrar adiciona um relatório ao catálogo da plataforma.
 func (e *Engine) Registrar(def Definicao, fn GeradorFunc) {
+	if strings.TrimSpace(def.Permissao) == "" {
+		panic("relatorios: relatório " + def.Chave + " registrado sem Permissao")
+	}
 	if len(def.Formatos) == 0 {
 		def.Formatos = []string{FormatoCSV, FormatoJSON}
 	}
@@ -100,6 +133,9 @@ func (e *Engine) Catalogo() []Definicao {
 	defer e.mu.RUnlock()
 	out := make([]Definicao, 0, len(e.regs))
 	for _, r := range e.regs {
+		if e.moduloAtivo != nil && !e.moduloAtivo(r.def.Modulo) {
+			continue
+		}
 		out = append(out, r.def)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Chave < out[j].Chave })
@@ -114,12 +150,12 @@ func (e *Engine) Gerar(ctx context.Context, chave, formato string, params map[st
 	if formato != FormatoCSV && formato != FormatoJSON {
 		return Resultado{}, ErrFormatoInvalido
 	}
-	e.mu.RLock()
-	reg, ok := e.regs[chave]
-	e.mu.RUnlock()
-	if !ok {
+	if _, ok := e.Disponivel(chave); !ok {
 		return Resultado{}, ErrNaoEncontrado
 	}
+	e.mu.RLock()
+	reg := e.regs[chave]
+	e.mu.RUnlock()
 
 	linhas, err := reg.fn(ctx, params)
 	if err != nil {

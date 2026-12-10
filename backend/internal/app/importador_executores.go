@@ -2,12 +2,15 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	rhdomain "github.com/yurythx/scap/internal/modules/rh/domain"
 	"github.com/yurythx/scap/internal/platform/importador"
 )
 
@@ -98,11 +101,21 @@ func registrarExecutoresImportador(store *importador.Store) {
 		}
 		ehEPI := boolField(m, "eh_epi") || cat == "epi"
 		ca := strField(m, "ca_numero")
+		if ehEPI && ca == "" {
+			return "", fmt.Errorf("%w: item EPI exige ca_numero (NR-6)", importador.ErrInvalido)
+		}
+		var caVal any
+		if v := strField(m, "ca_validade"); v != "" {
+			if _, err := time.Parse("2006-01-02", v); err != nil {
+				return "", fmt.Errorf("%w: ca_validade inválida (use AAAA-MM-DD)", importador.ErrInvalido)
+			}
+			caVal = v
+		}
 		min := numField(m, 0, "estoque_minimo")
 		var id uuid.UUID
 		err := tx.QueryRow(ctx, `
-			INSERT INTO public.almox_itens (codigo, descricao, unidade_medida, categoria, estoque_minimo, eh_epi, ca_numero)
-			VALUES ($1, $2, $3, $4, $5, $6, $7)
+			INSERT INTO public.almox_itens (codigo, descricao, unidade_medida, categoria, estoque_minimo, eh_epi, ca_numero, ca_validade)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 			ON CONFLICT (cliente_id, codigo) DO UPDATE SET
 				descricao = EXCLUDED.descricao,
 				unidade_medida = EXCLUDED.unidade_medida,
@@ -110,8 +123,9 @@ func registrarExecutoresImportador(store *importador.Store) {
 				estoque_minimo = EXCLUDED.estoque_minimo,
 				eh_epi = EXCLUDED.eh_epi,
 				ca_numero = EXCLUDED.ca_numero,
+				ca_validade = COALESCE(EXCLUDED.ca_validade, public.almox_itens.ca_validade),
 				updated_at = now()
-			RETURNING id`, cod, desc, unid, cat, min, ehEPI, ca).Scan(&id)
+			RETURNING id`, cod, desc, unid, cat, min, ehEPI, ca, caVal).Scan(&id)
 		return id.String(), err
 	})
 
@@ -129,6 +143,9 @@ func registrarExecutoresImportador(store *importador.Store) {
 		}
 		valAq := numField(m, 0, "valor_aquisicao")
 		valAt := numField(m, valAq, "valor_atual")
+		if valAq <= 0 || valAt < 0 || valAt > valAq {
+			return "", fmt.Errorf("%w: bem exige valor_aquisicao > 0 e 0 <= valor_atual <= valor_aquisicao", importador.ErrInvalido)
+		}
 		var id uuid.UUID
 		err = tx.QueryRow(ctx, `
 			INSERT INTO public.patrimonio_bens (entidade_id, tombamento, descricao, padrao_contabil, data_aquisicao, valor_aquisicao, valor_atual)
@@ -137,7 +154,12 @@ func registrarExecutoresImportador(store *importador.Store) {
 				descricao = EXCLUDED.descricao,
 				valor_atual = EXCLUDED.valor_atual,
 				updated_at = now()
+			WHERE public.patrimonio_bens.situacao <> 'baixado'
 			RETURNING id`, entID, tomb, desc, padrao, dtAq[:10], valAq, valAt).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			// Bem já baixado: a reimportação não pode "ressuscitar" seu valor.
+			return "", fmt.Errorf("%w: bem %s já está baixado e não pode ser alterado pela importação", importador.ErrInvalido, tomb)
+		}
 		return id.String(), err
 	})
 
@@ -157,7 +179,10 @@ func registrarExecutoresImportador(store *importador.Store) {
 		if medTipo == "" {
 			medTipo = "hodometro"
 		}
-		ano := int(numField(m, 2020, "ano_fabricacao"))
+		ano := int(numField(m, 0, "ano_fabricacao"))
+		if ano < 1950 || ano > time.Now().Year()+1 {
+			return "", fmt.Errorf("%w: veículo exige ano_fabricacao válido (sem valor padrão)", importador.ErrInvalido)
+		}
 		med := numField(m, 0, "medidor_atual")
 		var id uuid.UUID
 		err = tx.QueryRow(ctx, `
@@ -228,23 +253,26 @@ func registrarExecutoresImportador(store *importador.Store) {
 		} else {
 			return "", fmt.Errorf("%w: vínculo exige cargo_id ou codigo_cargo", importador.ErrInvalido)
 		}
-		regTrab := strField(m, "regime_trabalho")
-		if regTrab == "" {
-			regTrab = "clt"
-		}
+		// Mesmas regras do cadastro manual (rhdomain.ValidarVinculo): regime de
+		// trabalho obrigatório e RPPS só para estatutário (2ª auditoria, C1).
 		regPrev := strField(m, "regime_previdencia")
-		if regPrev == "" {
-			if regTrab == "estatutario" {
-				regPrev = "rpps"
-			} else {
-				regPrev = "rgps"
-			}
+		regTrab := strField(m, "regime_trabalho")
+		if regPrev == "" && regTrab == rhdomain.RegimeEstatutario {
+			regPrev = rhdomain.PrevidenciaRPPS
+		} else if regPrev == "" {
+			regPrev = rhdomain.PrevidenciaRGPS
 		}
-		if regTrab == "clt" && regPrev == "rpps" {
-			return "", fmt.Errorf("%w: vínculo CLT não pode usar regime previdenciário RPPS", importador.ErrInvalido)
+		v := rhdomain.Vinculo{
+			PessoaID: pessoaID, EntidadeID: entID, CargoID: cargoID, Matricula: mat,
+			RegimeTrabalho: regTrab, RegimePrevidencia: regPrev,
+			CargaHorariaSemanal: int(numField(m, 40, "carga_horaria_semanal")),
+			SalarioMensal:       numField(m, 0, "salario_mensal"),
+			DataAdmissao:        dtAdm[:10],
 		}
-		carga := int(numField(m, 40, "carga_horaria_semanal"))
-		sal := numField(m, 0, "salario_mensal")
+		if err := rhdomain.ValidarVinculo(&v); err != nil {
+			return "", fmt.Errorf("%w: %v", importador.ErrInvalido, err)
+		}
+		regTrab, regPrev, carga, sal := v.RegimeTrabalho, v.RegimePrevidencia, v.CargaHorariaSemanal, v.SalarioMensal
 		var id uuid.UUID
 		err = tx.QueryRow(ctx, `
 			INSERT INTO public.rh_vinculos (pessoa_id, entidade_id, cargo_id, matricula, regime_trabalho, regime_previdencia, carga_horaria_semanal, salario_mensal, data_admissao)

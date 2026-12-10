@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 
 	"github.com/google/uuid"
@@ -101,6 +102,14 @@ func (s *Service) RegistrarMovimentacao(ctx context.Context, m domain.Movimentac
 				bem.ResponsavelPessoaID = m.ResponsavelDestinoID
 			}
 		case "depreciacao":
+			// Uma quota por bem por mês (2ª auditoria, C2).
+			ja, err := s.repo.DepreciacaoNoMes(ctx, tx, bem.ID, m.DataMovimento)
+			if err != nil {
+				return err
+			}
+			if ja {
+				return fmt.Errorf("%w: bem já possui depreciação lançada neste mês", domain.ErrConflict)
+			}
 			if m.ValorAjuste == 0 && bem.TaxaDepreciacaoAnual > 0 {
 				quota := math.Round((bem.ValorAquisicao*(bem.TaxaDepreciacaoAnual/100.0)/12.0)*100) / 100
 				if quota > bem.ValorAtual {

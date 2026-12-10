@@ -5,8 +5,11 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/yurythx/scap/internal/platform/fuso"
 )
 
 func TestRHHTTP(t *testing.T) {
@@ -40,10 +43,13 @@ func TestRHHTTP(t *testing.T) {
 	}
 
 	// Férias: solicitação + bloqueio de sobreposição + aprovação + bloqueio de redecisão.
+	// Férias em curso (incluem hoje no fuso da instalação).
+	hoje := fuso.Hoje(time.Now())
+	ini, fim := hoje.AddDate(0, 0, -2).Format("2006-01-02"), hoje.AddDate(0, 0, 27).Format("2006-01-02")
 	af := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/rh/afastamentos", admin,
-		`{"vinculo_id":"`+vinc.ID+`","tipo":"ferias","inicio":"2026-07-01","fim":"2026-07-30","observacao":"Férias regulares"}`))
+		`{"vinculo_id":"`+vinc.ID+`","tipo":"ferias","inicio":"`+ini+`","fim":"`+fim+`","observacao":"Férias regulares"}`))
 	h.expect(http.StatusConflict, http.MethodPost, "/api/v1/rh/afastamentos", admin,
-		`{"vinculo_id":"`+vinc.ID+`","tipo":"ferias","inicio":"2026-07-15","fim":"2026-08-05"}`)
+		`{"vinculo_id":"`+vinc.ID+`","tipo":"ferias","inicio":"`+hoje.AddDate(0, 0, 10).Format("2006-01-02")+`","fim":"`+hoje.AddDate(0, 0, 40).Format("2006-01-02")+`"}`)
 	dec := h.expect(http.StatusOK, http.MethodPost, "/api/v1/rh/afastamentos/"+af.ID+"/decidir", admin,
 		`{"status":"aprovado","observacao":"Deferido"}`).Body.String()
 	if !strings.Contains(dec, `"status":"aprovado"`) {
@@ -52,10 +58,21 @@ func TestRHHTTP(t *testing.T) {
 	// Máquina de estados: reaprovar ou recusar afastamento já decidido -> 409.
 	h.expect(http.StatusConflict, http.MethodPost, "/api/v1/rh/afastamentos/"+af.ID+"/decidir", admin,
 		`{"status":"aprovado","observacao":"Duplicado"}`)
-	// Aprovação de férias atualiza situação do vínculo para ferias.
+	// Aprovação de férias em curso atualiza situação do vínculo para ferias.
 	vincPos := h.expect(http.StatusOK, http.MethodGet, "/api/v1/rh/vinculos/"+vinc.ID, admin, "").Body.String()
 	if !strings.Contains(vincPos, `"situacao":"ferias"`) {
 		t.Fatalf("vínculo deveria estar em férias após aprovação: %s", vincPos)
+	}
+	// Afastamento futuro aprovado não muda a situação agora (2ª auditoria, B1).
+	pes2 := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/pessoas", admin,
+		`{"tipo":"fisica","documento_tipo":"cpf","documento":"`+gerarCPFValido()+`","nome":"Futuro `+sfx+`"}`))
+	vinc2 := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/rh/vinculos", admin,
+		`{"pessoa_id":"`+pes2.ID+`","entidade_id":"`+ent.ID+`","cargo_id":"`+cargo.ID+`","matricula":"F`+sfx+`","regime_trabalho":"clt","regime_previdencia":"rgps","data_admissao":"2026-01-10"}`))
+	afFut := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/rh/afastamentos", admin,
+		`{"vinculo_id":"`+vinc2.ID+`","tipo":"licenca_medica","inicio":"`+hoje.AddDate(0, 3, 0).Format("2006-01-02")+`","fim":"`+hoje.AddDate(0, 3, 2).Format("2006-01-02")+`"}`))
+	h.expect(http.StatusOK, http.MethodPost, "/api/v1/rh/afastamentos/"+afFut.ID+"/decidir", admin, `{"status":"aprovado"}`)
+	if v2 := h.expect(http.StatusOK, http.MethodGet, "/api/v1/rh/vinculos/"+vinc2.ID, admin, "").Body.String(); !strings.Contains(v2, `"situacao":"ativo"`) {
+		t.Fatalf("afastamento futuro não deveria mudar a situação: %s", v2)
 	}
 	// Integração RH -> Documentos (0.6) via platform/numeracao: portaria numerada e identificando matrícula.
 	var qtdPortarias int
