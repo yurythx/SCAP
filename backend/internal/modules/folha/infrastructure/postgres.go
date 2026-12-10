@@ -1,15 +1,16 @@
 package infrastructure
 
 import (
+	"github.com/yurythx/scap/internal/platform/database"
 	"time"
 
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/yurythx/scap/internal/modules/folha/domain"
 )
@@ -23,7 +24,16 @@ func isUniqueViolation(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == "23505"
 }
 
-func (r *Repository) ListRubricas(ctx context.Context, pool *pgxpool.Pool) ([]domain.Rubrica, error) {
+// isFKViolation indica referência a registro inexistente (rubrica, entidade):
+// erro de dados do pedido (422), não falha do servidor.
+func isFKViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23503"
+}
+
+var _ domain.Repository = (*Repository)(nil)
+
+func (r *Repository) ListRubricas(ctx context.Context, pool database.DBTX) ([]domain.Rubrica, error) {
 	rows, err := pool.Query(ctx, `
 		SELECT id, codigo, nome, natureza, codigo_esocial, incide_inss, incide_irrf, incide_fgts,
 		       automatica, ativo, created_at, updated_at
@@ -44,7 +54,7 @@ func (r *Repository) ListRubricas(ctx context.Context, pool *pgxpool.Pool) ([]do
 	return out, rows.Err()
 }
 
-func (r *Repository) CriarRubrica(ctx context.Context, tx pgx.Tx, x domain.Rubrica) (domain.Rubrica, error) {
+func (r *Repository) CriarRubrica(ctx context.Context, tx database.DBTX, x domain.Rubrica) (domain.Rubrica, error) {
 	var out domain.Rubrica
 	err := tx.QueryRow(ctx, `
 		INSERT INTO folha_rubricas (codigo, nome, natureza, codigo_esocial, incide_inss, incide_irrf, incide_fgts, automatica, ativo)
@@ -59,7 +69,7 @@ func (r *Repository) CriarRubrica(ctx context.Context, tx pgx.Tx, x domain.Rubri
 	return out, err
 }
 
-func (r *Repository) EnsureRubricaSistema(ctx context.Context, tx pgx.Tx, codigo, nome, natureza, esocial string, inss, irrf, fgts bool) (uuid.UUID, error) {
+func (r *Repository) EnsureRubricaSistema(ctx context.Context, tx database.DBTX, codigo, nome, natureza, esocial string, inss, irrf, fgts bool) (uuid.UUID, error) {
 	var id uuid.UUID
 	err := tx.QueryRow(ctx, `
 		INSERT INTO folha_rubricas (codigo, nome, natureza, codigo_esocial, incide_inss, incide_irrf, incide_fgts, automatica, ativo)
@@ -69,7 +79,7 @@ func (r *Repository) EnsureRubricaSistema(ctx context.Context, tx pgx.Tx, codigo
 	return id, err
 }
 
-func (r *Repository) ListCompetencias(ctx context.Context, pool *pgxpool.Pool) ([]domain.Competencia, error) {
+func (r *Repository) ListCompetencias(ctx context.Context, pool database.DBTX) ([]domain.Competencia, error) {
 	rows, err := pool.Query(ctx, `
 		SELECT id, entidade_id, ano, mes, tipo, status, total_bruto::float8, total_descontos::float8,
 		       total_liquido::float8, total_fgts::float8, fechada_em, fechada_por, created_at, updated_at
@@ -91,7 +101,7 @@ func (r *Repository) ListCompetencias(ctx context.Context, pool *pgxpool.Pool) (
 	return out, rows.Err()
 }
 
-func (r *Repository) CriarCompetencia(ctx context.Context, tx pgx.Tx, x domain.Competencia) (domain.Competencia, error) {
+func (r *Repository) CriarCompetencia(ctx context.Context, tx database.DBTX, x domain.Competencia) (domain.Competencia, error) {
 	var out domain.Competencia
 	err := tx.QueryRow(ctx, `
 		INSERT INTO folha_competencias (entidade_id, ano, mes, tipo)
@@ -105,10 +115,13 @@ func (r *Repository) CriarCompetencia(ctx context.Context, tx pgx.Tx, x domain.C
 	if isUniqueViolation(err) {
 		return out, domain.ErrDuplicate
 	}
+	if isFKViolation(err) {
+		return out, fmt.Errorf("%w: entidade inexistente", domain.ErrValidation)
+	}
 	return out, err
 }
 
-func (r *Repository) GetCompetenciaForUpdate(ctx context.Context, tx pgx.Tx, id uuid.UUID) (domain.Competencia, error) {
+func (r *Repository) GetCompetenciaForUpdate(ctx context.Context, tx database.DBTX, id uuid.UUID) (domain.Competencia, error) {
 	var out domain.Competencia
 	err := tx.QueryRow(ctx, `
 		SELECT id, entidade_id, ano, mes, tipo, status, total_bruto::float8, total_descontos::float8,
@@ -127,7 +140,7 @@ func (r *Repository) GetCompetenciaForUpdate(ctx context.Context, tx pgx.Tx, id 
 // admitidos até o último dia do mês e não desligados antes do 1º dia,
 // qualquer que seja a situação momentânea (férias e afastamentos
 // continuam na folha; 2ª auditoria, B1).
-func (r *Repository) ListVinculosAtivos(ctx context.Context, tx pgx.Tx, entidadeID uuid.UUID, inicio, fim time.Time) ([]domain.VinculoAtivo, error) {
+func (r *Repository) ListVinculosAtivos(ctx context.Context, tx database.DBTX, entidadeID uuid.UUID, inicio, fim time.Time) ([]domain.VinculoAtivo, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT v.id, v.pessoa_id, v.matricula, p.nome, v.regime_trabalho, v.regime_previdencia, v.salario_mensal::float8,
 		       v.data_admissao, v.data_desligamento
@@ -154,7 +167,7 @@ func (r *Repository) ListVinculosAtivos(ctx context.Context, tx pgx.Tx, entidade
 	return out, rows.Err()
 }
 
-func (r *Repository) ListLancamentosManuais(ctx context.Context, tx pgx.Tx, compID uuid.UUID) (map[uuid.UUID][]domain.LancamentoManual, error) {
+func (r *Repository) ListLancamentosManuais(ctx context.Context, tx database.DBTX, compID uuid.UUID) (map[uuid.UUID][]domain.LancamentoManual, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT c.vinculo_id, i.rubrica_id, r.natureza, r.incide_inss, r.incide_irrf, r.incide_fgts,
 		       i.referencia::float8, i.valor::float8
@@ -178,7 +191,7 @@ func (r *Repository) ListLancamentosManuais(ctx context.Context, tx pgx.Tx, comp
 	return res, rows.Err()
 }
 
-func (r *Repository) UpsertContracheque(ctx context.Context, tx pgx.Tx, c domain.Contracheque) (domain.Contracheque, error) {
+func (r *Repository) UpsertContracheque(ctx context.Context, tx database.DBTX, c domain.Contracheque) (domain.Contracheque, error) {
 	var out domain.Contracheque
 	err := tx.QueryRow(ctx, `
 		INSERT INTO folha_contracheques (
@@ -214,12 +227,12 @@ func (r *Repository) UpsertContracheque(ctx context.Context, tx pgx.Tx, c domain
 	return out, err
 }
 
-func (r *Repository) LimparItensAutomaticos(ctx context.Context, tx pgx.Tx, ccID uuid.UUID) error {
+func (r *Repository) LimparItensAutomaticos(ctx context.Context, tx database.DBTX, ccID uuid.UUID) error {
 	_, err := tx.Exec(ctx, `DELETE FROM folha_itens WHERE contracheque_id = $1 AND origem = 'automatica'`, ccID)
 	return err
 }
 
-func (r *Repository) InserirItem(ctx context.Context, tx pgx.Tx, item domain.ItemFolha) (domain.ItemFolha, error) {
+func (r *Repository) InserirItem(ctx context.Context, tx database.DBTX, item domain.ItemFolha) (domain.ItemFolha, error) {
 	var out domain.ItemFolha
 	err := tx.QueryRow(ctx, `
 		INSERT INTO folha_itens (contracheque_id, rubrica_id, referencia, valor, origem)
@@ -227,10 +240,13 @@ func (r *Repository) InserirItem(ctx context.Context, tx pgx.Tx, item domain.Ite
 		RETURNING id, contracheque_id, rubrica_id, referencia::float8, valor::float8, origem, created_at`,
 		item.ContrachequeID, item.RubricaID, item.Referencia, item.Valor, item.Origem,
 	).Scan(&out.ID, &out.ContrachequeID, &out.RubricaID, &out.Referencia, &out.Valor, &out.Origem, &out.CreatedAt)
+	if isFKViolation(err) {
+		return out, fmt.Errorf("%w: rubrica inexistente", domain.ErrValidation)
+	}
 	return out, err
 }
 
-func (r *Repository) AtualizarTotaisCompetencia(ctx context.Context, tx pgx.Tx, id uuid.UUID, bruto, descontos, liquido, fgts float64) (domain.Competencia, error) {
+func (r *Repository) AtualizarTotaisCompetencia(ctx context.Context, tx database.DBTX, id uuid.UUID, bruto, descontos, liquido, fgts float64) (domain.Competencia, error) {
 	var out domain.Competencia
 	err := tx.QueryRow(ctx, `
 		UPDATE folha_competencias
@@ -246,7 +262,7 @@ func (r *Repository) AtualizarTotaisCompetencia(ctx context.Context, tx pgx.Tx, 
 	return out, err
 }
 
-func (r *Repository) FecharCompetencia(ctx context.Context, tx pgx.Tx, id uuid.UUID, ator string) (domain.Competencia, error) {
+func (r *Repository) FecharCompetencia(ctx context.Context, tx database.DBTX, id uuid.UUID, ator string) (domain.Competencia, error) {
 	var out domain.Competencia
 	err := tx.QueryRow(ctx, `
 		UPDATE folha_competencias
@@ -261,7 +277,7 @@ func (r *Repository) FecharCompetencia(ctx context.Context, tx pgx.Tx, id uuid.U
 	return out, err
 }
 
-func (r *Repository) ListContrachequesTx(ctx context.Context, tx pgx.Tx, compID uuid.UUID) ([]domain.Contracheque, error) {
+func (r *Repository) ListContrachequesTx(ctx context.Context, tx database.DBTX, compID uuid.UUID) ([]domain.Contracheque, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT c.id, c.competencia_id, c.vinculo_id, c.pessoa_id, v.matricula, p.nome,
 		       c.regime_trabalho, c.regime_previdencia, c.salario_base::float8,
@@ -292,7 +308,7 @@ func (r *Repository) ListContrachequesTx(ctx context.Context, tx pgx.Tx, compID 
 	return out, rows.Err()
 }
 
-func (r *Repository) ListContracheques(ctx context.Context, pool *pgxpool.Pool, compID uuid.UUID) ([]domain.Contracheque, error) {
+func (r *Repository) ListContracheques(ctx context.Context, pool database.DBTX, compID uuid.UUID) ([]domain.Contracheque, error) {
 	rows, err := pool.Query(ctx, `
 		SELECT c.id, c.competencia_id, c.vinculo_id, c.pessoa_id, v.matricula, p.nome,
 		       c.regime_trabalho, c.regime_previdencia, c.salario_base::float8,
@@ -323,7 +339,7 @@ func (r *Repository) ListContracheques(ctx context.Context, pool *pgxpool.Pool, 
 	return out, rows.Err()
 }
 
-func (r *Repository) GetVinculo(ctx context.Context, tx pgx.Tx, vinculoID uuid.UUID) (domain.VinculoAtivo, error) {
+func (r *Repository) GetVinculo(ctx context.Context, tx database.DBTX, vinculoID uuid.UUID) (domain.VinculoAtivo, error) {
 	var x domain.VinculoAtivo
 	err := tx.QueryRow(ctx, `
 		SELECT v.id, v.pessoa_id, v.matricula, p.nome, v.regime_trabalho, v.regime_previdencia, v.salario_mensal::float8
@@ -336,7 +352,7 @@ func (r *Repository) GetVinculo(ctx context.Context, tx pgx.Tx, vinculoID uuid.U
 	return x, err
 }
 
-func (r *Repository) InserirEventoESocial(ctx context.Context, tx pgx.Tx, ev domain.EventoESocial) (domain.EventoESocial, error) {
+func (r *Repository) InserirEventoESocial(ctx context.Context, tx database.DBTX, ev domain.EventoESocial) (domain.EventoESocial, error) {
 	var out domain.EventoESocial
 	err := tx.QueryRow(ctx, `
 		INSERT INTO folha_eventos_esocial (competencia_id, contracheque_id, tipo_evento, status, protocolo, payload)
@@ -348,7 +364,7 @@ func (r *Repository) InserirEventoESocial(ctx context.Context, tx pgx.Tx, ev dom
 	return out, err
 }
 
-func (r *Repository) ListEventosESocial(ctx context.Context, pool *pgxpool.Pool, compID uuid.UUID) ([]domain.EventoESocial, error) {
+func (r *Repository) ListEventosESocial(ctx context.Context, pool database.DBTX, compID uuid.UUID) ([]domain.EventoESocial, error) {
 	rows, err := pool.Query(ctx, `
 		SELECT id, competencia_id, contracheque_id, tipo_evento, status, protocolo, payload, created_at, updated_at
 		FROM folha_eventos_esocial WHERE competencia_id = $1 ORDER BY tipo_evento, created_at`, compID)
@@ -370,7 +386,7 @@ func (r *Repository) ListEventosESocial(ctx context.Context, pool *pgxpool.Pool,
 
 // RemoverContrachequesFora apaga contracheques de um recálculo anterior
 // cujos vínculos não têm mais dias a pagar na competência.
-func (r *Repository) RemoverContrachequesFora(ctx context.Context, tx pgx.Tx, compID uuid.UUID, manter []uuid.UUID) error {
+func (r *Repository) RemoverContrachequesFora(ctx context.Context, tx database.DBTX, compID uuid.UUID, manter []uuid.UUID) error {
 	_, err := tx.Exec(ctx, `DELETE FROM folha_contracheques WHERE competencia_id = $1 AND NOT (vinculo_id = ANY($2))`, compID, manter)
 	return err
 }

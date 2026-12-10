@@ -35,6 +35,8 @@ func mapErr(err error) error {
 	return err
 }
 
+var _ domain.Repository = (*Repository)(nil)
+
 func (r *Repository) CreateVeiculo(ctx context.Context, db database.DBTX, v domain.Veiculo) (domain.Veiculo, error) {
 	err := db.QueryRow(ctx, `
 		INSERT INTO frota_veiculos (entidade_id, codigo_frota, placa, tipo, marca_modelo, ano_fabricacao, medidor_tipo, medidor_atual)

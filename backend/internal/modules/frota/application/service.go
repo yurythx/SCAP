@@ -12,7 +12,6 @@ import (
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
 	"github.com/yurythx/scap/internal/modules/frota/domain"
-	"github.com/yurythx/scap/internal/modules/frota/infrastructure"
 	"github.com/yurythx/scap/internal/platform/audit"
 	"github.com/yurythx/scap/internal/platform/database"
 	"github.com/yurythx/scap/internal/platform/outbox"
@@ -20,11 +19,11 @@ import (
 
 type Service struct {
 	pool   *pgxpool.Pool
-	repo   *infrastructure.Repository
+	repo   domain.Repository
 	outbox *outbox.Writer
 }
 
-func NewService(pool *pgxpool.Pool, repo *infrastructure.Repository, ob *outbox.Writer) *Service {
+func NewService(pool *pgxpool.Pool, repo domain.Repository, ob *outbox.Writer) *Service {
 	return &Service{pool: pool, repo: repo, outbox: ob}
 }
 

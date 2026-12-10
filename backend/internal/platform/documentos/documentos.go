@@ -104,11 +104,11 @@ type EmitirPedido struct {
 
 // Store gerencia modelos e documentos emitidos.
 type Store struct {
-	pool *pgxpool.Pool
+	db database.DBTX // o pool, em produção
 }
 
 // NewStore cria o serviço.
-func NewStore(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
+func NewStore(pool *pgxpool.Pool) *Store { return &Store{db: pool} }
 
 func tipoValido(t string) bool {
 	switch t {
@@ -144,7 +144,7 @@ func (s *Store) SalvarModelo(ctx context.Context, m Modelo) (Modelo, error) {
 		return Modelo{}, fmt.Errorf("%w: código, nome, tipo ou template inválidos", ErrInvalido)
 	}
 	var out Modelo
-	err := s.pool.QueryRow(ctx, `
+	err := s.db.QueryRow(ctx, `
 		INSERT INTO public.documento_modelos (codigo, nome, tipo, serie_numeracao, template_corpo, ativo)
 		VALUES ($1, $2, $3, $4, $5, $6)
 		ON CONFLICT (cliente_id, codigo) DO UPDATE SET
@@ -162,7 +162,7 @@ func (s *Store) SalvarModelo(ctx context.Context, m Modelo) (Modelo, error) {
 
 // ListarModelos lista todos os modelos do cliente.
 func (s *Store) ListarModelos(ctx context.Context) ([]Modelo, error) {
-	rows, err := s.pool.Query(ctx, `
+	rows, err := s.db.Query(ctx, `
 		SELECT id, codigo, nome, tipo, serie_numeracao, template_corpo, ativo, created_at, updated_at
 		FROM public.documento_modelos ORDER BY codigo`)
 	if err != nil {
@@ -182,7 +182,7 @@ func (s *Store) ListarModelos(ctx context.Context) ([]Modelo, error) {
 
 // Emitir gera um documento oficial com hash SHA-256 e código de verificação.
 func (s *Store) Emitir(ctx context.Context, req EmitirPedido) (Documento, error) {
-	return s.EmitirTx(ctx, s.pool, req)
+	return s.EmitirTx(ctx, s.db, req)
 }
 
 // EmitirTx gera um documento oficial dentro de uma transação já aberta.
@@ -243,7 +243,7 @@ func (s *Store) RegistrarAssinatura(ctx context.Context, id uuid.UUID, tipoAssin
 		return Documento{}, fmt.Errorf("%w: tipo de assinatura e titular obrigatórios", ErrInvalido)
 	}
 	var doc Documento
-	err := s.pool.QueryRow(ctx, `
+	err := s.db.QueryRow(ctx, `
 		UPDATE public.documentos_emitidos
 		SET status = $2, assinatura_tipo = $3, assinatura_titular = $4, assinatura_certificado = $5, assinado_em = now(), updated_at = now()
 		WHERE id = $1 AND status <> $6
@@ -263,7 +263,7 @@ func (s *Store) RegistrarAssinatura(ctx context.Context, id uuid.UUID, tipoAssin
 // Obter busca um documento pelo ID.
 func (s *Store) Obter(ctx context.Context, id uuid.UUID) (Documento, error) {
 	var doc Documento
-	err := s.pool.QueryRow(ctx, `
+	err := s.db.QueryRow(ctx, `
 		SELECT id, modelo_id, tipo, numero, exercicio, entidade_id, unidade_id, titulo, corpo_renderizado, hash_sha256, codigo_verificacao,
 		       status, assinatura_tipo, assinatura_titular, assinatura_certificado, assinado_em, emitido_por, created_at, updated_at
 		FROM public.documentos_emitidos WHERE id = $1`, id).
@@ -280,7 +280,7 @@ func (s *Store) Obter(ctx context.Context, id uuid.UUID) (Documento, error) {
 // VerificarPublico consulta autenticidade pelo código verificador (sem corpo).
 func (s *Store) VerificarPublico(ctx context.Context, codigo string) (VerificacaoPublica, error) {
 	var v VerificacaoPublica
-	err := s.pool.QueryRow(ctx, `
+	err := s.db.QueryRow(ctx, `
 		SELECT codigo_verificacao, tipo, numero, exercicio, titulo, hash_sha256, status,
 		       assinatura_tipo, assinatura_titular, assinatura_certificado, assinado_em, created_at
 		FROM public.documentos_emitidos

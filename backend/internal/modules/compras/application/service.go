@@ -13,7 +13,6 @@ import (
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
 	"github.com/yurythx/scap/internal/modules/compras/domain"
-	"github.com/yurythx/scap/internal/modules/compras/infrastructure"
 	"github.com/yurythx/scap/internal/platform/audit"
 	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/database"
@@ -34,11 +33,11 @@ func init() {
 
 type Service struct {
 	pool   *pgxpool.Pool
-	repo   *infrastructure.Repository
+	repo   domain.Repository
 	outbox *outbox.Writer
 }
 
-func NewService(pool *pgxpool.Pool, repo *infrastructure.Repository, ob *outbox.Writer) *Service {
+func NewService(pool *pgxpool.Pool, repo domain.Repository, ob *outbox.Writer) *Service {
 	return &Service{pool: pool, repo: repo, outbox: ob}
 }
 

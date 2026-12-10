@@ -35,6 +35,8 @@ func mapErr(err error) error {
 	return err
 }
 
+var _ domain.Repository = (*Repository)(nil)
+
 func (r *Repository) CreateContaBancaria(ctx context.Context, db database.DBTX, c domain.ContaBancaria) (domain.ContaBancaria, error) {
 	err := db.QueryRow(ctx, `
 		INSERT INTO fin_contas_bancarias (entidade_id, codigo, nome, banco_codigo, agencia, conta, saldo_atual, ativo)

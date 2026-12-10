@@ -35,6 +35,8 @@ func mapErr(err error) error {
 	return err
 }
 
+var _ domain.Repository = (*Repository)(nil)
+
 func (r *Repository) CreateOS(ctx context.Context, db database.DBTX, os domain.OrdemServico) (domain.OrdemServico, error) {
 	err := db.QueryRow(ctx, `
 		INSERT INTO oficina_ordens_servico (veiculo_id, numero, tipo, medidor_abertura, descricao_problema)

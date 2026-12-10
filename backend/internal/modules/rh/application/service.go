@@ -168,7 +168,10 @@ func (s *Service) DecidirAfastamento(ctx context.Context, id uuid.UUID, status, 
 				if err != nil {
 					return err
 				}
-				nome, _ := s.repo.GetPessoaNome(ctx, tx, vinc.PessoaID)
+				nome, err := s.repo.GetPessoaNome(ctx, tx, vinc.PessoaID)
+				if err != nil {
+					return err
+				}
 				if err := s.portarias.EmitirPortariaAfastamento(ctx, tx, vinc, nome, out); err != nil {
 					return err
 				}

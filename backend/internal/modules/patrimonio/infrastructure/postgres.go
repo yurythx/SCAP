@@ -35,6 +35,8 @@ func mapErr(err error) error {
 	return err
 }
 
+var _ domain.Repository = (*Repository)(nil)
+
 func (r *Repository) CreateBem(ctx context.Context, db database.DBTX, b domain.Bem) (domain.Bem, error) {
 	err := db.QueryRow(ctx, `
 		INSERT INTO patrimonio_bens (entidade_id, unidade_id, responsavel_pessoa_id, tombamento, descricao, categoria, padrao_contabil, data_aquisicao, valor_aquisicao, valor_atual, taxa_depreciacao_anual)

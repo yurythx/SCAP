@@ -35,6 +35,8 @@ func mapErr(err error) error {
 	return err
 }
 
+var _ domain.Repository = (*Repository)(nil)
+
 func (r *Repository) CreateItem(ctx context.Context, db database.DBTX, it domain.Item) (domain.Item, error) {
 	err := db.QueryRow(ctx, `
 		INSERT INTO almox_itens (codigo, descricao, unidade_medida, categoria, estoque_minimo, eh_epi, ca_numero, ca_validade, vida_util_dias, ativo)

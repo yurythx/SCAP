@@ -36,6 +36,8 @@ func mapErr(err error) error {
 	return err
 }
 
+var _ domain.Repository = (*Repository)(nil)
+
 func (r *Repository) CreateMarcacao(ctx context.Context, db database.DBTX, m domain.Marcacao) (domain.Marcacao, error) {
 	err := db.QueryRow(ctx, `
 		INSERT INTO frequencia_marcacoes (vinculo_id, data_hora, tipo, origem, nsr, justificativa)

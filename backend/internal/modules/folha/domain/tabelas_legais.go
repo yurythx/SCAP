@@ -219,9 +219,6 @@ func DiasNoMes(ano, mes int, admissao, desligamento *time.Time) int {
 			}
 		}
 	}
-	if diaFim > 30 {
-		diaFim = 30
-	}
 	if diaIni > 30 {
 		diaIni = 30 // admissão no dia 31: 1 dia
 	}

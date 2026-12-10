@@ -94,11 +94,11 @@ func (h *Handlers) Gerar(w http.ResponseWriter, r *http.Request) {
 		ator = &id.UserID
 	}
 	res, err := h.engine.Gerar(r.Context(), chi.URLParam(r, "chave"), req.Formato, req.Parametros, ator)
+	// O formato já foi validado no Bind (oneof); aqui só resta o relatório
+	// sumir entre a checagem e a geração (módulo desligado no meio).
 	switch {
 	case errors.Is(err, ErrNaoEncontrado):
 		httputil.WriteError(w, r, h.logger, apperrors.NotFound(err.Error()))
-	case errors.Is(err, ErrFormatoInvalido):
-		httputil.WriteError(w, r, h.logger, apperrors.Validation(err.Error()))
 	case err != nil:
 		httputil.WriteError(w, r, h.logger, err)
 	default:

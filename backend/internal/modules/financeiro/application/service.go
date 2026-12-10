@@ -15,7 +15,6 @@ import (
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
 	"github.com/yurythx/scap/internal/domain/events"
 	"github.com/yurythx/scap/internal/modules/financeiro/domain"
-	"github.com/yurythx/scap/internal/modules/financeiro/infrastructure"
 	"github.com/yurythx/scap/internal/platform/audit"
 	"github.com/yurythx/scap/internal/platform/database"
 	"github.com/yurythx/scap/internal/platform/fuso"
@@ -24,11 +23,11 @@ import (
 
 type Service struct {
 	pool   *pgxpool.Pool
-	repo   *infrastructure.Repository
+	repo   domain.Repository
 	outbox *outbox.Writer
 }
 
-func NewService(pool *pgxpool.Pool, repo *infrastructure.Repository, ob *outbox.Writer) *Service {
+func NewService(pool *pgxpool.Pool, repo domain.Repository, ob *outbox.Writer) *Service {
 	return &Service{pool: pool, repo: repo, outbox: ob}
 }
 
@@ -227,8 +226,11 @@ func (s *Service) HandleComprasMedicaoEvent(ctx context.Context, ev events.Event
 		return nil
 	}
 	entID, err := s.repo.LookupOrdemEntidade(ctx, s.pool, ordID)
+	if errors.Is(err, domain.ErrNotFound) {
+		return nil // ordem inexistente: evento órfão, descartado
+	}
 	if err != nil {
-		return nil
+		return err // falha do banco: devolve à fila para nova tentativa
 	}
 	hoje := time.Now().UTC().Format("2006-01-02")
 	venc := time.Now().UTC().AddDate(0, 0, 30).Format("2006-01-02")

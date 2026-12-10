@@ -95,11 +95,19 @@ func TestDiasNoMes(t *testing.T) {
 		{"desligado no último dia de fevereiro", 2026, 2, d(2025, 1, 1), d(2026, 2, 28), 30},
 		{"admitido depois do mês", 2026, 11, d(2026, 12, 1), nil, 0},
 		{"desligado antes do mês", 2026, 12, d(2025, 1, 1), d(2026, 11, 30), 0},
+		{"desligado no dia 31 de um mês de 31", 2026, 1, d(2025, 1, 1), d(2026, 1, 31), 30},
+		{"desligamento anterior à admissão no mês", 2026, 5, d(2026, 5, 20), d(2026, 5, 10), 0},
 	}
 	for _, c := range casos {
 		if got := DiasNoMes(c.ano, c.mes, c.adm, c.desl); got != c.esperado {
 			t.Fatalf("%s: esperado %d, obteve %d", c.nome, c.esperado, got)
 		}
+	}
+}
+
+func TestIRRFDependentesNegativosValemZero(t *testing.T) {
+	if a, b := CalcularIRRFNaCompetencia(9000, 800, -2, comp(2026, 1)), CalcularIRRFNaCompetencia(9000, 800, 0, comp(2026, 1)); a != b {
+		t.Fatalf("%+v != %+v", a, b)
 	}
 }
 

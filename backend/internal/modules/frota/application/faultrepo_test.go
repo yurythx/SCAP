@@ -1,0 +1,122 @@
+package application_test
+
+// Código gerado por scripts/genfault.py a partir da interface Repository do
+// domínio. Não edite à mão: regenere se a interface mudar.
+
+import (
+	"context"
+	"errors"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/yurythx/scap/internal/modules/frota/domain"
+	"github.com/yurythx/scap/internal/platform/database"
+)
+
+type innerRepo = domain.Repository
+
+var errBoom = errors.New("falha simulada no repositório")
+
+// faultRepo envolve o repositório real: na chamada failAt devolve erro; depois
+// da chamada poisonAt "envenena" a transação (a instrução SQL seguinte — do
+// repositório, do outbox ou da auditoria — falha). noTx marca veneno em
+// leitura fora de transação, onde não há instrução seguinte na mesma conexão.
+type faultRepo struct {
+	inner                   innerRepo
+	calls, failAt, poisonAt int
+	trace                   []string
+	noTx                    bool
+}
+
+func (fr *faultRepo) hook(name string) error {
+	fr.calls++
+	fr.trace = append(fr.trace, name)
+	if fr.calls == fr.failAt {
+		return errBoom
+	}
+	return nil
+}
+
+func (fr *faultRepo) post(ctx context.Context, db database.DBTX) {
+	if fr.calls != fr.poisonAt {
+		return
+	}
+	if _, inTx := db.(pgx.Tx); !inTx {
+		fr.noTx = true
+		return
+	}
+	_, _ = db.Exec(ctx, `SELECT 1/0`)
+}
+
+func (fr *faultRepo) CreateVeiculo(ctx context.Context, db database.DBTX, v domain.Veiculo) (domain.Veiculo, error) {
+	if err := fr.hook("CreateVeiculo"); err != nil {
+		var z0 domain.Veiculo
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.CreateVeiculo(ctx, db, v)
+}
+
+func (fr *faultRepo) ListVeiculos(ctx context.Context, db database.DBTX) ([]domain.Veiculo, error) {
+	if err := fr.hook("ListVeiculos"); err != nil {
+		var z0 []domain.Veiculo
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.ListVeiculos(ctx, db)
+}
+
+func (fr *faultRepo) CreateMotorista(ctx context.Context, db database.DBTX, m domain.Motorista) (domain.Motorista, error) {
+	if err := fr.hook("CreateMotorista"); err != nil {
+		var z0 domain.Motorista
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.CreateMotorista(ctx, db, m)
+}
+
+func (fr *faultRepo) ListMotoristas(ctx context.Context, db database.DBTX) ([]domain.Motorista, error) {
+	if err := fr.hook("ListMotoristas"); err != nil {
+		var z0 []domain.Motorista
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.ListMotoristas(ctx, db)
+}
+
+func (fr *faultRepo) GetVeiculoForUpdate(ctx context.Context, db database.DBTX, id uuid.UUID) (domain.Veiculo, error) {
+	if err := fr.hook("GetVeiculoForUpdate"); err != nil {
+		var z0 domain.Veiculo
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.GetVeiculoForUpdate(ctx, db, id)
+}
+
+func (fr *faultRepo) GetMotorista(ctx context.Context, db database.DBTX, id uuid.UUID) (domain.Motorista, error) {
+	if err := fr.hook("GetMotorista"); err != nil {
+		var z0 domain.Motorista
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.GetMotorista(ctx, db, id)
+}
+
+func (fr *faultRepo) CreateAbastecimento(ctx context.Context, db database.DBTX, a domain.Abastecimento) (domain.Abastecimento, error) {
+	if err := fr.hook("CreateAbastecimento"); err != nil {
+		var z0 domain.Abastecimento
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.CreateAbastecimento(ctx, db, a)
+}
+
+func (fr *faultRepo) ListAbastecimentos(ctx context.Context, db database.DBTX, veiculoID *uuid.UUID) ([]domain.Abastecimento, error) {
+	if err := fr.hook("ListAbastecimentos"); err != nil {
+		var z0 []domain.Abastecimento
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.ListAbastecimentos(ctx, db, veiculoID)
+}

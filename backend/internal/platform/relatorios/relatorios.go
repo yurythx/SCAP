@@ -18,6 +18,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/yurythx/scap/internal/platform/database"
 )
 
 const (
@@ -79,7 +81,7 @@ type Resultado struct {
 
 // Engine mantém o catálogo de relatórios e grava o histórico no Postgres.
 type Engine struct {
-	pool *pgxpool.Pool
+	db   database.DBTX // o pool, em produção; nil = sem histórico (testes unitários)
 	mu   sync.RWMutex
 	regs map[string]registro
 	// moduloAtivo diz se o módulo dono do relatório está ligado (Kernel).
@@ -111,7 +113,11 @@ func (e *Engine) Disponivel(chave string) (Definicao, bool) {
 
 // NewEngine cria o motor de relatórios.
 func NewEngine(pool *pgxpool.Pool) *Engine {
-	return &Engine{pool: pool, regs: map[string]registro{}}
+	e := &Engine{regs: map[string]registro{}}
+	if pool != nil {
+		e.db = pool
+	}
+	return e
 }
 
 // Registrar adiciona um relatório ao catálogo da plataforma.
@@ -198,12 +204,12 @@ func (e *Engine) Gerar(ctx context.Context, chave, formato string, params map[st
 		res.Dados = buf.Bytes()
 	}
 
-	if e.pool != nil {
+	if e.db != nil {
 		pjson, _ := json.Marshal(params)
 		if len(pjson) == 0 || string(pjson) == "null" {
 			pjson = []byte("{}")
 		}
-		_, _ = e.pool.Exec(ctx, `
+		_, _ = e.db.Exec(ctx, `
 			INSERT INTO public.relatorios_execucoes (chave, formato, parametros, total_linhas, solicitado_por)
 			VALUES ($1, $2, $3, $4, $5)`,
 			chave, formato, pjson, len(linhas), atorID)
@@ -213,7 +219,7 @@ func (e *Engine) Gerar(ctx context.Context, chave, formato string, params map[st
 
 // Historico lista as últimas execuções de relatórios do cliente atual.
 func (e *Engine) Historico(ctx context.Context) ([]Execucao, error) {
-	rows, err := e.pool.Query(ctx, `
+	rows, err := e.db.Query(ctx, `
 		SELECT id, chave, formato, parametros, total_linhas, solicitado_por, created_at
 		FROM public.relatorios_execucoes
 		ORDER BY created_at DESC LIMIT 100`)

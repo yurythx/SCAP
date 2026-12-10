@@ -127,11 +127,12 @@ type ResolvedorChefia func(ctx context.Context, solicitanteID uuid.UUID) (uuid.U
 // Store gerencia definições, delegações e instâncias do motor de fluxo.
 type Store struct {
 	pool           *pgxpool.Pool
+	db             database.DBTX // leituras avulsas (o pool, em produção)
 	resolverChefia ResolvedorChefia
 }
 
 // NewStore cria o motor de fluxo.
-func NewStore(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
+func NewStore(pool *pgxpool.Pool) *Store { return &Store{pool: pool, db: pool} }
 
 // WithChefia injeta o resolvedor de chefia imediata (porta da 0.12).
 func (s *Store) WithChefia(fn ResolvedorChefia) *Store {
@@ -187,40 +188,48 @@ func (s *Store) SalvarDefinicao(ctx context.Context, def Definicao) (Definicao, 
 
 	var out Definicao
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `
-			INSERT INTO public.fluxo_definicoes (tipo, nome, descricao, ativo)
-			VALUES ($1, $2, $3, $4)
-			ON CONFLICT (cliente_id, tipo) DO UPDATE SET
-				nome = EXCLUDED.nome,
-				descricao = EXCLUDED.descricao,
-				ativo = EXCLUDED.ativo,
-				updated_at = now()
-			RETURNING id, tipo, nome, descricao, ativo, created_at, updated_at`,
-			def.Tipo, def.Nome, strings.TrimSpace(def.Descricao), def.Ativo).
-			Scan(&out.ID, &out.Tipo, &out.Nome, &out.Descricao, &out.Ativo, &out.CreatedAt, &out.UpdatedAt); err != nil {
-			return fmt.Errorf("fluxo: salvar definição: %w", err)
-		}
-		if _, err := tx.Exec(ctx, `DELETE FROM public.fluxo_etapas WHERE definicao_id = $1`, out.ID); err != nil {
-			return fmt.Errorf("fluxo: limpar etapas: %w", err)
-		}
-		out.Etapas = make([]Etapa, 0, len(def.Etapas))
-		for _, et := range def.Etapas {
-			var saved Etapa
-			if err := tx.QueryRow(ctx, `
-				INSERT INTO public.fluxo_etapas (definicao_id, ordem, nome, aprovador_tipo, aprovador_ref, prazo_dias_uteis, alcada_valor_min, ao_vencer)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-				RETURNING id, ordem, nome, aprovador_tipo, aprovador_ref, prazo_dias_uteis, alcada_valor_min, ao_vencer`,
-				out.ID, et.Ordem, strings.TrimSpace(et.Nome), et.AprovadorTipo, strings.TrimSpace(et.AprovadorRef),
-				et.PrazoDiasUteis, et.AlcadaValorMin, et.AoVencer).
-				Scan(&saved.ID, &saved.Ordem, &saved.Nome, &saved.AprovadorTipo, &saved.AprovadorRef,
-					&saved.PrazoDiasUteis, &saved.AlcadaValorMin, &saved.AoVencer); err != nil {
-				return fmt.Errorf("fluxo: gravar etapa %d: %w", et.Ordem, err)
-			}
-			out.Etapas = append(out.Etapas, saved)
-		}
-		return nil
+		var err error
+		out, err = salvarDefinicaoTx(ctx, tx, def)
+		return err
 	})
 	return out, err
+}
+
+// salvarDefinicaoTx grava a definição e troca as etapas na transação recebida.
+func salvarDefinicaoTx(ctx context.Context, tx database.DBTX, def Definicao) (Definicao, error) {
+	var out Definicao
+	if err := tx.QueryRow(ctx, `
+		INSERT INTO public.fluxo_definicoes (tipo, nome, descricao, ativo)
+		VALUES ($1, $2, $3, $4)
+		ON CONFLICT (cliente_id, tipo) DO UPDATE SET
+			nome = EXCLUDED.nome,
+			descricao = EXCLUDED.descricao,
+			ativo = EXCLUDED.ativo,
+			updated_at = now()
+		RETURNING id, tipo, nome, descricao, ativo, created_at, updated_at`,
+		def.Tipo, def.Nome, strings.TrimSpace(def.Descricao), def.Ativo).
+		Scan(&out.ID, &out.Tipo, &out.Nome, &out.Descricao, &out.Ativo, &out.CreatedAt, &out.UpdatedAt); err != nil {
+		return Definicao{}, fmt.Errorf("fluxo: salvar definição: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM public.fluxo_etapas WHERE definicao_id = $1`, out.ID); err != nil {
+		return Definicao{}, fmt.Errorf("fluxo: limpar etapas: %w", err)
+	}
+	out.Etapas = make([]Etapa, 0, len(def.Etapas))
+	for _, et := range def.Etapas {
+		var saved Etapa
+		if err := tx.QueryRow(ctx, `
+			INSERT INTO public.fluxo_etapas (definicao_id, ordem, nome, aprovador_tipo, aprovador_ref, prazo_dias_uteis, alcada_valor_min, ao_vencer)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+			RETURNING id, ordem, nome, aprovador_tipo, aprovador_ref, prazo_dias_uteis, alcada_valor_min, ao_vencer`,
+			out.ID, et.Ordem, strings.TrimSpace(et.Nome), et.AprovadorTipo, strings.TrimSpace(et.AprovadorRef),
+			et.PrazoDiasUteis, et.AlcadaValorMin, et.AoVencer).
+			Scan(&saved.ID, &saved.Ordem, &saved.Nome, &saved.AprovadorTipo, &saved.AprovadorRef,
+				&saved.PrazoDiasUteis, &saved.AlcadaValorMin, &saved.AoVencer); err != nil {
+			return Definicao{}, fmt.Errorf("fluxo: gravar etapa %d: %w", et.Ordem, err)
+		}
+		out.Etapas = append(out.Etapas, saved)
+	}
+	return out, nil
 }
 
 func listarEtapas(ctx context.Context, db database.DBTX, defID uuid.UUID) ([]Etapa, error) {
@@ -247,7 +256,7 @@ func listarEtapas(ctx context.Context, db database.DBTX, defID uuid.UUID) ([]Eta
 
 // ListarDefinicoes devolve todas as definições do cliente atual.
 func (s *Store) ListarDefinicoes(ctx context.Context) ([]Definicao, error) {
-	rows, err := s.pool.Query(ctx, `
+	rows, err := s.db.Query(ctx, `
 		SELECT id, tipo, nome, descricao, ativo, created_at, updated_at
 		FROM public.fluxo_definicoes
 		ORDER BY tipo`)
@@ -267,7 +276,7 @@ func (s *Store) ListarDefinicoes(ctx context.Context) ([]Definicao, error) {
 		return nil, err
 	}
 	for i := range out {
-		etapas, err := listarEtapas(ctx, s.pool, out[i].ID)
+		etapas, err := listarEtapas(ctx, s.db, out[i].ID)
 		if err != nil {
 			return nil, err
 		}
@@ -310,7 +319,7 @@ func (s *Store) CriarDelegacao(ctx context.Context, d Delegacao) (Delegacao, err
 	}
 	var out Delegacao
 	var iniDB, fimDB time.Time
-	err := s.pool.QueryRow(ctx, `
+	err := s.db.QueryRow(ctx, `
 		INSERT INTO public.fluxo_delegacoes (delegante_id, delegado_id, tipo, inicio, fim, ativo)
 		VALUES ($1, $2, $3, $4, $5, true)
 		RETURNING id, delegante_id, delegado_id, tipo, inicio, fim, ativo, created_at`,
@@ -326,7 +335,7 @@ func (s *Store) CriarDelegacao(ctx context.Context, d Delegacao) (Delegacao, err
 
 // ListarDelegacoes lista delegações do usuário (como delegante ou delegado).
 func (s *Store) ListarDelegacoes(ctx context.Context, userID uuid.UUID) ([]Delegacao, error) {
-	rows, err := s.pool.Query(ctx, `
+	rows, err := s.db.Query(ctx, `
 		SELECT id, delegante_id, delegado_id, tipo, inicio, fim, ativo, created_at
 		FROM public.fluxo_delegacoes
 		WHERE delegante_id = $1 OR delegado_id = $1

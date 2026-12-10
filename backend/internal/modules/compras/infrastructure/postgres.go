@@ -35,6 +35,8 @@ func mapErr(err error) error {
 	return err
 }
 
+var _ domain.Repository = (*Repository)(nil)
+
 func (r *Repository) CreateRequisicao(ctx context.Context, db database.DBTX, req domain.Requisicao) (domain.Requisicao, error) {
 	err := db.QueryRow(ctx, `
 		INSERT INTO compras_requisicoes (entidade_id, unidade_id, perfil_contratacao, objeto, justificativa, valor_estimado, status, solicitante_id)
