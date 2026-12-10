@@ -222,6 +222,7 @@ func build(ctx context.Context, cfg *config.Config, component string) (*Dependen
 	d.Importador = importador.NewStore(d.DB)
 	registrarExecutoresImportador(d.Importador)
 	d.Relatorios = relatorios.NewEngine(d.DB)
+	registrarRelatoriosOperacionais(d.Relatorios, d.DB)
 	registrarRelatoriosPlataforma(d.Relatorios, d.DB)
 	d.Documentos = documentos.NewStore(d.DB)
 	d.LGPD = lgpd.NewService(d.DB, logger, d.TrustedProxies)

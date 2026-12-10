@@ -11,9 +11,21 @@ func TestRelatoriosHTTP(t *testing.T) {
 	_, user := h.user("nova-user")
 
 	cat := h.expect(http.StatusOK, http.MethodGet, "/api/v1/relatorios", user, "").Body.String()
-	if !strings.Contains(cat, `"plataforma.entidades"`) {
-		t.Fatalf("catálogo deveria conter plataforma.entidades: %s", cat)
+	for _, k := range []string{
+		`"plataforma.entidades"`,
+		`"rh.vinculos_ativos"`,
+		`"almox.posicao_estoque"`,
+		`"frota.veiculos_ativos"`,
+		`"oficina.ordens_servico"`,
+		`"financeiro.titulos_abertos"`,
+		`"folha.resumo_competencias"`,
+	} {
+		if !strings.Contains(cat, k) {
+			t.Fatalf("catálogo deveria conter %s: %s", k, cat)
+		}
 	}
+	h.expect(http.StatusOK, http.MethodPost, "/api/v1/relatorios/almox.posicao_estoque/gerar", user, `{"formato":"csv"}`)
+	h.expect(http.StatusOK, http.MethodPost, "/api/v1/relatorios/financeiro.titulos_abertos/gerar", user, `{"formato":"json"}`)
 
 	csvResp := h.expect(http.StatusOK, http.MethodPost, "/api/v1/relatorios/plataforma.entidades/gerar", user, `{"formato":"csv"}`)
 	if !strings.Contains(csvResp.Header().Get("Content-Type"), "text/csv") {
