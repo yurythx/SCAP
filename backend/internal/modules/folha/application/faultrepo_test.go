@@ -122,6 +122,24 @@ func (fr *faultRepo) ListDependentesIRRF(ctx context.Context, db database.DBTX, 
 	return fr.inner.ListDependentesIRRF(ctx, db, entidadeID, inicio, fim)
 }
 
+func (fr *faultRepo) ListOutras13DoAno(ctx context.Context, db database.DBTX, entidadeID uuid.UUID, ano int, exceto uuid.UUID) ([]domain.Competencia, error) {
+	if err := fr.hook("ListOutras13DoAno"); err != nil {
+		var z0 []domain.Competencia
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.ListOutras13DoAno(ctx, db, entidadeID, ano, exceto)
+}
+
+func (fr *faultRepo) Adiantamentos13Pagos(ctx context.Context, db database.DBTX, entidadeID uuid.UUID, ano int) (map[uuid.UUID]float64, error) {
+	if err := fr.hook("Adiantamentos13Pagos"); err != nil {
+		var z0 map[uuid.UUID]float64
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.Adiantamentos13Pagos(ctx, db, entidadeID, ano)
+}
+
 func (fr *faultRepo) ListLancamentosManuais(ctx context.Context, db database.DBTX, compID uuid.UUID) (map[uuid.UUID][]domain.LancamentoManual, error) {
 	if err := fr.hook("ListLancamentosManuais"); err != nil {
 		var z0 map[uuid.UUID][]domain.LancamentoManual

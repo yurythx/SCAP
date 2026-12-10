@@ -44,10 +44,10 @@ func TestAuditoria2FolhaFinanceiroHTTP(t *testing.T) {
 		`{"vinculo_id":"`+vLic+`","tipo":"licenca_medica","inicio":"`+hoje.AddDate(0, 2, 0).Format("2006-01-02")+`","fim":"`+hoje.AddDate(0, 2, 5).Format("2006-01-02")+`"}`))
 	h.expect(http.StatusOK, http.MethodPost, "/api/v1/rh/afastamentos/"+af.ID+"/decidir", admin, `{"status":"aprovado"}`)
 
-	// Só a folha mensal é calculada por enquanto (13º/férias/rescisão: pendente).
+	// Mensal e 13º são calculados; rescisão e complementar ainda são recusadas (422).
 	h.expect(http.StatusUnprocessableEntity, http.MethodPost, "/api/v1/folha/competencias/"+
 		data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/folha/competencias", admin,
-			`{"entidade_id":"`+ent.ID+`","ano":2026,"mes":12,"tipo":"decimo_terceiro"}`)).ID+"/calcular", admin, "")
+			`{"entidade_id":"`+ent.ID+`","ano":2026,"mes":12,"tipo":"rescisao"}`)).ID+"/calcular", admin, "")
 
 	comp := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/folha/competencias", admin,
 		`{"entidade_id":"`+ent.ID+`","ano":2026,"mes":12,"tipo":"mensal"}`))

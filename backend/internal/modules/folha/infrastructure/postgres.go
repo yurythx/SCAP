@@ -417,3 +417,50 @@ func (r *Repository) ListDependentesIRRF(ctx context.Context, tx database.DBTX, 
 	}
 	return out, rows.Err()
 }
+
+// ListOutras13DoAno lista as outras competências de 13º da entidade no ano
+// (para impedir 1ª parcela ou parcela final em dobro).
+func (r *Repository) ListOutras13DoAno(ctx context.Context, tx database.DBTX, entidadeID uuid.UUID, ano int, exceto uuid.UUID) ([]domain.Competencia, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT id, mes, status FROM folha_competencias
+		WHERE entidade_id = $1 AND ano = $2 AND tipo = 'decimo_terceiro' AND id <> $3
+		ORDER BY mes`, entidadeID, ano, exceto)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []domain.Competencia{}
+	for rows.Next() {
+		var c domain.Competencia
+		if err := rows.Scan(&c.ID, &c.Mes, &c.Status); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// Adiantamentos13Pagos soma, por vínculo, a 1ª parcela do 13º já paga
+// (competência de adiantamento fechada) da entidade no ano.
+func (r *Repository) Adiantamentos13Pagos(ctx context.Context, tx database.DBTX, entidadeID uuid.UUID, ano int) (map[uuid.UUID]float64, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT c.vinculo_id, SUM(c.total_proventos)::float8
+		FROM folha_contracheques c
+		JOIN folha_competencias k ON k.id = c.competencia_id
+		WHERE k.entidade_id = $1 AND k.ano = $2 AND k.tipo = 'decimo_terceiro' AND k.mes <= 11 AND k.status = 'fechada'
+		GROUP BY c.vinculo_id`, entidadeID, ano)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[uuid.UUID]float64{}
+	for rows.Next() {
+		var v uuid.UUID
+		var total float64
+		if err := rows.Scan(&v, &total); err != nil {
+			return nil, err
+		}
+		out[v] = total
+	}
+	return out, rows.Err()
+}

@@ -161,143 +161,24 @@ func (s *Service) CalcularCompetencia(ctx context.Context, compID uuid.UUID) (do
 			return err
 		}
 
-		// 13º, rescisão e complementar têm regras próprias (tributação
-		// exclusiva, verbas rescisórias, diferenças): até serem
-		// implementadas, recusar em vez de calcular como mês comum.
-		if comp.Tipo != "mensal" {
-			return fmt.Errorf("%w: cálculo do tipo %q ainda não implementado (só 'mensal')", domain.ErrValidation, comp.Tipo)
+		rubs := rubricasSistema{sal: rubSal, inss: rubINSS, irrf: rubIRRF, fgts: rubFGTS}
+		var tot totaisFolha
+		switch comp.Tipo {
+		case "mensal":
+			tot, err = s.calcularMensal(ctx, tx, comp, rubs)
+		case "decimo_terceiro":
+			tot, err = s.calcularDecimoTerceiro(ctx, tx, comp, rubs)
+		default:
+			// Rescisão e complementar têm regras próprias (verbas
+			// rescisórias, diferenças): até existirem, recusar em vez de
+			// calcular como mês comum.
+			err = fmt.Errorf("%w: cálculo do tipo %q ainda não implementado (só 'mensal' e 'decimo_terceiro')", domain.ErrValidation, comp.Tipo)
 		}
-		competencia := domain.Competencia1oDia(comp.Ano, comp.Mes)
-		fimMes := competencia.AddDate(0, 1, -1)
-		vinculos, err := s.repo.ListVinculosAtivos(ctx, tx, comp.EntidadeID, competencia, fimMes)
 		if err != nil {
 			return err
 		}
-		manter := make([]uuid.UUID, 0, len(vinculos))
-		for _, v := range vinculos {
-			manter = append(manter, v.VinculoID)
-		}
-		if err := s.repo.RemoverContrachequesFora(ctx, tx, compID, manter); err != nil {
-			return err
-		}
-		manuais, err := s.repo.ListLancamentosManuais(ctx, tx, compID)
-		if err != nil {
-			return err
-		}
-		dependentes, err := s.repo.ListDependentesIRRF(ctx, tx, comp.EntidadeID, competencia, fimMes)
-		if err != nil {
-			return err
-		}
-		// Quem tem dois vínculos no órgão deduz os dependentes uma vez só (no
-		// primeiro vínculo pela matrícula); ver HANDOFF §6.7 sobre somar vínculos.
-		deduzidos := map[uuid.UUID]bool{}
 
-		var totBruto, totDesc, totLiq, totFGTS float64
-		for _, v := range vinculos {
-			// Mês comercial de 30 dias, proporcional à admissão e ao
-			// desligamento no mês (2ª auditoria, B2).
-			dias := domain.DiasNoMes(comp.Ano, comp.Mes, &v.DataAdmissao, v.DataDesligamento)
-			salarioMes := domain.Round2(v.SalarioMensal / 30 * float64(dias))
-			proventos := salarioMes
-			descontos := 0.0
-			baseINSS := proventos
-			baseIRRFProv := proventos
-			baseFGTS := proventos
-
-			for _, m := range manuais[v.VinculoID] {
-				switch m.Natureza {
-				case "provento":
-					proventos = domain.Round2(proventos + m.Valor)
-					if m.IncideINSS {
-						baseINSS = domain.Round2(baseINSS + m.Valor)
-					}
-					if m.IncideIRRF {
-						baseIRRFProv = domain.Round2(baseIRRFProv + m.Valor)
-					}
-					if m.IncideFGTS {
-						baseFGTS = domain.Round2(baseFGTS + m.Valor)
-					}
-				case "desconto":
-					descontos = domain.Round2(descontos + m.Valor)
-				}
-			}
-
-			valINSS := domain.CalcularPrevidenciaNaCompetencia(baseINSS, v.RegimePrevidencia, competencia)
-			nDep := 0
-			if !deduzidos[v.PessoaID] {
-				nDep = domain.ContarDependentesIRRF(dependentes[v.PessoaID], comp.Ano)
-				deduzidos[v.PessoaID] = true
-			}
-			irrf := domain.CalcularIRRFNaCompetencia(baseIRRFProv, valINSS, nDep, competencia)
-			baseIRRF, valIRRF := irrf.Base, irrf.Valor
-			valFGTS := domain.CalcularFGTS(baseFGTS, v.RegimeTrabalho)
-
-			descontos = domain.Round2(descontos + valINSS + valIRRF)
-			liquido := domain.Round2(proventos - descontos)
-			if liquido < 0 {
-				// Descontos maiores que os proventos: não zerar em silêncio.
-				return fmt.Errorf("%w: líquido negativo na matrícula %s (descontos %.2f > proventos %.2f); revise os lançamentos", domain.ErrValidation, v.Matricula, descontos, proventos)
-			}
-
-			cc, err := s.repo.UpsertContracheque(ctx, tx, domain.Contracheque{
-				CompetenciaID:     compID,
-				VinculoID:         v.VinculoID,
-				PessoaID:          v.PessoaID,
-				RegimeTrabalho:    v.RegimeTrabalho,
-				RegimePrevidencia: v.RegimePrevidencia,
-				SalarioBase:       v.SalarioMensal,
-				TotalProventos:    proventos,
-				TotalDescontos:    descontos,
-				ValorLiquido:      liquido,
-				BaseINSS:          baseINSS,
-				ValorINSS:         valINSS,
-				BaseIRRF:          baseIRRF,
-				ValorIRRF:         valIRRF,
-				BaseFGTS:          baseFGTS,
-				ValorFGTS:         valFGTS,
-			})
-			if err != nil {
-				return err
-			}
-			if err := s.repo.LimparItensAutomaticos(ctx, tx, cc.ID); err != nil {
-				return err
-			}
-			if salarioMes > 0 {
-				if _, err := s.repo.InserirItem(ctx, tx, domain.ItemFolha{
-					ContrachequeID: cc.ID, RubricaID: rubSal, Referencia: float64(dias), Valor: salarioMes, Origem: "automatica",
-				}); err != nil {
-					return err
-				}
-			}
-			if valINSS > 0 {
-				if _, err := s.repo.InserirItem(ctx, tx, domain.ItemFolha{
-					ContrachequeID: cc.ID, RubricaID: rubINSS, Referencia: baseINSS, Valor: valINSS, Origem: "automatica",
-				}); err != nil {
-					return err
-				}
-			}
-			if valIRRF > 0 {
-				if _, err := s.repo.InserirItem(ctx, tx, domain.ItemFolha{
-					ContrachequeID: cc.ID, RubricaID: rubIRRF, Referencia: baseIRRF, Valor: valIRRF, Origem: "automatica",
-				}); err != nil {
-					return err
-				}
-			}
-			if valFGTS > 0 {
-				if _, err := s.repo.InserirItem(ctx, tx, domain.ItemFolha{
-					ContrachequeID: cc.ID, RubricaID: rubFGTS, Referencia: 8, Valor: valFGTS, Origem: "automatica",
-				}); err != nil {
-					return err
-				}
-			}
-
-			totBruto = domain.Round2(totBruto + proventos)
-			totDesc = domain.Round2(totDesc + descontos)
-			totLiq = domain.Round2(totLiq + liquido)
-			totFGTS = domain.Round2(totFGTS + valFGTS)
-		}
-
-		out, err = s.repo.AtualizarTotaisCompetencia(ctx, tx, compID, totBruto, totDesc, totLiq, totFGTS)
+		out, err = s.repo.AtualizarTotaisCompetencia(ctx, tx, compID, tot.bruto, tot.descontos, tot.liquido, tot.fgts)
 		if err != nil {
 			return err
 		}
@@ -341,6 +222,7 @@ func (s *Service) FecharCompetencia(ctx context.Context, compID uuid.UUID, ator 
 		}
 		totPrevRGPS, totPrevRPPS, totIRRF = domain.Round2(totPrevRGPS), domain.Round2(totPrevRPPS), domain.Round2(totIRRF)
 
+		perApur, indApuracao := domain.PeriodoESocial(comp)
 		for _, cc := range ccs {
 			ccID := cc.ID
 			tipoRemun := "S-1200"
@@ -348,7 +230,8 @@ func (s *Service) FecharCompetencia(ctx context.Context, compID uuid.UUID, ator 
 				tipoRemun = "S-1202"
 			}
 			remPayload, _ := json.Marshal(map[string]any{
-				"competencia":     fmt.Sprintf("%04d-%02d", comp.Ano, comp.Mes),
+				"competencia":     perApur,
+				"ind_apuracao":    indApuracao,
 				"matricula":       cc.Matricula,
 				"pessoa_id":       cc.PessoaID,
 				"regime_prev":     cc.RegimePrevidencia,
@@ -368,7 +251,8 @@ func (s *Service) FecharCompetencia(ctx context.Context, compID uuid.UUID, ator 
 			}
 
 			pagPayload, _ := json.Marshal(map[string]any{
-				"competencia":   fmt.Sprintf("%04d-%02d", comp.Ano, comp.Mes),
+				"competencia":   perApur,
+				"ind_apuracao":  indApuracao,
 				"matricula":     cc.Matricula,
 				"pessoa_id":     cc.PessoaID,
 				"valor_liquido": cc.ValorLiquido,
@@ -385,7 +269,8 @@ func (s *Service) FecharCompetencia(ctx context.Context, compID uuid.UUID, ator 
 		}
 
 		fechPayload, _ := json.Marshal(map[string]any{
-			"competencia":     fmt.Sprintf("%04d-%02d", comp.Ano, comp.Mes),
+			"competencia":     perApur,
+			"ind_apuracao":    indApuracao,
 			"entidade_id":     comp.EntidadeID,
 			"contracheques":   len(ccs),
 			"total_bruto":     comp.TotalBruto,

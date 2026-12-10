@@ -17,6 +17,12 @@ import { useApiQuery } from "@/lib/api/swr";
 import { usePlataforma } from "@/lib/plataforma/PlataformaProvider";
 import type { OrgTree } from "@/lib/plataforma/types";
 
+// 13º: mês 1 a 11 é a 1ª parcela (adiantamento); 12 ou 13, a parcela final.
+function rotuloTipo(c: { tipo: string; mes: number }): string {
+  if (c.tipo === "decimo_terceiro") return c.mes <= 11 ? "13º — 1ª parcela" : "13º — parcela final";
+  return c.tipo;
+}
+
 interface Rubrica {
   id: string;
   codigo: string;
@@ -124,7 +130,7 @@ export default function FolhaPage() {
     },
     ...competencias.map((c) => ({
       value: c.id,
-      label: `${String(c.mes).padStart(2, "0")}/${c.ano} (${c.tipo}) — ${c.status}`,
+      label: `${String(c.mes).padStart(2, "0")}/${c.ano} (${rotuloTipo(c)}) — ${c.status}`,
     })),
   ];
   const vincOpts = [
@@ -305,7 +311,7 @@ export default function FolhaPage() {
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span className="font-semibold">
-                      {String(c.mes).padStart(2, "0")}/{c.ano} — {c.tipo}
+                      {String(c.mes).padStart(2, "0")}/{c.ano} — {rotuloTipo(c)}
                     </span>
                     <Badge tone={c.status === "fechada" ? "success" : "neutral"}>{c.status}</Badge>
                   </div>
@@ -445,7 +451,10 @@ export default function FolhaPage() {
             options={[
               { value: "mensal", label: "Mensal" },
               { value: "complementar", label: "Complementar" },
-              { value: "decimo_terceiro", label: "13º Salário" },
+              {
+                value: "decimo_terceiro",
+                label: "13º Salário (mês 1 a 11: 1ª parcela; 12 ou 13: parcela final)",
+              },
               { value: "rescisao", label: "Rescisão" },
             ]}
           />

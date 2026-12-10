@@ -290,16 +290,29 @@ func (s *Service) HandleFolhaFechadaEvent(ctx context.Context, ev events.Event) 
 		mes = 12
 	}
 	recolhe := time.Date(p.Ano, time.Month(mes)+1, 20, 0, 0, 0, 0, hoje.Location())
+	// INSS sobre o 13º (parcela final): DCTFWeb anual, vence em 20/12 do
+	// próprio ano (Lei 8.212/1991, art. 30, I, b). IRRF e FGTS do 13º seguem a
+	// regra do mês seguinte. O calendário não antecipa para dia útil: confira.
+	recolheINSS := recolhe
+	if p.Tipo == "decimo_terceiro" && p.Mes >= 12 {
+		recolheINSS = time.Date(p.Ano, time.December, 20, 0, 0, 0, 0, hoje.Location())
+	}
 	if recolhe.Before(hoje) {
 		recolhe = hoje
 	}
+	if recolheINSS.Before(hoje) {
+		recolheINSS = hoje
+	}
 	ref := fmt.Sprintf("%02d/%04d", p.Mes, p.Ano)
+	if p.Tipo == "decimo_terceiro" {
+		ref = "13S-" + ref // não confunde com a folha mensal do mesmo mês
+	}
 	titulos := []struct {
 		origem, doc, desc, venc string
 		valor                   float64
 	}{
 		{"folha_liquido", "FOLHA-" + ref, "Folha de pagamento " + ref + " (" + p.Tipo + ") — líquido dos servidores", hoje.AddDate(0, 0, 5).Format("2006-01-02"), p.TotalLiquido},
-		{"folha_prev_rgps", "INSS-" + ref, "Contribuição previdenciária retida (RGPS/INSS) " + ref + " — Receita Federal (DCTFWeb)", recolhe.Format("2006-01-02"), p.TotalPrevRGPS},
+		{"folha_prev_rgps", "INSS-" + ref, "Contribuição previdenciária retida (RGPS/INSS) " + ref + " — Receita Federal (DCTFWeb)", recolheINSS.Format("2006-01-02"), p.TotalPrevRGPS},
 		{"folha_prev_rpps", "RPPS-" + ref, "Contribuição previdenciária retida (RPPS) " + ref + " — unidade gestora do RPPS", recolhe.Format("2006-01-02"), p.TotalPrevRPPS},
 		{"folha_irrf", "IRRF-" + ref, "IRRF retido na folha " + ref + " — Receita Federal", recolhe.Format("2006-01-02"), p.TotalIRRF},
 		{"folha_fgts", "FGTS-" + ref, "FGTS mensal " + ref + " — FGTS Digital", recolhe.Format("2006-01-02"), p.TotalFGTS},

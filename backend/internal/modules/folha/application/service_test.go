@@ -102,6 +102,40 @@ func TestFalhaDoRepositorioPropaga(t *testing.T) {
 			}
 			return func(s *application.Service) error { _, err := s.FecharCompetencia(e.ctx, c.ID, "x"); return err }
 		},
+		"13º 1ª parcela": func() op {
+			ent := dbtest.Entidade(t, e.pool)
+			dbtest.VinculoEm(t, e.pool, ent, "clt", "rgps", 3000)
+			c, err := e.real().CriarCompetencia(e.ctx, domain.Competencia{EntidadeID: ent, Ano: 2026, Mes: 11, Tipo: "decimo_terceiro"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return func(s *application.Service) error { _, err := s.CalcularCompetencia(e.ctx, c.ID); return err }
+		},
+		"13º final": func() op {
+			ent := dbtest.Entidade(t, e.pool)
+			v := dbtest.VinculoEm(t, e.pool, ent, "clt", "rgps", 3000)
+			adi, err := e.real().CriarCompetencia(e.ctx, domain.Competencia{EntidadeID: ent, Ano: 2026, Mes: 11, Tipo: "decimo_terceiro"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := e.real().CalcularCompetencia(e.ctx, adi.ID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := e.real().FecharCompetencia(e.ctx, adi.ID, "x"); err != nil {
+				t.Fatal(err)
+			}
+			c, err := e.real().CriarCompetencia(e.ctx, domain.Competencia{EntidadeID: ent, Ano: 2026, Mes: 13, Tipo: "decimo_terceiro"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := e.real().LancarManual(e.ctx, c.ID, v.ID, e.rubrica("provento", true), 1, 100); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := e.real().LancarManual(e.ctx, c.ID, v.ID, e.rubrica("desconto", false), 1, 10); err != nil {
+				t.Fatal(err)
+			}
+			return func(s *application.Service) error { _, err := s.CalcularCompetencia(e.ctx, c.ID); return err }
+		},
 		"ListCC": func() op {
 			return func(s *application.Service) error { _, err := s.ListContracheques(e.ctx, uuid.New()); return err }
 		},
@@ -262,8 +296,8 @@ func TestCasosDeRecusa(t *testing.T) {
 	if _, err := s.FecharCompetencia(e.ctx, uuid.New(), "x"); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatal("fechar inexistente")
 	}
-	if _, err := s.CalcularCompetencia(e.ctx, e.comp(dbtest.Entidade(t, e.pool), "decimo_terceiro").ID); !errors.Is(err, domain.ErrValidation) {
-		t.Fatal("13º ainda não implementado deve ser recusado")
+	if _, err := s.CalcularCompetencia(e.ctx, e.comp(dbtest.Entidade(t, e.pool), "rescisao").ID); !errors.Is(err, domain.ErrValidation) {
+		t.Fatal("rescisão ainda não implementada deve ser recusada")
 	}
 	vazia := e.comp(dbtest.Entidade(t, e.pool), "")
 	if _, err := s.CalcularCompetencia(e.ctx, vazia.ID); err != nil {

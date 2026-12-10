@@ -285,6 +285,29 @@ func TestEventos(t *testing.T) {
 	if origens["folha_liquido"].PessoaID != nil {
 		t.Error("título da folha não tem credor fictício")
 	}
+
+	// 13º futuro: INSS vence em 20/12 do ano; IRRF e FGTS em 20/01 seguinte;
+	// o documento leva "13S-" para não confundir com a folha mensal.
+	comp13 := uuid.NewString()
+	ev13 := evento(t, map[string]any{"competencia_id": comp13, "entidade_id": e.ent.String(), "ano": 2099, "mes": 13, "tipo": "decimo_terceiro",
+		"total_liquido": 100, "total_prev_rgps": 11, "total_irrf": 5, "total_fgts": 8})
+	if err := s.HandleFolhaFechadaEvent(e.ctx, ev13); err != nil {
+		t.Fatal(err)
+	}
+	l, err = s.ListTitulos(e.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	venc := map[string]domain.Titulo{}
+	for _, tt := range l {
+		if tt.ReferenciaExternaID != nil && tt.ReferenciaExternaID.String() == comp13 {
+			venc[tt.Origem] = tt
+		}
+	}
+	if venc["folha_prev_rgps"].DataVencimento != "2099-12-20" || venc["folha_irrf"].DataVencimento != "2100-01-20" ||
+		venc["folha_fgts"].DataVencimento != "2100-01-20" || venc["folha_prev_rgps"].NumeroDocumento != "INSS-13S-13/2099" {
+		t.Errorf("vencimentos do 13º: %+v", venc)
+	}
 }
 
 func TestMapError(t *testing.T) {

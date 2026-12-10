@@ -142,4 +142,29 @@ describe("Telas operacionais (Fases 1 e 4)", () => {
     expect(await screen.findByText("Folha de Pagamento e eSocial")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Nova competência/ })).toBeInTheDocument();
   });
+
+  it("identifica a 1ª parcela e a parcela final do 13º na lista de competências", async () => {
+    const comp = (id: string, mes: number) => ({
+      id,
+      entidade_id: "e1",
+      ano: 2026,
+      mes,
+      tipo: "decimo_terceiro",
+      status: "aberta",
+      total_bruto: 0,
+      total_descontos: 0,
+      total_liquido: 0,
+      total_fgts: 0,
+    });
+    mockBackend({
+      ...identityRoutes({ permissions: ["folha:read"] }),
+      "GET v1/folha/competencias": { data: [comp("c1", 11), comp("c2", 13)] },
+      "GET v1/folha/rubricas": { data: [] },
+      "GET v1/iam/org-tree": { data: [] },
+      "GET v1/rh/vinculos": { data: [] },
+    });
+    renderApp(<FolhaPage />);
+    expect(await screen.findByText(/11\/2026 — 13º — 1ª parcela/)).toBeInTheDocument();
+    expect(screen.getByText(/13\/2026 — 13º — parcela final/)).toBeInTheDocument();
+  });
 });
