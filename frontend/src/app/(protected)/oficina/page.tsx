@@ -38,6 +38,19 @@ interface Pneu {
   situacao: string;
 }
 
+interface VeiculoOpt {
+  id: string;
+  codigo_frota: string;
+  marca_modelo: string;
+}
+
+interface AlmoxItemOpt {
+  id: string;
+  codigo: string;
+  descricao: string;
+  saldo_atual: number;
+}
+
 const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 export default function OficinaPage() {
@@ -47,12 +60,17 @@ export default function OficinaPage() {
 
   const [aba, setAba] = useState<"os" | "pneus">("os");
   const [dialog, setDialog] = useState<"os" | "pneu" | null>(null);
+  const [itemOsId, setItemOsId] = useState<string | null>(null);
 
   const osQ = useApiQuery<OrdemServico[]>("v1/oficina/os");
   const pneusQ = useApiQuery<Pneu[]>("v1/oficina/pneus");
+  const veicQ = useApiQuery<VeiculoOpt[]>("v1/frota/veiculos");
+  const almoxQ = useApiQuery<AlmoxItemOpt[]>("v1/almoxarifado/itens");
 
   const ordens = osQ.data ?? [];
   const pneus = pneusQ.data ?? [];
+  const veiculos = veicQ.data ?? [];
+  const almoxItens = almoxQ.data ?? [];
 
   async function submitOS(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -78,6 +96,29 @@ export default function OficinaPage() {
   async function concluirOS(id: string) {
     const ok = await run(() => apiClient.post(`v1/oficina/os/${id}/concluir`, {}), "OS concluída");
     if (ok) void osQ.mutate();
+  }
+
+  async function submitItemOS(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!itemOsId) return;
+    const fd = new FormData(e.currentTarget);
+    const s = (k: string) => String(fd.get(k) ?? "").trim();
+    const almoxId = s("almox_item_id");
+    const ok = await run(
+      () =>
+        apiClient.post(`v1/oficina/os/${itemOsId}/itens`, {
+          tipo: s("tipo"),
+          almox_item_id: almoxId || null,
+          descricao: s("descricao"),
+          quantidade: Number(s("quantidade") || "1"),
+          valor_unitario: Number(s("valor_unitario") || "0"),
+        }),
+      "Item apontado na OS",
+    );
+    if (ok) {
+      setItemOsId(null);
+      void osQ.mutate();
+    }
   }
 
   async function submitPneu(e: FormEvent<HTMLFormElement>) {
@@ -141,9 +182,14 @@ export default function OficinaPage() {
                   <div className="flex items-center gap-2">
                     <Badge tone={o.status === "concluida" ? "success" : "warning"}>{o.status}</Badge>
                     {canManage && o.status !== "concluida" && o.status !== "cancelada" ? (
-                      <Button size="sm" variant="secondary" disabled={pending} onClick={() => void concluirOS(o.id)}>
-                        <CheckCircle2 className="h-4 w-4" />Concluir
-                      </Button>
+                      <>
+                        <Button size="sm" variant="secondary" disabled={pending} onClick={() => setItemOsId(o.id)}>
+                          <Plus className="h-4 w-4" />Peça/MO
+                        </Button>
+                        <Button size="sm" variant="secondary" disabled={pending} onClick={() => void concluirOS(o.id)}>
+                          <CheckCircle2 className="h-4 w-4" />Concluir
+                        </Button>
+                      </>
                     ) : null}
                   </div>
                 </Card>
@@ -176,7 +222,16 @@ export default function OficinaPage() {
       <Dialog open={dialog === "os"} onClose={() => setDialog(null)} title="Abrir ordem de serviço">
         <form onSubmit={submitOS} className="flex flex-col gap-3">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input id="os-veic" name="veiculo_id" label="ID do veículo *" required />
+            <Select
+              id="os-veic"
+              name="veiculo_id"
+              label="Veículo *"
+              options={[
+                { value: "", label: veiculos.length ? "Selecione um veículo..." : "Cadastre em /frota" },
+                ...veiculos.map((v) => ({ value: v.id, label: `${v.codigo_frota} — ${v.marca_modelo}` })),
+              ]}
+              required
+            />
             <Input id="os-num" name="numero" label="Número da OS *" required />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -206,6 +261,27 @@ export default function OficinaPage() {
             <Input id="pn-rec" name="recapagens" label="Recapagens" type="number" defaultValue="0" />
           </div>
           <div className="flex justify-end"><Button type="submit" disabled={pending}>Salvar</Button></div>
+        </form>
+      </Dialog>
+
+      <Dialog open={itemOsId !== null} onClose={() => setItemOsId(null)} title="Apontar peça ou mão de obra">
+        <form onSubmit={submitItemOS} className="flex flex-col gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Select id="osi-tipo" name="tipo" label="Tipo *" options={[
+              { value: "peca", label: "Peça (baixa almoxarifado)" },
+              { value: "mao_obra", label: "Mão de obra" },
+            ]} />
+            <Select id="osi-almox" name="almox_item_id" label="Item almoxarifado (opcional)" options={[
+              { value: "", label: "Nenhum / avulso" },
+              ...almoxItens.map((it) => ({ value: it.id, label: `${it.codigo} — ${it.descricao} (saldo ${it.saldo_atual})` })),
+            ]} />
+          </div>
+          <Input id="osi-desc" name="descricao" label="Descrição *" required />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input id="osi-qtd" name="quantidade" label="Quantidade *" type="number" step="0.01" defaultValue="1" required />
+            <Input id="osi-val" name="valor_unitario" label="Valor unitário (R$)" type="number" step="0.01" defaultValue="0" />
+          </div>
+          <div className="flex justify-end"><Button type="submit" disabled={pending}>Apontar</Button></div>
         </form>
       </Dialog>
     </div>

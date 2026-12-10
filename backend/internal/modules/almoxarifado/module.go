@@ -8,10 +8,18 @@ import (
 	"github.com/yurythx/scap/internal/modules/almoxarifado/infrastructure"
 	"github.com/yurythx/scap/internal/modules/almoxarifado/transport"
 	"github.com/yurythx/scap/internal/platform/kernel"
+	"github.com/yurythx/scap/internal/platform/messaging"
 	"github.com/yurythx/scap/internal/platform/modkit"
 )
 
 const Key = "almoxarifado"
+
+// QueueOficina recebe eventos de peças aplicadas em OS da oficina (ADR 099).
+var QueueOficina = messaging.QueueSpec{
+	Name:        "nova.almoxarifado.oficina",
+	DLQName:     "nova.almoxarifado.oficina.dlq",
+	RoutingKeys: []string{"oficina.os.peca_aplicada"},
+}
 
 type Module struct {
 	deps     modkit.Deps
@@ -41,4 +49,10 @@ func (m *Module) Manifest() kernel.Manifest {
 
 func (m *Module) RegisterRoutes(r kernel.Routes) {
 	transport.RegisterRoutes(r.Authed, m.handlers, m.deps.Logger)
+}
+
+func (m *Module) Consumers() []kernel.Consumer {
+	return []kernel.Consumer{
+		{Queue: QueueOficina, Handler: m.service.HandleOficinaPecaEvent},
+	}
 }

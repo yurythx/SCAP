@@ -47,6 +47,12 @@ interface Espelho {
   homologado_por?: string;
 }
 
+interface VinculoOpt {
+  id: string;
+  matricula: string;
+  regime_trabalho: string;
+}
+
 type Aba = "marcacoes" | "abonos" | "espelhos";
 
 export default function FrequenciaPage() {
@@ -60,10 +66,16 @@ export default function FrequenciaPage() {
   const marcQ = useApiQuery<Marcacao[]>("v1/frequencia/marcacoes");
   const abonosQ = useApiQuery<Abono[]>("v1/frequencia/abonos");
   const espelhosQ = useApiQuery<Espelho[]>("v1/frequencia/espelhos");
+  const vinculosQ = useApiQuery<VinculoOpt[]>("v1/rh/vinculos");
 
   const marcacoes = marcQ.data ?? [];
   const abonos = abonosQ.data ?? [];
   const espelhos = espelhosQ.data ?? [];
+  const vinculos = vinculosQ.data ?? [];
+  const vinculoOpts = [
+    { value: "", label: vinculos.length ? "Selecione um vínculo..." : "Cadastre um vínculo em /rh" },
+    ...vinculos.map((v) => ({ value: v.id, label: `Matrícula ${v.matricula} (${v.regime_trabalho.toUpperCase()})` })),
+  ];
 
   async function submitMarcacao(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -257,7 +269,7 @@ export default function FrequenciaPage() {
 
       <Dialog open={dialog === "marcacao"} onClose={() => setDialog(null)} title="Nova marcação">
         <form onSubmit={submitMarcacao} className="flex flex-col gap-3">
-          <Input id="m-vinc" name="vinculo_id" label="ID do vínculo *" required />
+          <Select id="m-vinc" name="vinculo_id" label="Vínculo *" options={vinculoOpts} required />
           <Input id="m-dh" name="data_hora" label="Data e hora *" type="datetime-local" required />
           <div className="grid gap-3 sm:grid-cols-2">
             <Select id="m-tipo" name="tipo" label="Tipo *" options={[
@@ -282,7 +294,7 @@ export default function FrequenciaPage() {
 
       <Dialog open={dialog === "abono"} onClose={() => setDialog(null)} title="Solicitar abono">
         <form onSubmit={submitAbono} className="flex flex-col gap-3">
-          <Input id="a-vinc" name="vinculo_id" label="ID do vínculo *" required />
+          <Select id="a-vinc" name="vinculo_id" label="Vínculo *" options={vinculoOpts} required />
           <div className="grid gap-3 sm:grid-cols-2">
             <Input id="a-data" name="data_referencia" label="Data *" type="date" required />
             <Input id="a-min" name="minutos_abonados" label="Minutos *" type="number" min="1" max="1440" defaultValue="60" required />
@@ -294,7 +306,7 @@ export default function FrequenciaPage() {
 
       <Dialog open={dialog === "espelho"} onClose={() => setDialog(null)} title="Abrir espelho mensal">
         <form onSubmit={submitEspelho} className="flex flex-col gap-3">
-          <Input id="e-vinc" name="vinculo_id" label="ID do vínculo *" required />
+          <Select id="e-vinc" name="vinculo_id" label="Vínculo *" options={vinculoOpts} required />
           <Input id="e-comp" name="competencia" label="Competência (AAAA-MM) *" placeholder="2026-12" required />
           <div className="grid gap-3 sm:grid-cols-2">
             <Input id="e-prev" name="horas_previstas" label="Horas previstas" type="number" step="0.5" defaultValue="176" />

@@ -15,6 +15,7 @@ import { Select } from "@/components/ui/Select";
 import { apiClient } from "@/lib/api/client";
 import { useApiQuery } from "@/lib/api/swr";
 import { usePlataforma } from "@/lib/plataforma/PlataformaProvider";
+import type { Pessoa } from "@/lib/plataforma/types";
 
 interface Item {
   id: string;
@@ -62,10 +63,12 @@ export default function AlmoxarifadoPage() {
   const itensQ = useApiQuery<Item[]>("v1/almoxarifado/itens");
   const movsQ = useApiQuery<Movimentacao[]>("v1/almoxarifado/movimentacoes");
   const episQ = useApiQuery<EPIEntrega[]>("v1/almoxarifado/epis-entregas");
+  const pessoasQ = useApiQuery<Pessoa[]>("v1/pessoas");
 
   const itens = itensQ.data ?? [];
   const movs = movsQ.data ?? [];
   const epis = episQ.data ?? [];
+  const pessoas = pessoasQ.data ?? [];
 
   async function submitItem(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -272,7 +275,16 @@ export default function AlmoxarifadoPage() {
       <Dialog open={dialog === "epi"} onClose={() => setDialog(null)} title="Entregar EPI">
         <form onSubmit={submitEPI} className="flex flex-col gap-3">
           <Select id="ep-item" name="item_id" label="EPI *" options={itens.map((i) => ({ value: i.id, label: `${i.codigo} — ${i.descricao}` }))} required />
-          <Input id="ep-pes" name="pessoa_id" label="ID da pessoa *" required />
+          <Select
+            id="ep-pes"
+            name="pessoa_id"
+            label="Pessoa *"
+            options={[
+              { value: "", label: pessoas.length ? "Selecione uma pessoa..." : "Cadastre em /pessoas" },
+              ...pessoas.map((p) => ({ value: p.id, label: `${p.nome} (${p.documento})` })),
+            ]}
+            required
+          />
           <div className="grid gap-3 sm:grid-cols-3">
             <Input id="ep-qtd" name="quantidade" label="Quantidade" type="number" defaultValue="1" />
             <Input id="ep-data" name="data_entrega" label="Data *" type="date" required />

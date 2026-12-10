@@ -24,6 +24,8 @@ func New(deps modkit.Deps) *Module {
 	return &Module{deps: deps, service: svc, handlers: transport.NewHandlers(svc, deps.Logger)}
 }
 
+func (m *Module) ComPortarias(p application.PortariaEmitter) { m.service.ComPortarias(p) }
+
 func (m *Module) Manifest() kernel.Manifest {
 	return kernel.Manifest{
 		Key:            Key,

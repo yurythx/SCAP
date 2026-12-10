@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 
 	"github.com/google/uuid"
@@ -9,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
+	"github.com/yurythx/scap/internal/domain/events"
 	"github.com/yurythx/scap/internal/modules/almoxarifado/domain"
 	"github.com/yurythx/scap/internal/modules/almoxarifado/infrastructure"
 	"github.com/yurythx/scap/internal/platform/audit"
@@ -153,11 +155,49 @@ func (s *Service) EntregarEPI(ctx context.Context, e domain.EPIEntrega) (domain.
 		}
 		// Publica evento no outbox para o SESMT consumir sem acoplamento direto (ADR 099).
 		return s.outbox.Write(ctx, tx, "almoxarifado.epi.entregue", "almox_epi_entrega", out.ID.String(), uuid.Nil, map[string]any{
-			"entrega_id": out.ID.String(),
-			"item_id":    out.ItemID.String(),
-			"ca_numero":  out.CANumero,
-			"quantidade": out.Quantidade,
+			"entrega_id":    out.ID.String(),
+			"item_id":       out.ItemID.String(),
+			"pessoa_id":     out.PessoaID.String(),
+			"descricao_epi": it.Descricao,
+			"ca_numero":     out.CANumero,
+			"ca_validade":   out.CAValidade,
+			"data_entrega":  out.DataEntrega,
+			"quantidade":    out.Quantidade,
 		})
 	})
 	return out, err
+}
+
+type oficinaPecaEvent struct {
+	OSID        string  `json:"os_id"`
+	AlmoxItemID string  `json:"almox_item_id"`
+	Quantidade  float64 `json:"quantidade"`
+}
+
+// HandleOficinaPecaEvent consome eventos oficina.os.peca_aplicada publicados
+// pelo plug-in oficina e executa a baixa automática no estoque (ADR 099).
+func (s *Service) HandleOficinaPecaEvent(ctx context.Context, ev events.Event) error {
+	var p oficinaPecaEvent
+	if err := json.Unmarshal(ev.Payload, &p); err != nil {
+		return nil
+	}
+	itemID, err := uuid.Parse(p.AlmoxItemID)
+	if err != nil || p.Quantidade <= 0 {
+		return nil
+	}
+	docRef := "OS"
+	if len(p.OSID) >= 8 {
+		docRef = "OS-" + p.OSID[:8]
+	}
+	_, err = s.RegistrarMovimentacao(ctx, domain.Movimentacao{
+		ItemID:       itemID,
+		Tipo:         "baixa_oficina",
+		Quantidade:   p.Quantidade,
+		DocumentoRef: docRef,
+		Observacao:   "Baixa automática de peça aplicada na oficina",
+	})
+	if errors.Is(err, domain.ErrNotFound) || errors.Is(err, domain.ErrSaldoInsuficiente) {
+		return nil
+	}
+	return err
 }

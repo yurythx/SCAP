@@ -54,6 +54,12 @@ interface EPIEntrega {
   data_entrega: string;
 }
 
+interface VinculoOpt {
+  id: string;
+  matricula: string;
+  regime_trabalho: string;
+}
+
 type Aba = "asos" | "cats" | "riscos" | "epis";
 
 export default function SESMTPage() {
@@ -68,11 +74,17 @@ export default function SESMTPage() {
   const catsQ = useApiQuery<CAT[]>("v1/sesmt/cats");
   const riscosQ = useApiQuery<Risco[]>("v1/sesmt/riscos");
   const episQ = useApiQuery<EPIEntrega[]>("v1/sesmt/epis-entregas");
+  const vinculosQ = useApiQuery<VinculoOpt[]>("v1/rh/vinculos");
 
   const asos = asosQ.data ?? [];
   const cats = catsQ.data ?? [];
   const riscos = riscosQ.data ?? [];
   const epis = episQ.data ?? [];
+  const vinculos = vinculosQ.data ?? [];
+  const vinculoOpts = [
+    { value: "", label: vinculos.length ? "Selecione um vínculo..." : "Cadastre um vínculo em /rh" },
+    ...vinculos.map((v) => ({ value: v.id, label: `Matrícula ${v.matricula} (${v.regime_trabalho.toUpperCase()})` })),
+  ];
 
   async function submitASO(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -246,7 +258,7 @@ export default function SESMTPage() {
 
       <Dialog open={dialog === "aso"} onClose={() => setDialog(null)} title="Registrar ASO">
         <form onSubmit={submitASO} className="flex flex-col gap-3">
-          <Input id="aso-vinc" name="vinculo_id" label="ID do vínculo *" required />
+          <Select id="aso-vinc" name="vinculo_id" label="Vínculo *" options={vinculoOpts} required />
           <div className="grid gap-3 sm:grid-cols-2">
             <Select id="aso-tipo" name="tipo" label="Tipo *" options={[
               { value: "admissional", label: "Admissional" },
@@ -272,7 +284,7 @@ export default function SESMTPage() {
 
       <Dialog open={dialog === "cat"} onClose={() => setDialog(null)} title="Registrar CAT">
         <form onSubmit={submitCAT} className="flex flex-col gap-3">
-          <Input id="cat-vinc" name="vinculo_id" label="ID do vínculo *" required />
+          <Select id="cat-vinc" name="vinculo_id" label="Vínculo *" options={vinculoOpts} required />
           <div className="grid gap-3 sm:grid-cols-2">
             <Input id="cat-dh" name="data_ocorrencia" label="Data/hora *" type="datetime-local" required />
             <Select id="cat-tipo" name="tipo" label="Tipo *" options={[

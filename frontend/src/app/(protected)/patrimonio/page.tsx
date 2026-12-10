@@ -15,6 +15,7 @@ import { Select } from "@/components/ui/Select";
 import { apiClient } from "@/lib/api/client";
 import { useApiQuery } from "@/lib/api/swr";
 import { usePlataforma } from "@/lib/plataforma/PlataformaProvider";
+import type { OrgTree } from "@/lib/plataforma/types";
 
 interface Bem {
   id: string;
@@ -47,12 +48,23 @@ export default function PatrimonioPage() {
 
   const [aba, setAba] = useState<"bens" | "movs">("bens");
   const [dialog, setDialog] = useState<"bem" | "mov" | null>(null);
+  const [entidadeId, setEntidadeId] = useState("");
+  const [padraoContabil, setPadraoContabil] = useState("mcasp");
 
   const bensQ = useApiQuery<Bem[]>("v1/patrimonio/bens");
   const movsQ = useApiQuery<Movimentacao[]>("v1/patrimonio/movimentacoes");
+  const orgQ = useApiQuery<OrgTree[]>("v1/iam/org-tree");
 
   const bens = bensQ.data ?? [];
   const movs = movsQ.data ?? [];
+  const entidades = orgQ.data ?? [];
+
+  function handleEntidadeChange(id: string) {
+    setEntidadeId(id);
+    const ent = entidades.find((e) => e.id === id);
+    if (!ent) return;
+    setPadraoContabil(ent.regime === "empresa_estatal" || ent.regime === "organizacao_privada" ? "cpc" : "mcasp");
+  }
 
   async function submitBem(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -61,11 +73,11 @@ export default function PatrimonioPage() {
     const ok = await run(
       () =>
         apiClient.post("v1/patrimonio/bens", {
-          entidade_id: s("entidade_id"),
+          entidade_id: entidadeId || s("entidade_id"),
           tombamento: s("tombamento"),
           descricao: s("descricao"),
           categoria: s("categoria") || "moveis_equipamentos",
-          padrao_contabil: s("padrao_contabil") || "mcasp",
+          padrao_contabil: padraoContabil,
           data_aquisicao: s("data_aquisicao"),
           valor_aquisicao: Number(s("valor_aquisicao") || "0"),
           taxa_depreciacao_anual: Number(s("taxa_depreciacao_anual") || "10"),
@@ -165,15 +177,33 @@ export default function PatrimonioPage() {
       <Dialog open={dialog === "bem"} onClose={() => setDialog(null)} title="Tombar bem patrimonial">
         <form onSubmit={submitBem} className="flex flex-col gap-3">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input id="b-ent" name="entidade_id" label="ID da entidade *" required />
+            <Select
+              id="b-ent"
+              name="entidade_id"
+              label="Entidade *"
+              value={entidadeId}
+              onChange={(e) => handleEntidadeChange(e.target.value)}
+              options={[
+                { value: "", label: entidades.length ? "Selecione uma entidade..." : "Cadastre em Organização" },
+                ...entidades.map((e) => ({ value: e.id, label: `${e.sigla} — ${e.nome}` })),
+              ]}
+              required
+            />
             <Input id="b-tomb" name="tombamento" label="Tombamento *" required />
           </div>
           <Input id="b-desc" name="descricao" label="Descrição *" required />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Select id="b-pad" name="padrao_contabil" label="Padrão contábil" options={[
-              { value: "mcasp", label: "MCASP (Público)" },
-              { value: "cpc", label: "CPC (Societário/Estatal)" },
-            ]} />
+            <Select
+              id="b-pad"
+              name="padrao_contabil"
+              label="Padrão contábil"
+              value={padraoContabil}
+              onChange={(e) => setPadraoContabil(e.target.value)}
+              options={[
+                { value: "mcasp", label: "MCASP (Público)" },
+                { value: "cpc", label: "CPC (Societário/Estatal)" },
+              ]}
+            />
             <Input id="b-data" name="data_aquisicao" label="Data aquisição *" type="date" required />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">

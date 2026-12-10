@@ -7,10 +7,18 @@ import (
 	"github.com/yurythx/scap/internal/modules/sesmt/infrastructure"
 	"github.com/yurythx/scap/internal/modules/sesmt/transport"
 	"github.com/yurythx/scap/internal/platform/kernel"
+	"github.com/yurythx/scap/internal/platform/messaging"
 	"github.com/yurythx/scap/internal/platform/modkit"
 )
 
 const Key = "sesmt"
+
+// QueueAlmoxarifado recebe eventos de entrega de EPI publicados pelo almoxarifado (ADR 099).
+var QueueAlmoxarifado = messaging.QueueSpec{
+	Name:        "nova.sesmt.almoxarifado",
+	DLQName:     "nova.sesmt.almoxarifado.dlq",
+	RoutingKeys: []string{"almoxarifado.epi.entregue"},
+}
 
 type Module struct {
 	deps     modkit.Deps
@@ -41,4 +49,10 @@ func (m *Module) Manifest() kernel.Manifest {
 
 func (m *Module) RegisterRoutes(r kernel.Routes) {
 	transport.RegisterRoutes(r.Authed, m.handlers, m.deps.Logger)
+}
+
+func (m *Module) Consumers() []kernel.Consumer {
+	return []kernel.Consumer{
+		{Queue: QueueAlmoxarifado, Handler: m.service.HandleAlmoxarifadoEPIEvent},
+	}
 }

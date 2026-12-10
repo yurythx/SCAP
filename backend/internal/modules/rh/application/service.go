@@ -17,15 +17,23 @@ import (
 	"github.com/yurythx/scap/internal/platform/outbox"
 )
 
+// PortariaEmitter emite ato oficial via plataforma de documentos (0.6).
+type PortariaEmitter interface {
+	EmitirPortariaAfastamento(ctx context.Context, afastamento domain.Afastamento) error
+}
+
 type Service struct {
-	pool   *pgxpool.Pool
-	repo   domain.Repository
-	outbox *outbox.Writer
+	pool      *pgxpool.Pool
+	repo      domain.Repository
+	outbox    *outbox.Writer
+	portarias PortariaEmitter
 }
 
 func NewService(pool *pgxpool.Pool, repo domain.Repository, ob *outbox.Writer) *Service {
 	return &Service{pool: pool, repo: repo, outbox: ob}
 }
+
+func (s *Service) ComPortarias(p PortariaEmitter) { s.portarias = p }
 
 func MapError(err error) error {
 	switch {
@@ -128,5 +136,8 @@ func (s *Service) DecidirAfastamento(ctx context.Context, id uuid.UUID, status, 
 		}
 		return s.registrar(ctx, tx, "rh.afastamento.decidido", "rh_afastamento", out.ID, nil, out)
 	})
+	if err == nil && status == domain.AfastamentoAprovado && s.portarias != nil {
+		_ = s.portarias.EmitirPortariaAfastamento(ctx, out)
+	}
 	return out, err
 }

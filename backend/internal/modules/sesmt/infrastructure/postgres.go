@@ -155,3 +155,18 @@ func (r *Repository) ListEPIEntregas(ctx context.Context, db database.DBTX, vinc
 	}
 	return out, mapErr(rows.Err())
 }
+
+func (r *Repository) FindVinculoAtivoByPessoa(ctx context.Context, db database.DBTX, pessoaID uuid.UUID) (uuid.UUID, error) {
+	var id uuid.UUID
+	err := db.QueryRow(ctx, `
+		SELECT id FROM rh_vinculos
+		WHERE pessoa_id = $1 AND situacao <> 'desligado'
+		ORDER BY data_admissao DESC LIMIT 1`, pessoaID).Scan(&id)
+	return id, mapErr(err)
+}
+
+func (r *Repository) ExistsEPIByReferencia(ctx context.Context, db database.DBTX, refID uuid.UUID) (bool, error) {
+	var ok bool
+	err := db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM sesmt_epis_entregas WHERE referencia_almoxarifado_id = $1)`, refID).Scan(&ok)
+	return ok, mapErr(err)
+}

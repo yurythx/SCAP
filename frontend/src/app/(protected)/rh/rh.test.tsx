@@ -50,6 +50,8 @@ describe("Gestão de Pessoas — RH (Fase 1)", () => {
       "GET v1/rh/cargos": { data: CARGOS },
       "GET v1/rh/vinculos": { data: VINCULOS },
       "GET v1/rh/afastamentos": { data: AFASTAMENTOS },
+      "GET v1/pessoas": { data: [] },
+      "GET v1/iam/org-tree": { data: [] },
       "POST v1/rh/cargos": { data: { id: "c2" } },
       "POST v1/rh/afastamentos/a1/decidir": { data: { ...AFASTAMENTOS[0], status: "aprovado" } },
     });
@@ -84,6 +86,8 @@ describe("Gestão de Pessoas — RH (Fase 1)", () => {
       "GET v1/rh/cargos": { data: CARGOS },
       "GET v1/rh/vinculos": { data: VINCULOS },
       "GET v1/rh/afastamentos": { data: AFASTAMENTOS },
+      "GET v1/pessoas": { data: [] },
+      "GET v1/iam/org-tree": { data: [] },
     });
 
     renderApp(<RHPage />);

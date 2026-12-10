@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
@@ -41,6 +42,11 @@ func TestRHHTTP(t *testing.T) {
 		`{"status":"aprovado","observacao":"Deferido"}`).Body.String()
 	if !strings.Contains(dec, `"status":"aprovado"`) {
 		t.Fatalf("afastamento deveria ficar aprovado: %s", dec)
+	}
+	// Integração RH -> Documentos (0.6): aprovação emite portaria eletrônica automaticamente.
+	var qtdPortarias int
+	if err := h.d.DB.QueryRow(context.Background(), `SELECT count(*) FROM documentos_emitidos WHERE tipo = 'portaria' AND numero = $1`, "RH-"+af.ID[:8]).Scan(&qtdPortarias); err != nil || qtdPortarias != 1 {
+		t.Fatalf("portaria automática esperada=1, obtida=%d (err=%v)", qtdPortarias, err)
 	}
 
 	// Microkernel: desligar o plug-in rh (e seus dependentes) faz rotas responderem 404 MODULE_DISABLED.

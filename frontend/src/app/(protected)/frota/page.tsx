@@ -15,6 +15,7 @@ import { Select } from "@/components/ui/Select";
 import { apiClient } from "@/lib/api/client";
 import { useApiQuery } from "@/lib/api/swr";
 import { usePlataforma } from "@/lib/plataforma/PlataformaProvider";
+import type { OrgTree, Pessoa } from "@/lib/plataforma/types";
 
 interface Veiculo {
   id: string;
@@ -60,10 +61,14 @@ export default function FrotaPage() {
   const veicQ = useApiQuery<Veiculo[]>("v1/frota/veiculos");
   const motQ = useApiQuery<Motorista[]>("v1/frota/motoristas");
   const abastQ = useApiQuery<Abastecimento[]>("v1/frota/abastecimentos");
+  const orgQ = useApiQuery<OrgTree[]>("v1/iam/org-tree");
+  const pessoasQ = useApiQuery<Pessoa[]>("v1/pessoas");
 
   const veiculos = veicQ.data ?? [];
   const motoristas = motQ.data ?? [];
   const abastecimentos = abastQ.data ?? [];
+  const entidades = orgQ.data ?? [];
+  const pessoas = pessoasQ.data ?? [];
 
   async function submitVeiculo(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -219,7 +224,16 @@ export default function FrotaPage() {
       <Dialog open={dialog === "veiculo"} onClose={() => setDialog(null)} title="Novo veículo / máquina">
         <form onSubmit={submitVeiculo} className="flex flex-col gap-3">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input id="v-ent" name="entidade_id" label="ID da entidade *" required />
+            <Select
+              id="v-ent"
+              name="entidade_id"
+              label="Entidade *"
+              options={[
+                { value: "", label: entidades.length ? "Selecione uma entidade..." : "Cadastre em Organização" },
+                ...entidades.map((e) => ({ value: e.id, label: `${e.sigla} — ${e.nome}` })),
+              ]}
+              required
+            />
             <Input id="v-cod" name="codigo_frota" label="Código frota *" required />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -247,7 +261,16 @@ export default function FrotaPage() {
 
       <Dialog open={dialog === "motorista"} onClose={() => setDialog(null)} title="Cadastrar motorista">
         <form onSubmit={submitMotorista} className="flex flex-col gap-3">
-          <Input id="mt-pes" name="pessoa_id" label="ID da pessoa *" required />
+          <Select
+            id="mt-pes"
+            name="pessoa_id"
+            label="Pessoa *"
+            options={[
+              { value: "", label: pessoas.length ? "Selecione uma pessoa..." : "Cadastre em /pessoas" },
+              ...pessoas.map((p) => ({ value: p.id, label: `${p.nome} (${p.documento})` })),
+            ]}
+            required
+          />
           <div className="grid gap-3 sm:grid-cols-3">
             <Input id="mt-cnh" name="cnh_numero" label="CNH *" required />
             <Input id="mt-cat" name="cnh_categoria" label="Categoria *" placeholder="D" required />

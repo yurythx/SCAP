@@ -2,13 +2,16 @@ package application
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"math"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
+	"github.com/yurythx/scap/internal/domain/events"
 	"github.com/yurythx/scap/internal/modules/sesmt/domain"
 	"github.com/yurythx/scap/internal/modules/sesmt/infrastructure"
 	"github.com/yurythx/scap/internal/platform/audit"
@@ -114,4 +117,60 @@ func (s *Service) RegistrarEPIEntrega(ctx context.Context, e domain.EPIEntrega) 
 		return audit.NewWriter(tx).Record(ctx, audit.Meta(ctx, "sesmt.epi.entregue", "sesmt_epi_entrega", out.ID.String(), nil, map[string]any{"ca": out.CANumero, "qtd": out.Quantidade}))
 	})
 	return out, err
+}
+
+type almoxEPIEvent struct {
+	EntregaID    string  `json:"entrega_id"`
+	PessoaID     string  `json:"pessoa_id"`
+	DescricaoEPI string  `json:"descricao_epi"`
+	CANumero     string  `json:"ca_numero"`
+	CAValidade   *string `json:"ca_validade"`
+	DataEntrega  string  `json:"data_entrega"`
+	Quantidade   float64 `json:"quantidade"`
+}
+
+// HandleAlmoxarifadoEPIEvent consome eventos almoxarifado.epi.entregue e espelha
+// automaticamente a entrega no prontuário ocupacional do SESMT (ADR 099).
+func (s *Service) HandleAlmoxarifadoEPIEvent(ctx context.Context, ev events.Event) error {
+	var p almoxEPIEvent
+	if err := json.Unmarshal(ev.Payload, &p); err != nil {
+		return nil
+	}
+	refID, err := uuid.Parse(p.EntregaID)
+	if err != nil {
+		return nil
+	}
+	pessoaID, err := uuid.Parse(p.PessoaID)
+	if err != nil {
+		return nil
+	}
+	existe, err := s.repo.ExistsEPIByReferencia(ctx, s.pool, refID)
+	if err != nil || existe {
+		return err
+	}
+	vinculoID, err := s.repo.FindVinculoAtivoByPessoa(ctx, s.pool, pessoaID)
+	if errors.Is(err, domain.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	qtd := int(math.Round(p.Quantidade))
+	if qtd <= 0 {
+		qtd = 1
+	}
+	desc := p.DescricaoEPI
+	if desc == "" {
+		desc = "EPI CA " + p.CANumero
+	}
+	_, err = s.RegistrarEPIEntrega(ctx, domain.EPIEntrega{
+		VinculoID:                vinculoID,
+		CANumero:                 p.CANumero,
+		DescricaoEPI:             desc,
+		Quantidade:               qtd,
+		DataEntrega:              p.DataEntrega,
+		ValidadeCA:               p.CAValidade,
+		ReferenciaAlmoxarifadoID: &refID,
+	})
+	return err
 }

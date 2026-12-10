@@ -41,6 +41,7 @@ import (
 	"github.com/yurythx/scap/internal/modules/protocolos"
 	"github.com/yurythx/scap/internal/modules/quadros"
 	"github.com/yurythx/scap/internal/modules/rh"
+	rhDomain "github.com/yurythx/scap/internal/modules/rh/domain"
 	"github.com/yurythx/scap/internal/modules/riscos"
 	"github.com/yurythx/scap/internal/modules/sesmt"
 	"github.com/yurythx/scap/internal/modules/signum"
@@ -49,6 +50,7 @@ import (
 	tramiteDomain "github.com/yurythx/scap/internal/modules/tramite/domain"
 	"github.com/yurythx/scap/internal/modules/wiki"
 	"github.com/yurythx/scap/internal/platform/database"
+	"github.com/yurythx/scap/internal/platform/documentos"
 	"github.com/yurythx/scap/internal/platform/iaconfig"
 	"github.com/yurythx/scap/internal/platform/kernel"
 	"github.com/yurythx/scap/internal/platform/keycloakadmin"
@@ -123,6 +125,11 @@ func registerPlugins(d *Dependencies) {
 	atendimentoModule.ComAssistente(portaIA{roteador: iaconfig.NovoRoteador(iaconfig.NewPostgresStore(d.DB, d.Cipher),
 		iaconfig.NovoCliente(), iaconfig.ConexaoDoAmbiente(ia.Endpoint, ia.APIKey, ia.Modelo, int(ia.Timeout.Seconds())), d.Logger)})
 
+	rhModule := rh.New(deps)
+	if d.Documentos != nil {
+		rhModule.ComPortarias(portariaRH{docs: d.Documentos})
+	}
+
 	d.Kernel.MustRegister(
 		// Core imutável (nunca desativável).
 		iamModule,
@@ -156,7 +163,7 @@ func registerPlugins(d *Dependencies) {
 		protocolos.New(deps),
 		example.New(deps),
 		pessoas.New(deps),
-		rh.New(deps),
+		rhModule,
 		frequencia.New(deps),
 		sesmt.New(deps),
 		almoxarifado.New(deps),
@@ -242,6 +249,21 @@ func (p programasDoAtivo) Contar(ctx context.Context, db database.DBTX, restrito
 		return contratosapp.UsoDePrograma{}, err
 	}
 	return contratosapp.UsoDePrograma{Instalados: c.Instalados, ComInventario: c.ComInventario, Parcial: c.Parcial}, nil
+}
+
+// portariaRH emite portaria eletrônica (0.6) ao aprovar afastamento no RH.
+type portariaRH struct {
+	docs *documentos.Store
+}
+
+func (p portariaRH) EmitirPortariaAfastamento(ctx context.Context, af rhDomain.Afastamento) error {
+	_, err := p.docs.Emitir(ctx, documentos.EmitirPedido{
+		Tipo:   "portaria",
+		Numero: "RH-" + af.ID.String()[:8],
+		Titulo: "Portaria de " + af.Tipo,
+		Corpo:  "Fica deferido o afastamento (" + af.Tipo + ") no período de " + af.Inicio + " a " + af.Fim + ".",
+	})
+	return err
 }
 
 // pluginsOnInTests liga os plug-ins quando APP_ENV=test. No produto eles
