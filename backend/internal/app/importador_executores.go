@@ -279,17 +279,182 @@ func executoresImportador() map[string]importador.Executor {
 			if err := rhdomain.ValidarVinculo(&v); err != nil {
 				return "", fmt.Errorf("%w: %v", importador.ErrInvalido, err)
 			}
+			comp, err := complementoVinculo(m, v.DataAdmissao, time.Now())
+			if err != nil {
+				return "", err
+			}
+			if comp.departamentoID != nil {
+				var existe bool
+				if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM public.departamentos WHERE id = $1)`, comp.departamentoID).Scan(&existe); err != nil {
+					return "", err
+				}
+				if !existe {
+					return "", fmt.Errorf("%w: departamento não encontrado", importador.ErrInvalido)
+				}
+			}
 			regTrab, regPrev, carga, sal := v.RegimeTrabalho, v.RegimePrevidencia, v.CargaHorariaSemanal, v.SalarioMensal
+			// Na reimportação o sistema de origem é a fonte da verdade para a vida
+			// funcional (admissão, desligamento, documentos); o regime não muda
+			// aqui porque altera a previdência na folha e exige decisão humana.
 			var id uuid.UUID
 			err = tx.QueryRow(ctx, `
-			INSERT INTO public.rh_vinculos (pessoa_id, entidade_id, cargo_id, matricula, regime_trabalho, regime_previdencia, carga_horaria_semanal, salario_mensal, data_admissao)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+			INSERT INTO public.rh_vinculos (pessoa_id, entidade_id, cargo_id, matricula, regime_trabalho, regime_previdencia, carga_horaria_semanal, salario_mensal, data_admissao,
+				data_desligamento, situacao, ctps_numero, ctps_serie, nit_pis, departamento_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 			ON CONFLICT (cliente_id, entidade_id, matricula) DO UPDATE SET
 				cargo_id = EXCLUDED.cargo_id,
 				salario_mensal = EXCLUDED.salario_mensal,
+				carga_horaria_semanal = EXCLUDED.carga_horaria_semanal,
+				data_admissao = EXCLUDED.data_admissao,
+				data_desligamento = EXCLUDED.data_desligamento,
+				situacao = CASE
+					WHEN EXCLUDED.situacao = 'desligado' OR public.rh_vinculos.situacao = 'desligado' THEN EXCLUDED.situacao
+					ELSE public.rh_vinculos.situacao END,
+				ctps_numero = COALESCE(NULLIF(EXCLUDED.ctps_numero, ''), public.rh_vinculos.ctps_numero),
+				ctps_serie = COALESCE(NULLIF(EXCLUDED.ctps_serie, ''), public.rh_vinculos.ctps_serie),
+				nit_pis = COALESCE(NULLIF(EXCLUDED.nit_pis, ''), public.rh_vinculos.nit_pis),
+				departamento_id = COALESCE(EXCLUDED.departamento_id, public.rh_vinculos.departamento_id),
 				updated_at = now()
-			RETURNING id`, pessoaID, entID, cargoID, mat, regTrab, regPrev, carga, sal, dtAdm[:10]).Scan(&id)
+			WHERE public.rh_vinculos.pessoa_id = EXCLUDED.pessoa_id
+			RETURNING id`, pessoaID, entID, cargoID, mat, regTrab, regPrev, carga, sal, dtAdm[:10],
+				comp.desligamento, comp.situacao, comp.ctpsNumero, comp.ctpsSerie, comp.nitPIS, comp.departamentoID).Scan(&id)
+			if errors.Is(err, pgx.ErrNoRows) {
+				// A matrícula já pertence a outra pessoa: nunca sobrescrever.
+				return "", fmt.Errorf("%w: matrícula %s já pertence a outra pessoa", importador.ErrInvalido, mat)
+			}
 			return id.String(), err
 		},
+		"rh_dependentes": importarDependente,
 	}
+}
+
+// importarDependente liga um dependente (criado no cadastro único pelo CPF,
+// sem sobrescrever nome nem nascimento já cadastrados) ao servidor, com as
+// mesmas regras do cadastro manual (rhdomain.ValidarDependente). O
+// parentesco chega já no vocabulário do SCAP: o de-para dos códigos do
+// sistema de origem é responsabilidade do ETL.
+func importarDependente(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (string, error) {
+	servCPF := importador.ApenasDigitos(strField(m, "servidor_cpf"))
+	depCPF := importador.ApenasDigitos(strField(m, "cpf", "dependente_cpf"))
+	nome := strField(m, "nome", "dependente_nome")
+	if len(servCPF) != 11 || len(depCPF) != 11 || nome == "" {
+		return "", fmt.Errorf("%w: dependente exige servidor_cpf, cpf e nome", importador.ErrInvalido)
+	}
+	if _, ok := importador.ValidarCPFOuCNPJ(depCPF); !ok {
+		return "", fmt.Errorf("%w: CPF do dependente inválido", importador.ErrInvalido)
+	}
+	var servidorID uuid.UUID
+	if err := tx.QueryRow(ctx, `SELECT id FROM public.pessoas WHERE documento_tipo = 'cpf' AND documento = $1`, servCPF).Scan(&servidorID); err != nil {
+		return "", fmt.Errorf("%w: servidor não encontrado para o CPF informado", importador.ErrInvalido)
+	}
+	var nascInformado any
+	if s := strField(m, "nascimento", "data_nascimento"); s != "" {
+		if len(s) > 10 {
+			s = s[:10]
+		}
+		if _, err := time.Parse(time.DateOnly, s); err != nil {
+			return "", fmt.Errorf("%w: nascimento inválido (use AAAA-MM-DD)", importador.ErrInvalido)
+		}
+		nascInformado = s
+	}
+	var depID uuid.UUID
+	var nasc *time.Time
+	if err := tx.QueryRow(ctx, `
+		INSERT INTO public.pessoas (tipo, documento_tipo, documento, nome, nascimento)
+		VALUES ('fisica', 'cpf', $1, $2, $3)
+		ON CONFLICT (cliente_id, documento_tipo, documento) DO UPDATE SET
+			nascimento = COALESCE(public.pessoas.nascimento, EXCLUDED.nascimento)
+		RETURNING id, nascimento`, depCPF, nome, nascInformado).Scan(&depID, &nasc); err != nil {
+		return "", err
+	}
+	d := rhdomain.Dependente{
+		ServidorPessoaID: servidorID, DependentePessoaID: depID,
+		Parentesco: strField(m, "parentesco"), DeduzIRRF: boolField(m, "deduz_irrf"),
+		Universitario: boolField(m, "universitario"), Incapaz: boolField(m, "incapaz"),
+		Inicio: strField(m, "inicio"),
+	}
+	if len(d.Inicio) > 10 {
+		d.Inicio = d.Inicio[:10]
+	}
+	if f := strField(m, "fim"); f != "" {
+		if len(f) > 10 {
+			f = f[:10]
+		}
+		d.Fim = &f
+	}
+	if err := rhdomain.ValidarDependente(&d, nasc); err != nil {
+		return "", fmt.Errorf("%w: %v", importador.ErrInvalido, err)
+	}
+	var id uuid.UUID
+	err := tx.QueryRow(ctx, `
+		INSERT INTO public.rh_dependentes (servidor_pessoa_id, dependente_pessoa_id, parentesco, deduz_irrf, universitario, incapaz, inicio, fim)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		ON CONFLICT (cliente_id, servidor_pessoa_id, dependente_pessoa_id) DO UPDATE SET
+			parentesco = EXCLUDED.parentesco,
+			deduz_irrf = EXCLUDED.deduz_irrf,
+			universitario = EXCLUDED.universitario,
+			incapaz = EXCLUDED.incapaz,
+			inicio = EXCLUDED.inicio,
+			fim = EXCLUDED.fim,
+			updated_at = now()
+		RETURNING id`, d.ServidorPessoaID, d.DependentePessoaID, d.Parentesco, d.DeduzIRRF, d.Universitario, d.Incapaz, d.Inicio, d.Fim).Scan(&id)
+	return id.String(), err
+}
+
+// complementoVinculo valida os campos opcionais da vida funcional de um
+// vínculo importado. Sem situação explícita, um desligamento já ocorrido
+// (até hoje) torna o vínculo "desligado"; um desligamento futuro mantém
+// "ativo" até a data.
+type vinculoComplemento struct {
+	desligamento                  any
+	situacao                      string
+	ctpsNumero, ctpsSerie, nitPIS string
+	departamentoID                any
+}
+
+func complementoVinculo(m map[string]any, admissao string, agora time.Time) (vinculoComplemento, error) {
+	c := vinculoComplemento{
+		situacao:   rhdomain.SituacaoAtivo,
+		ctpsNumero: strField(m, "ctps_numero"),
+		ctpsSerie:  strField(m, "ctps_serie"),
+		nitPIS:     importador.ApenasDigitos(strField(m, "nit_pis", "pis")),
+	}
+	if c.nitPIS != "" && len(c.nitPIS) != 11 {
+		return c, fmt.Errorf("%w: nit_pis deve ter 11 dígitos", importador.ErrInvalido)
+	}
+	if s := strField(m, "data_desligamento"); s != "" {
+		if len(s) > 10 {
+			s = s[:10]
+		}
+		d, err := time.Parse("2006-01-02", s)
+		if err != nil {
+			return c, fmt.Errorf("%w: data_desligamento inválida (use AAAA-MM-DD)", importador.ErrInvalido)
+		}
+		if s < admissao {
+			return c, fmt.Errorf("%w: data_desligamento anterior à admissão", importador.ErrInvalido)
+		}
+		c.desligamento = s
+		if !d.After(agora) {
+			c.situacao = rhdomain.SituacaoDesligado
+		}
+	}
+	if s := strField(m, "situacao"); s != "" {
+		switch s {
+		case rhdomain.SituacaoAtivo, rhdomain.SituacaoAfastado, rhdomain.SituacaoFerias, rhdomain.SituacaoDesligado:
+		default:
+			return c, fmt.Errorf("%w: situacao inválida", importador.ErrInvalido)
+		}
+		if (s == rhdomain.SituacaoDesligado) != (c.situacao == rhdomain.SituacaoDesligado) {
+			return c, fmt.Errorf("%w: situacao incoerente com data_desligamento", importador.ErrInvalido)
+		}
+		c.situacao = s
+	}
+	if s := strField(m, "departamento_id"); s != "" {
+		id, err := uuid.Parse(s)
+		if err != nil {
+			return c, fmt.Errorf("%w: departamento_id inválido", importador.ErrInvalido)
+		}
+		c.departamentoID = id
+	}
+	return c, nil
 }
