@@ -43,7 +43,22 @@ func TestImportadorHTTP(t *testing.T) {
 		t.Fatalf("pessoa efetivada deveria aparecer em /api/v1/pessoas: %s", pesList)
 	}
 
-	// 2. Efetivação real de almox_itens via executor registrado.
+	// 2. Efetivação real de rh_cargos e rh_vinculos (resolvendo pessoa por CPF e cargo por codigo_cargo).
+	ent := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/iam/entidades", admin,
+		`{"nome":"Orgao Imp `+sfx+`","sigla":"IM`+sfx+`","regime":"empresa_estatal"}`))
+	cargoPayload := `{"origem":"legado","entidade_destino":"rh_cargos","itens":[{"chave_origem":"CG-` + sfx + `","dados":{"codigo":"CGIMP-` + sfx + `","nome":"Operador de Máquinas","cbo":"7151-25","salario_base":3200}}]}`
+	loteCargo := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/importador/lotes", admin, cargoPayload))
+	h.expect(http.StatusOK, http.MethodPost, "/api/v1/importador/lotes/"+loteCargo.ID+"/efetivar", admin, "")
+
+	vincPayload := `{"origem":"legado","entidade_destino":"rh_vinculos","itens":[{"chave_origem":"V-` + sfx + `","dados":{"entidade_id":"` + ent.ID + `","cpf":"` + cpf + `","codigo_cargo":"CGIMP-` + sfx + `","matricula":"MATIMP-` + sfx + `","regime_trabalho":"clt","regime_previdencia":"rgps","salario_mensal":3200,"data_admissao":"2024-03-01"}}]}`
+	loteVinc := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/importador/lotes", admin, vincPayload))
+	h.expect(http.StatusOK, http.MethodPost, "/api/v1/importador/lotes/"+loteVinc.ID+"/efetivar", admin, "")
+	vincBody := h.expect(http.StatusOK, http.MethodGet, "/api/v1/rh/vinculos", admin, "").Body.String()
+	if !strings.Contains(vincBody, "MATIMP-"+sfx) {
+		t.Fatalf("vínculo efetivado deveria aparecer em /api/v1/rh/vinculos: %s", vincBody)
+	}
+
+	// 3. Efetivação real de almox_itens via executor registrado.
 	almoxPayload := `{"origem":"legado","entidade_destino":"almox_itens","itens":[{"chave_origem":"IT-` + sfx + `","dados":{"codigo":"IMP-` + sfx + `","descricao":"Luva Nitrílica","categoria":"epi","eh_epi":true,"ca_numero":"12345"}}]}`
 	loteAlmox := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/importador/lotes", admin, almoxPayload))
 	h.expect(http.StatusOK, http.MethodPost, "/api/v1/importador/lotes/"+loteAlmox.ID+"/efetivar", admin, "")

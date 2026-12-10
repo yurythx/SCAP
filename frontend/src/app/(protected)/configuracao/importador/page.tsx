@@ -39,6 +39,8 @@ interface ItemLote {
 
 const ENTIDADES_DESTINO = [
   { value: "pessoas", label: "Pessoas (PF/PJ — CPF/CNPJ)" },
+  { value: "rh_cargos", label: "RH — Cargos e CBO" },
+  { value: "rh_vinculos", label: "RH — Vínculos Funcionais" },
   { value: "almox_itens", label: "Almoxarifado — Itens e EPIs" },
   { value: "patrimonio_bens", label: "Patrimônio — Bens Tombados" },
   { value: "frota_veiculos", label: "Frota — Veículos e Máquinas" },

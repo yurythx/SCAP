@@ -171,4 +171,89 @@ func registrarExecutoresImportador(store *importador.Store) {
 			RETURNING id`, entID, cod, placa, tipo, modelo, ano, medTipo, med).Scan(&id)
 		return id.String(), err
 	})
+
+	store.RegisterExecutor("rh_cargos", func(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (string, error) {
+		cod := strField(m, "codigo")
+		nome := strField(m, "nome", "descricao")
+		if cod == "" || nome == "" {
+			return "", fmt.Errorf("%w: cargo exige codigo e nome", importador.ErrInvalido)
+		}
+		cbo := strField(m, "cbo")
+		sal := numField(m, 0, "salario_base")
+		var id uuid.UUID
+		err := tx.QueryRow(ctx, `
+			INSERT INTO public.rh_cargos (codigo, nome, cbo, salario_base)
+			VALUES ($1, $2, $3, $4)
+			ON CONFLICT (cliente_id, codigo) DO UPDATE SET
+				nome = EXCLUDED.nome,
+				cbo = COALESCE(NULLIF(EXCLUDED.cbo, ''), public.rh_cargos.cbo),
+				salario_base = EXCLUDED.salario_base,
+				updated_at = now()
+			RETURNING id`, cod, nome, cbo, sal).Scan(&id)
+		return id.String(), err
+	})
+
+	store.RegisterExecutor("rh_vinculos", func(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (string, error) {
+		entID, err := uuid.Parse(strField(m, "entidade_id"))
+		mat := strField(m, "matricula")
+		dtAdm := strField(m, "data_admissao")
+		if err != nil || mat == "" || len(dtAdm) < 10 {
+			return "", fmt.Errorf("%w: vínculo exige entidade_id, matricula e data_admissao", importador.ErrInvalido)
+		}
+		// Resolve pessoa_id diretamente ou por CPF normalizado.
+		var pessoaID uuid.UUID
+		if pid := strField(m, "pessoa_id"); pid != "" {
+			pessoaID, err = uuid.Parse(pid)
+			if err != nil {
+				return "", fmt.Errorf("%w: pessoa_id inválido", importador.ErrInvalido)
+			}
+		} else if cpf := importador.ApenasDigitos(strField(m, "cpf", "documento")); len(cpf) == 11 {
+			if err := tx.QueryRow(ctx, `SELECT id FROM public.pessoas WHERE documento_tipo = 'cpf' AND documento = $1`, cpf).Scan(&pessoaID); err != nil {
+				return "", fmt.Errorf("%w: pessoa não encontrada para o CPF informado", importador.ErrInvalido)
+			}
+		} else {
+			return "", fmt.Errorf("%w: vínculo exige pessoa_id ou cpf", importador.ErrInvalido)
+		}
+		// Resolve cargo_id diretamente ou por codigo_cargo.
+		var cargoID uuid.UUID
+		if cid := strField(m, "cargo_id"); cid != "" {
+			cargoID, err = uuid.Parse(cid)
+			if err != nil {
+				return "", fmt.Errorf("%w: cargo_id inválido", importador.ErrInvalido)
+			}
+		} else if ccod := strField(m, "codigo_cargo"); ccod != "" {
+			if err := tx.QueryRow(ctx, `SELECT id FROM public.rh_cargos WHERE codigo = $1`, ccod).Scan(&cargoID); err != nil {
+				return "", fmt.Errorf("%w: cargo não encontrado para codigo_cargo=%s", importador.ErrInvalido, ccod)
+			}
+		} else {
+			return "", fmt.Errorf("%w: vínculo exige cargo_id ou codigo_cargo", importador.ErrInvalido)
+		}
+		regTrab := strField(m, "regime_trabalho")
+		if regTrab == "" {
+			regTrab = "clt"
+		}
+		regPrev := strField(m, "regime_previdencia")
+		if regPrev == "" {
+			if regTrab == "estatutario" {
+				regPrev = "rpps"
+			} else {
+				regPrev = "rgps"
+			}
+		}
+		if regTrab == "clt" && regPrev == "rpps" {
+			return "", fmt.Errorf("%w: vínculo CLT não pode usar regime previdenciário RPPS", importador.ErrInvalido)
+		}
+		carga := int(numField(m, 40, "carga_horaria_semanal"))
+		sal := numField(m, 0, "salario_mensal")
+		var id uuid.UUID
+		err = tx.QueryRow(ctx, `
+			INSERT INTO public.rh_vinculos (pessoa_id, entidade_id, cargo_id, matricula, regime_trabalho, regime_previdencia, carga_horaria_semanal, salario_mensal, data_admissao)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+			ON CONFLICT (cliente_id, entidade_id, matricula) DO UPDATE SET
+				cargo_id = EXCLUDED.cargo_id,
+				salario_mensal = EXCLUDED.salario_mensal,
+				updated_at = now()
+			RETURNING id`, pessoaID, entID, cargoID, mat, regTrab, regPrev, carga, sal, dtAdm[:10]).Scan(&id)
+		return id.String(), err
+	})
 }
