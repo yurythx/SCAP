@@ -6723,6 +6723,314 @@ components:
                 - nome
             type: object
             x-projeto-nova-generated: true
+        FolhaCompetencia:
+            properties:
+                ano:
+                    type: integer
+                created_at:
+                    format: date-time
+                    type: string
+                entidade_id:
+                    format: uuid
+                    type: string
+                fechada_em:
+                    format: date-time
+                    type: string
+                fechada_por:
+                    type: string
+                id:
+                    format: uuid
+                    type: string
+                mes:
+                    type: integer
+                status:
+                    type: string
+                tipo:
+                    type: string
+                total_bruto:
+                    type: number
+                total_descontos:
+                    type: number
+                total_fgts:
+                    type: number
+                total_liquido:
+                    type: number
+                updated_at:
+                    format: date-time
+                    type: string
+            required:
+                - ano
+                - created_at
+                - entidade_id
+                - fechada_por
+                - id
+                - mes
+                - status
+                - tipo
+                - total_bruto
+                - total_descontos
+                - total_fgts
+                - total_liquido
+                - updated_at
+            type: object
+            x-projeto-nova-generated: true
+        FolhaCompetenciaRequest:
+            properties:
+                ano:
+                    maximum: 2100
+                    minimum: 2000
+                    type: integer
+                entidade_id:
+                    format: uuid
+                    type: string
+                mes:
+                    maximum: 13
+                    minimum: 1
+                    type: integer
+                tipo:
+                    enum:
+                        - mensal
+                        - complementar
+                        - decimo_terceiro
+                        - rescisao
+                    type: string
+            required:
+                - ano
+                - entidade_id
+                - mes
+            type: object
+            x-projeto-nova-generated: true
+        FolhaContracheque:
+            properties:
+                base_fgts:
+                    type: number
+                base_inss:
+                    type: number
+                base_irrf:
+                    type: number
+                competencia_id:
+                    format: uuid
+                    type: string
+                created_at:
+                    format: date-time
+                    type: string
+                id:
+                    format: uuid
+                    type: string
+                matricula:
+                    type: string
+                pessoa_id:
+                    format: uuid
+                    type: string
+                pessoa_nome:
+                    type: string
+                regime_previdencia:
+                    type: string
+                regime_trabalho:
+                    type: string
+                salario_base:
+                    type: number
+                total_descontos:
+                    type: number
+                total_proventos:
+                    type: number
+                updated_at:
+                    format: date-time
+                    type: string
+                valor_fgts:
+                    type: number
+                valor_inss:
+                    type: number
+                valor_irrf:
+                    type: number
+                valor_liquido:
+                    type: number
+                vinculo_id:
+                    format: uuid
+                    type: string
+            required:
+                - base_fgts
+                - base_inss
+                - base_irrf
+                - competencia_id
+                - created_at
+                - id
+                - matricula
+                - pessoa_id
+                - pessoa_nome
+                - regime_previdencia
+                - regime_trabalho
+                - salario_base
+                - total_descontos
+                - total_proventos
+                - updated_at
+                - valor_fgts
+                - valor_inss
+                - valor_irrf
+                - valor_liquido
+                - vinculo_id
+            type: object
+            x-projeto-nova-generated: true
+        FolhaEventoESocial:
+            properties:
+                competencia_id:
+                    format: uuid
+                    type: string
+                contracheque_id:
+                    format: uuid
+                    type: string
+                created_at:
+                    format: date-time
+                    type: string
+                id:
+                    format: uuid
+                    type: string
+                payload:
+                    format: byte
+                    type: string
+                protocolo:
+                    type: string
+                status:
+                    type: string
+                tipo_evento:
+                    type: string
+                updated_at:
+                    format: date-time
+                    type: string
+            required:
+                - competencia_id
+                - created_at
+                - id
+                - payload
+                - protocolo
+                - status
+                - tipo_evento
+                - updated_at
+            type: object
+            x-projeto-nova-generated: true
+        FolhaItemFolha:
+            properties:
+                contracheque_id:
+                    format: uuid
+                    type: string
+                created_at:
+                    format: date-time
+                    type: string
+                id:
+                    format: uuid
+                    type: string
+                origem:
+                    type: string
+                referencia:
+                    type: number
+                rubrica_id:
+                    format: uuid
+                    type: string
+                valor:
+                    type: number
+            required:
+                - contracheque_id
+                - created_at
+                - id
+                - origem
+                - referencia
+                - rubrica_id
+                - valor
+            type: object
+            x-projeto-nova-generated: true
+        FolhaLancamentoManualRequest:
+            properties:
+                referencia:
+                    type: number
+                rubrica_id:
+                    format: uuid
+                    type: string
+                valor:
+                    type: number
+                vinculo_id:
+                    format: uuid
+                    type: string
+            required:
+                - rubrica_id
+                - vinculo_id
+            type: object
+            x-projeto-nova-generated: true
+        FolhaRubrica:
+            properties:
+                ativo:
+                    type: boolean
+                automatica:
+                    type: boolean
+                codigo:
+                    type: string
+                codigo_esocial:
+                    type: string
+                created_at:
+                    format: date-time
+                    type: string
+                id:
+                    format: uuid
+                    type: string
+                incide_fgts:
+                    type: boolean
+                incide_inss:
+                    type: boolean
+                incide_irrf:
+                    type: boolean
+                natureza:
+                    type: string
+                nome:
+                    type: string
+                updated_at:
+                    format: date-time
+                    type: string
+            required:
+                - ativo
+                - automatica
+                - codigo
+                - codigo_esocial
+                - created_at
+                - id
+                - incide_fgts
+                - incide_inss
+                - incide_irrf
+                - natureza
+                - nome
+                - updated_at
+            type: object
+            x-projeto-nova-generated: true
+        FolhaRubricaRequest:
+            properties:
+                ativo:
+                    nullable: true
+                    type: boolean
+                codigo:
+                    maxLength: 20
+                    type: string
+                codigo_esocial:
+                    maxLength: 20
+                    type: string
+                incide_fgts:
+                    type: boolean
+                incide_inss:
+                    type: boolean
+                incide_irrf:
+                    type: boolean
+                natureza:
+                    enum:
+                        - provento
+                        - desconto
+                        - informativo
+                    type: string
+                nome:
+                    maxLength: 160
+                    type: string
+            required:
+                - codigo
+                - natureza
+                - nome
+            type: object
+            x-projeto-nova-generated: true
         FrequenciaAbono:
             properties:
                 created_at:
@@ -24922,6 +25230,358 @@ paths:
             summary: Obter /fluxos/instancias/{id}
             tags:
                 - fluxos
+    /api/v1/folha/competencias:
+        get:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: getFolhaCompetencias
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            items:
+                                                $ref: '#/components/schemas/FolhaCompetencia'
+                                            type: array
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Folha de Pagamento e eSocial — Listar/consultar /folha/competencias
+            tags:
+                - folha
+        post:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: postFolhaCompetencias
+            parameters:
+                - $ref: '#/components/parameters/IdempotencyKey'
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/FolhaCompetenciaRequest'
+                required: true
+                x-projeto-nova-generated: true
+            responses:
+                "201":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/FolhaCompetencia'
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Folha de Pagamento e eSocial — Criar /folha/competencias
+            tags:
+                - folha
+    /api/v1/folha/competencias/{id}/calcular:
+        post:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: postFolhaCompetenciasIdCalcular
+            parameters:
+                - in: path
+                  name: id
+                  required: true
+                  schema:
+                    type: string
+                - $ref: '#/components/parameters/IdempotencyKey'
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/FolhaCompetencia'
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Folha de Pagamento e eSocial — Executar ação /folha/competencias/{id}/calcular
+            tags:
+                - folha
+    /api/v1/folha/competencias/{id}/contracheques:
+        get:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: getFolhaCompetenciasIdContracheques
+            parameters:
+                - in: path
+                  name: id
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            items:
+                                                $ref: '#/components/schemas/FolhaContracheque'
+                                            type: array
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Folha de Pagamento e eSocial — Listar/consultar /folha/competencias/{id}/contracheques
+            tags:
+                - folha
+    /api/v1/folha/competencias/{id}/esocial:
+        get:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: getFolhaCompetenciasIdEsocial
+            parameters:
+                - in: path
+                  name: id
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            items:
+                                                $ref: '#/components/schemas/FolhaEventoESocial'
+                                            type: array
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Folha de Pagamento e eSocial — Listar/consultar /folha/competencias/{id}/esocial
+            tags:
+                - folha
+    /api/v1/folha/competencias/{id}/fechar:
+        post:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: postFolhaCompetenciasIdFechar
+            parameters:
+                - in: path
+                  name: id
+                  required: true
+                  schema:
+                    type: string
+                - $ref: '#/components/parameters/IdempotencyKey'
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/FolhaCompetencia'
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Folha de Pagamento e eSocial — Executar ação /folha/competencias/{id}/fechar
+            tags:
+                - folha
+    /api/v1/folha/competencias/{id}/lancamentos:
+        post:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: postFolhaCompetenciasIdLancamentos
+            parameters:
+                - in: path
+                  name: id
+                  required: true
+                  schema:
+                    type: string
+                - $ref: '#/components/parameters/IdempotencyKey'
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/FolhaLancamentoManualRequest'
+                required: true
+                x-projeto-nova-generated: true
+            responses:
+                "201":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/FolhaItemFolha'
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Folha de Pagamento e eSocial — Executar ação /folha/competencias/{id}/lancamentos
+            tags:
+                - folha
+    /api/v1/folha/rubricas:
+        get:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: getFolhaRubricas
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            items:
+                                                $ref: '#/components/schemas/FolhaRubrica'
+                                            type: array
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Folha de Pagamento e eSocial — Listar/consultar /folha/rubricas
+            tags:
+                - folha
+        post:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: postFolhaRubricas
+            parameters:
+                - $ref: '#/components/parameters/IdempotencyKey'
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/FolhaRubricaRequest'
+                required: true
+                x-projeto-nova-generated: true
+            responses:
+                "201":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/FolhaRubrica'
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Folha de Pagamento e eSocial — Criar /folha/rubricas
+            tags:
+                - folha
     /api/v1/frequencia/abonos:
         get:
             description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
@@ -37364,6 +38024,8 @@ tags:
     - description: Financeiro e Contabilidade. Plug-in — Contas a pagar/receber, tesouraria, plano de contas (PCASP/CPC) e partidas dobradas.
       name: financeiro
     - name: fluxos
+    - description: 'Folha de Pagamento e eSocial. Plug-in — Rubricas parametrizáveis, cálculo progressivo de INSS/RPPS, IRRF e FGTS, contracheques e eventos periódicos do eSocial. Depende de: rh.'
+      name: folha
     - description: 'Frequência e Ponto. Plug-in — Registro de ponto (Portaria 671), abonos e homologação mensal de espelhos. Depende de: rh.'
       name: frequencia
     - description: Frota e Maquinário. Plug-in — Veículos, máquinas pesadas (hodômetro e horímetro), motoristas e abastecimentos.

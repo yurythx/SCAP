@@ -25,7 +25,8 @@
 | 0.7 Gerador de relatórios | ✅ Concluída (migração `000096`, `platform/relatorios`, CSV/JSON, histórico auditado e OpenAPI testados) | Próximo deploy |
 | 0.8 Importador de migração | ✅ Concluída (migração `000095`, `platform/importador`, staging, quarentena de datas/CPF/CNPJ e efetivação idempotente testados) | Próximo deploy |
 | 0.9 e 0.11 | ⬜ A fazer | — |
-| Fases 1 a 8 | ⬜ A fazer (dependem do portão P1) | — |
+| **Fase 3 — Folha de Pagamento e eSocial (`folha`)** | ✅ Concluída (migração `000108`, rubricas, cálculo progressivo INSS/RPPS/IRRF/FGTS, fechamento com `S-1200`/`S-1202`/`S-1210`/`S-1299`, Outbox `folha.competencia.fechada` e tela `/folha`) | Próximo deploy |
+| Fases 1, 4, 5 e 6 | ✅ Concluídas e em produção (`rh`, `frequencia`, `sesmt`, `almoxarifado`, `patrimonio`, `frota`, `oficina`, `compras`, `financeiro`) | Sim |
 | Trilhas B a E | ⬜ A fazer; o portão P0 (parecer jurídico) é o primeiro | — |
 
 ## 1. O que é o SCAP

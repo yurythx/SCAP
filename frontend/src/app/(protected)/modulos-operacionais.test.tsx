@@ -9,6 +9,7 @@ vi.mock("next/navigation", async () => (await import("@/test/navigation")).navig
 import AlmoxarifadoPage from "./almoxarifado/page";
 import ComprasPage from "./compras/page";
 import FinanceiroPage from "./financeiro/page";
+import FolhaPage from "./folha/page";
 import FrequenciaPage from "./frequencia/page";
 import FrotaPage from "./frota/page";
 import OficinaPage from "./oficina/page";
@@ -125,5 +126,18 @@ describe("Telas operacionais (Fases 1 e 4)", () => {
     renderApp(<FinanceiroPage />);
     expect(await screen.findByText("Financeiro e Contabilidade")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Novo título/ })).toBeInTheDocument();
+  });
+
+  it("renderiza Folha de Pagamento com ação Nova competência", async () => {
+    mockBackend({
+      ...identityRoutes({ permissions: ["folha:read", "folha:manage", "folha:fechar"] }),
+      "GET v1/folha/competencias": { data: [] },
+      "GET v1/folha/rubricas": { data: [] },
+      "GET v1/iam/org-tree": { data: [] },
+      "GET v1/rh/vinculos": { data: [] },
+    });
+    renderApp(<FolhaPage />);
+    expect(await screen.findByText("Folha de Pagamento e eSocial")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Nova competência/ })).toBeInTheDocument();
   });
 });

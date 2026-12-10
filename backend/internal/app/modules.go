@@ -27,6 +27,7 @@ import (
 	"github.com/yurythx/scap/internal/modules/fazenda"
 	"github.com/yurythx/scap/internal/modules/files"
 	"github.com/yurythx/scap/internal/modules/financeiro"
+	"github.com/yurythx/scap/internal/modules/folha"
 	"github.com/yurythx/scap/internal/modules/frequencia"
 	"github.com/yurythx/scap/internal/modules/frota"
 	"github.com/yurythx/scap/internal/modules/iam"
@@ -187,6 +188,7 @@ func registerPlugins(d *Dependencies) {
 		oficina.New(deps),
 		compras.New(deps),
 		financeiro.New(deps),
+		folha.New(deps),
 	)
 	d.LGPD.SetPersonalDataSource(d.personalData)
 }

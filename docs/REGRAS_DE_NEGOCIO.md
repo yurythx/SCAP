@@ -1194,6 +1194,11 @@ Todos os módulos abaixo nascem desligados por padrão (`DefaultEnabled: false`)
 - **Contabilidade por partidas dobradas:** plano de contas configurável em `pcasp` ou `cpc`; lançamentos exigem mínimo de 2 itens, apenas contas analíticas (`aceita_lancamento = true`) e equilíbrio exato `SUM(debito) == SUM(credito) > 0` (`422` se desbalanceado).
 - **Integração com Compras:** consumidor Outbox `nova.financeiro.compras` consome `compras.medicao.aprovada` e gera automaticamente, com idempotência por `referencia_externa_id`, o título a pagar correspondente.
 
+### Folha de Pagamento e eSocial (`folha` — Fase 3, ADR 092, ADR 099, `DependsOn: ["rh"]`)
+- **Rubricas e incidências:** rubricas parametrizáveis por cliente (`provento`, `desconto`, `informativo`) com código eSocial (Tabela 03) e flags de incidência (`incide_inss`, `incide_irrf`, `incide_fgts`).
+- **Motor de cálculo idempotente:** calcula todos os vínculos `ativo`/`ferias` da entidade na competência, preservando lançamentos manuais e aplicando **INSS progressivo** (RGPS com teto) ou **RPPS 14%** (EC 103/2019), **IRRF progressivo** sobre a base deduzida da previdência oficial e **FGTS 8%** exclusivo para vínculos `clt`.
+- **Fechamento e eSocial:** exige permissão segregada `folha:fechar` e competência no estado `calculada` com ao menos um contracheque (`409` caso contrário). Ao fechar, gera na mesma transação os eventos periódicos `S-1200` (RGPS) / `S-1202` (RPPS), `S-1210` (pagamentos) e `S-1299` (fechamento) em `folha_eventos_esocial` e publica `folha.competencia.fechada` no Outbox. Competências `fechada` são imutáveis (`409` para recálculo, lançamento manual ou novo fechamento).
+
 ### Serviços de Plataforma (`0.4`, `0.5`, `0.8`)
 - **Tabelas nacionais (`0.4`):** tabela compartilhada da plataforma (`controle.tabelas_da_plataforma()`); carga em lote (`POST /tabelas/{tabela}/lote`) restrita a operador da plataforma (`RequireOperador` + `parametros:manage`).
 - **Motor de fluxo (`0.5`):** trava a instância (`FOR UPDATE`) ao decidir, impede auto-aprovação (`ator == solicitante`), falha fechado quando a chefia imediata não é resolvida e restringe `GET /fluxos/instancias/{id}` a solicitante, participantes ou gestor de parâmetros.
