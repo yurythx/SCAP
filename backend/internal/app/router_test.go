@@ -103,7 +103,7 @@ func testDeps(t *testing.T) *Dependencies {
 		Idempotency: idempotency.NewPostgresStore(pool), KeycloakCfg: keycloakconfig.NewPostgresStore(pool, cipher),
 		Branding: branding.NewStore(pool), Tabelas: tabelas.NewStore(pool), Fluxo: fluxo.NewStore(pool), Importador: importador.NewStore(pool), Relatorios: relatorios.NewEngine(pool), Documentos: documentos.NewStore(pool), LGPD: lgpd.NewService(pool, logger, nil),
 		RateLimiters: &RateLimiters{
-			APIGlobal: ratelimit.NewRedisLimiter(rdb, 60, 1000, "api"), Login: ratelimit.NewRedisLimiter(rdb, 60, 100, "login"),
+			APIGlobal: ratelimit.NewRedisLimiter(rdb, 60, 5000, "api"), Login: ratelimit.NewRedisLimiter(rdb, 60, 100, "login"),
 			WSTicket: ratelimit.NewRedisLimiter(rdb, 5, 5, "ws"), Public: ratelimit.NewRedisLimiter(rdb, 60, 1000, "public"),
 			Contact: ratelimit.NewRedisLimiter(rdb, 60, 100, "contact"),
 			Lockout: ratelimit.NewLockout(rdb, 5, time.Minute, time.Hour),

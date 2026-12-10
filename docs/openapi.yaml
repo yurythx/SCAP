@@ -6111,6 +6111,374 @@ components:
                 - upload
             type: object
             x-projeto-nova-generated: true
+        FinanceiroBaixa:
+            properties:
+                conta_bancaria_id:
+                    format: uuid
+                    type: string
+                created_at:
+                    format: date-time
+                    type: string
+                data_baixa:
+                    type: string
+                id:
+                    format: uuid
+                    type: string
+                observacao:
+                    type: string
+                titulo_id:
+                    format: uuid
+                    type: string
+                valor:
+                    type: number
+            required:
+                - conta_bancaria_id
+                - created_at
+                - data_baixa
+                - id
+                - titulo_id
+                - valor
+            type: object
+            x-projeto-nova-generated: true
+        FinanceiroBaixaRequest:
+            properties:
+                conta_bancaria_id:
+                    format: uuid
+                    type: string
+                data_baixa:
+                    maxLength: 10
+                    minLength: 10
+                    type: string
+                observacao:
+                    maxLength: 300
+                    type: string
+                valor:
+                    type: number
+            required:
+                - conta_bancaria_id
+                - data_baixa
+                - valor
+            type: object
+            x-projeto-nova-generated: true
+        FinanceiroContaBancaria:
+            properties:
+                agencia:
+                    type: string
+                ativo:
+                    type: boolean
+                banco_codigo:
+                    type: string
+                codigo:
+                    type: string
+                conta:
+                    type: string
+                created_at:
+                    format: date-time
+                    type: string
+                entidade_id:
+                    format: uuid
+                    type: string
+                id:
+                    format: uuid
+                    type: string
+                nome:
+                    type: string
+                saldo_atual:
+                    type: number
+                updated_at:
+                    format: date-time
+                    type: string
+            required:
+                - ativo
+                - codigo
+                - created_at
+                - entidade_id
+                - id
+                - nome
+                - saldo_atual
+                - updated_at
+            type: object
+            x-projeto-nova-generated: true
+        FinanceiroContaContabil:
+            properties:
+                aceita_lancamento:
+                    type: boolean
+                codigo:
+                    type: string
+                created_at:
+                    format: date-time
+                    type: string
+                id:
+                    format: uuid
+                    type: string
+                natureza:
+                    type: string
+                nome:
+                    type: string
+                padrao:
+                    type: string
+                tipo:
+                    type: string
+            required:
+                - aceita_lancamento
+                - codigo
+                - created_at
+                - id
+                - natureza
+                - nome
+                - padrao
+                - tipo
+            type: object
+            x-projeto-nova-generated: true
+        FinanceiroContaRequest:
+            properties:
+                agencia:
+                    maxLength: 20
+                    type: string
+                ativo:
+                    nullable: true
+                    type: boolean
+                banco_codigo:
+                    maxLength: 10
+                    type: string
+                codigo:
+                    maxLength: 30
+                    type: string
+                conta:
+                    maxLength: 30
+                    type: string
+                entidade_id:
+                    format: uuid
+                    type: string
+                nome:
+                    maxLength: 160
+                    type: string
+                saldo_atual:
+                    type: number
+            required:
+                - codigo
+                - entidade_id
+                - nome
+            type: object
+            x-projeto-nova-generated: true
+        FinanceiroLancamento:
+            properties:
+                created_at:
+                    format: date-time
+                    type: string
+                data_lancamento:
+                    type: string
+                entidade_id:
+                    format: uuid
+                    type: string
+                historico:
+                    type: string
+                id:
+                    format: uuid
+                    type: string
+                itens:
+                    items:
+                        $ref: '#/components/schemas/FinanceiroLancamentoItem'
+                    type: array
+                valor_total:
+                    type: number
+            required:
+                - created_at
+                - data_lancamento
+                - entidade_id
+                - historico
+                - id
+                - itens
+                - valor_total
+            type: object
+            x-projeto-nova-generated: true
+        FinanceiroLancamentoItem:
+            properties:
+                conta_id:
+                    format: uuid
+                    type: string
+                id:
+                    format: uuid
+                    type: string
+                tipo:
+                    type: string
+                valor:
+                    type: number
+            required:
+                - conta_id
+                - id
+                - tipo
+                - valor
+            type: object
+            x-projeto-nova-generated: true
+        FinanceiroLancamentoItemRequest:
+            properties:
+                conta_id:
+                    format: uuid
+                    type: string
+                tipo:
+                    enum:
+                        - debito
+                        - credito
+                    type: string
+                valor:
+                    type: number
+            required:
+                - conta_id
+                - tipo
+                - valor
+            type: object
+            x-projeto-nova-generated: true
+        FinanceiroLancamentoRequest:
+            properties:
+                data_lancamento:
+                    maxLength: 10
+                    minLength: 10
+                    type: string
+                entidade_id:
+                    format: uuid
+                    type: string
+                historico:
+                    maxLength: 500
+                    type: string
+                itens:
+                    items:
+                        $ref: '#/components/schemas/FinanceiroLancamentoItemRequest'
+                    minItems: 2
+                    type: array
+            required:
+                - data_lancamento
+                - entidade_id
+                - historico
+                - itens
+            type: object
+            x-projeto-nova-generated: true
+        FinanceiroPlanoRequest:
+            properties:
+                aceita_lancamento:
+                    nullable: true
+                    type: boolean
+                codigo:
+                    maxLength: 40
+                    type: string
+                natureza:
+                    enum:
+                        - devedora
+                        - credora
+                    type: string
+                nome:
+                    maxLength: 200
+                    type: string
+                padrao:
+                    enum:
+                        - pcasp
+                        - cpc
+                    type: string
+                tipo:
+                    enum:
+                        - ativo
+                        - passivo
+                        - patrimonio_liquido
+                        - receita
+                        - despesa
+                    type: string
+            required:
+                - codigo
+                - natureza
+                - nome
+                - tipo
+            type: object
+            x-projeto-nova-generated: true
+        FinanceiroTitulo:
+            properties:
+                created_at:
+                    format: date-time
+                    type: string
+                data_emissao:
+                    type: string
+                data_vencimento:
+                    type: string
+                descricao:
+                    type: string
+                entidade_id:
+                    format: uuid
+                    type: string
+                id:
+                    format: uuid
+                    type: string
+                numero_documento:
+                    type: string
+                pessoa_id:
+                    format: uuid
+                    type: string
+                referencia_externa_id:
+                    format: uuid
+                    type: string
+                status:
+                    type: string
+                tipo:
+                    type: string
+                updated_at:
+                    format: date-time
+                    type: string
+                valor_original:
+                    type: number
+                valor_pago:
+                    type: number
+            required:
+                - created_at
+                - data_emissao
+                - data_vencimento
+                - descricao
+                - entidade_id
+                - id
+                - pessoa_id
+                - status
+                - tipo
+                - updated_at
+                - valor_original
+                - valor_pago
+            type: object
+            x-projeto-nova-generated: true
+        FinanceiroTituloRequest:
+            properties:
+                data_emissao:
+                    maxLength: 10
+                    minLength: 10
+                    type: string
+                data_vencimento:
+                    maxLength: 10
+                    minLength: 10
+                    type: string
+                descricao:
+                    maxLength: 300
+                    type: string
+                entidade_id:
+                    format: uuid
+                    type: string
+                numero_documento:
+                    maxLength: 60
+                    type: string
+                pessoa_id:
+                    format: uuid
+                    type: string
+                tipo:
+                    enum:
+                        - pagar
+                        - receber
+                    type: string
+                valor_original:
+                    type: number
+            required:
+                - data_emissao
+                - data_vencimento
+                - descricao
+                - entidade_id
+                - pessoa_id
+                - tipo
+                - valor_original
+            type: object
+            x-projeto-nova-generated: true
         FluxoCriarDelegacaoRequest:
             properties:
                 delegado_id:
@@ -24042,6 +24410,348 @@ paths:
             summary: Arquivos — Criar /files/uploads
             tags:
                 - files
+    /api/v1/financeiro/contas:
+        get:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: getFinanceiroContas
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            items:
+                                                $ref: '#/components/schemas/FinanceiroContaBancaria'
+                                            type: array
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Financeiro e Contabilidade — Listar/consultar /financeiro/contas
+            tags:
+                - financeiro
+        post:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: postFinanceiroContas
+            parameters:
+                - $ref: '#/components/parameters/IdempotencyKey'
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/FinanceiroContaRequest'
+                required: true
+                x-projeto-nova-generated: true
+            responses:
+                "201":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/FinanceiroContaBancaria'
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Financeiro e Contabilidade — Criar /financeiro/contas
+            tags:
+                - financeiro
+    /api/v1/financeiro/lancamentos:
+        get:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: getFinanceiroLancamentos
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            items:
+                                                $ref: '#/components/schemas/FinanceiroLancamento'
+                                            type: array
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Financeiro e Contabilidade — Listar/consultar /financeiro/lancamentos
+            tags:
+                - financeiro
+        post:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: postFinanceiroLancamentos
+            parameters:
+                - $ref: '#/components/parameters/IdempotencyKey'
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/FinanceiroLancamentoRequest'
+                required: true
+                x-projeto-nova-generated: true
+            responses:
+                "201":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/FinanceiroLancamento'
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Financeiro e Contabilidade — Criar /financeiro/lancamentos
+            tags:
+                - financeiro
+    /api/v1/financeiro/plano-contas:
+        get:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: getFinanceiroPlanoContas
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            items:
+                                                $ref: '#/components/schemas/FinanceiroContaContabil'
+                                            type: array
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Financeiro e Contabilidade — Listar/consultar /financeiro/plano-contas
+            tags:
+                - financeiro
+        post:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: postFinanceiroPlanoContas
+            parameters:
+                - $ref: '#/components/parameters/IdempotencyKey'
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/FinanceiroPlanoRequest'
+                required: true
+                x-projeto-nova-generated: true
+            responses:
+                "201":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/FinanceiroContaContabil'
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Financeiro e Contabilidade — Criar /financeiro/plano-contas
+            tags:
+                - financeiro
+    /api/v1/financeiro/titulos:
+        get:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: getFinanceiroTitulos
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            items:
+                                                $ref: '#/components/schemas/FinanceiroTitulo'
+                                            type: array
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Financeiro e Contabilidade — Listar/consultar /financeiro/titulos
+            tags:
+                - financeiro
+        post:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: postFinanceiroTitulos
+            parameters:
+                - $ref: '#/components/parameters/IdempotencyKey'
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/FinanceiroTituloRequest'
+                required: true
+                x-projeto-nova-generated: true
+            responses:
+                "201":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/FinanceiroTitulo'
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Financeiro e Contabilidade — Criar /financeiro/titulos
+            tags:
+                - financeiro
+    /api/v1/financeiro/titulos/{id}/baixar:
+        post:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: postFinanceiroTitulosIdBaixar
+            parameters:
+                - in: path
+                  name: id
+                  required: true
+                  schema:
+                    type: string
+                - $ref: '#/components/parameters/IdempotencyKey'
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/FinanceiroBaixaRequest'
+                required: true
+                x-projeto-nova-generated: true
+            responses:
+                "201":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/FinanceiroBaixa'
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Financeiro e Contabilidade — Executar ação /financeiro/titulos/{id}/baixar
+            tags:
+                - financeiro
     /api/v1/fluxos/definicoes:
         get:
             operationId: getFluxosDefinicoes
@@ -36651,6 +37361,8 @@ tags:
     - name: feriados
     - description: Arquivos. Plug-in — Pastas de trabalho no MinIO (ACL por perfil, grupo do AD ou unidade).
       name: files
+    - description: Financeiro e Contabilidade. Plug-in — Contas a pagar/receber, tesouraria, plano de contas (PCASP/CPC) e partidas dobradas.
+      name: financeiro
     - name: fluxos
     - description: 'Frequência e Ponto. Plug-in — Registro de ponto (Portaria 671), abonos e homologação mensal de espelhos. Depende de: rh.'
       name: frequencia

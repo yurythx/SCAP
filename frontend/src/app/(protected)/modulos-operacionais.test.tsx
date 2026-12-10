@@ -8,6 +8,7 @@ vi.mock("next/navigation", async () => (await import("@/test/navigation")).navig
 
 import AlmoxarifadoPage from "./almoxarifado/page";
 import ComprasPage from "./compras/page";
+import FinanceiroPage from "./financeiro/page";
 import FrequenciaPage from "./frequencia/page";
 import FrotaPage from "./frota/page";
 import OficinaPage from "./oficina/page";
@@ -109,5 +110,20 @@ describe("Telas operacionais (Fases 1 e 4)", () => {
     renderApp(<ComprasPage />);
     expect(await screen.findByText("Compras e Licitações")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Nova requisição/ })).toBeInTheDocument();
+  });
+
+  it("renderiza Financeiro com ação Novo título", async () => {
+    mockBackend({
+      ...identityRoutes({ permissions: ["financeiro:read", "financeiro:manage", "financeiro:pagar"] }),
+      "GET v1/financeiro/titulos": { data: [] },
+      "GET v1/financeiro/contas": { data: [] },
+      "GET v1/financeiro/plano-contas": { data: [] },
+      "GET v1/financeiro/lancamentos": { data: [] },
+      "GET v1/iam/org-tree": { data: [] },
+      "GET v1/pessoas": { data: [] },
+    });
+    renderApp(<FinanceiroPage />);
+    expect(await screen.findByText("Financeiro e Contabilidade")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Novo título/ })).toBeInTheDocument();
   });
 });

@@ -327,6 +327,11 @@ Núcleo agnóstico de partidas dobradas, plano de contas configurável, contas a
 
 **Saída:** fecha o lote integrado.
 
+**Andamento da Fase 6 (2026-12-09) — plug-in `financeiro`:**
+
+- **Feito:** migração `000107_financeiro.sql` (`fin_contas_bancarias`, `fin_plano_contas`, `fin_titulos`, `fin_baixas`, `fin_lancamentos`, `fin_lancamento_itens` com RLS estrito por `cliente_id`, testada `0 → 107 → 0 → 107`); plug-in Microkernel `internal/modules/financeiro` (`DefaultEnabled: false`, permissões `financeiro:read`, `financeiro:manage`, `financeiro:pagar`) com tesouraria/baixas atômicas (trava de saldo bancário e saldo do título), plano de contas PCASP/CPC, partidas dobradas estritas (`SUM(debito) == SUM(credito)`, apenas contas analíticas) e consumidor Outbox `nova.financeiro.compras` gerando título a pagar a partir de `compras.medicao.aprovada`; interface web `/financeiro` + testes Go (`module_financeiro_http_test.go`, dono e `scap_app`) e Vitest verdes.
+- **Falta na Fase 6:** pacotes regulatórios completos (`siafic_pcasp` — LOA/empenho/SICONFI/TCE-MT APLIC; `societario_fiscal` — DRE/balancete/SPED/NF-e).
+
 ### Fase 7 — Tributação (só prefeituras)
 
 - **Impostos e taxas:** IPTU, ISS, ITBI e taxas.

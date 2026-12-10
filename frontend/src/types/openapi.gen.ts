@@ -3981,6 +3981,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/financeiro/contas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Financeiro e Contabilidade — Listar/consultar /financeiro/contas
+         * @description Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+         */
+        get: operations["getFinanceiroContas"];
+        put?: never;
+        /**
+         * Financeiro e Contabilidade — Criar /financeiro/contas
+         * @description Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+         */
+        post: operations["postFinanceiroContas"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/financeiro/lancamentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Financeiro e Contabilidade — Listar/consultar /financeiro/lancamentos
+         * @description Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+         */
+        get: operations["getFinanceiroLancamentos"];
+        put?: never;
+        /**
+         * Financeiro e Contabilidade — Criar /financeiro/lancamentos
+         * @description Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+         */
+        post: operations["postFinanceiroLancamentos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/financeiro/plano-contas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Financeiro e Contabilidade — Listar/consultar /financeiro/plano-contas
+         * @description Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+         */
+        get: operations["getFinanceiroPlanoContas"];
+        put?: never;
+        /**
+         * Financeiro e Contabilidade — Criar /financeiro/plano-contas
+         * @description Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+         */
+        post: operations["postFinanceiroPlanoContas"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/financeiro/titulos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Financeiro e Contabilidade — Listar/consultar /financeiro/titulos
+         * @description Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+         */
+        get: operations["getFinanceiroTitulos"];
+        put?: never;
+        /**
+         * Financeiro e Contabilidade — Criar /financeiro/titulos
+         * @description Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+         */
+        post: operations["postFinanceiroTitulos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/financeiro/titulos/{id}/baixar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Financeiro e Contabilidade — Executar ação /financeiro/titulos/{id}/baixar
+         * @description Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+         */
+        post: operations["postFinanceiroTitulosIdBaixar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/fluxos/definicoes": {
         parameters: {
             query?: never;
@@ -11220,6 +11336,146 @@ export interface components {
         FilesUploadResult: {
             file: components["schemas"]["FilesFile"];
             upload: components["schemas"]["ModkitUploadTicket"];
+        };
+        FinanceiroBaixa: {
+            /** Format: uuid */
+            conta_bancaria_id: string;
+            /** Format: date-time */
+            created_at: string;
+            data_baixa: string;
+            /** Format: uuid */
+            id: string;
+            observacao?: string;
+            /** Format: uuid */
+            titulo_id: string;
+            valor: number;
+        };
+        FinanceiroBaixaRequest: {
+            /** Format: uuid */
+            conta_bancaria_id: string;
+            data_baixa: string;
+            observacao?: string;
+            valor: number;
+        };
+        FinanceiroContaBancaria: {
+            agencia?: string;
+            ativo: boolean;
+            banco_codigo?: string;
+            codigo: string;
+            conta?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            entidade_id: string;
+            /** Format: uuid */
+            id: string;
+            nome: string;
+            saldo_atual: number;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        FinanceiroContaContabil: {
+            aceita_lancamento: boolean;
+            codigo: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            natureza: string;
+            nome: string;
+            padrao: string;
+            tipo: string;
+        };
+        FinanceiroContaRequest: {
+            agencia?: string;
+            ativo?: boolean | null;
+            banco_codigo?: string;
+            codigo: string;
+            conta?: string;
+            /** Format: uuid */
+            entidade_id: string;
+            nome: string;
+            saldo_atual?: number;
+        };
+        FinanceiroLancamento: {
+            /** Format: date-time */
+            created_at: string;
+            data_lancamento: string;
+            /** Format: uuid */
+            entidade_id: string;
+            historico: string;
+            /** Format: uuid */
+            id: string;
+            itens: components["schemas"]["FinanceiroLancamentoItem"][];
+            valor_total: number;
+        };
+        FinanceiroLancamentoItem: {
+            /** Format: uuid */
+            conta_id: string;
+            /** Format: uuid */
+            id: string;
+            tipo: string;
+            valor: number;
+        };
+        FinanceiroLancamentoItemRequest: {
+            /** Format: uuid */
+            conta_id: string;
+            /** @enum {string} */
+            tipo: "debito" | "credito";
+            valor: number;
+        };
+        FinanceiroLancamentoRequest: {
+            data_lancamento: string;
+            /** Format: uuid */
+            entidade_id: string;
+            historico: string;
+            itens: components["schemas"]["FinanceiroLancamentoItemRequest"][];
+        };
+        FinanceiroPlanoRequest: {
+            aceita_lancamento?: boolean | null;
+            codigo: string;
+            /** @enum {string} */
+            natureza: "devedora" | "credora";
+            nome: string;
+            /** @enum {string} */
+            padrao?: "pcasp" | "cpc";
+            /** @enum {string} */
+            tipo: "ativo" | "passivo" | "patrimonio_liquido" | "receita" | "despesa";
+        };
+        FinanceiroTitulo: {
+            /** Format: date-time */
+            created_at: string;
+            data_emissao: string;
+            data_vencimento: string;
+            descricao: string;
+            /** Format: uuid */
+            entidade_id: string;
+            /** Format: uuid */
+            id: string;
+            numero_documento?: string;
+            /** Format: uuid */
+            pessoa_id: string;
+            /** Format: uuid */
+            referencia_externa_id?: string;
+            status: string;
+            tipo: string;
+            /** Format: date-time */
+            updated_at: string;
+            valor_original: number;
+            valor_pago: number;
+        };
+        FinanceiroTituloRequest: {
+            data_emissao: string;
+            data_vencimento: string;
+            descricao: string;
+            /** Format: uuid */
+            entidade_id: string;
+            numero_documento?: string;
+            /** Format: uuid */
+            pessoa_id: string;
+            /** @enum {string} */
+            tipo: "pagar" | "receber";
+            valor_original: number;
         };
         FluxoCriarDelegacaoRequest: {
             /** Format: uuid */
@@ -22970,6 +23226,301 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["ModuleDisabledOrNotFound"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getFinanceiroContas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sucesso — payload em `data`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["FinanceiroContaBancaria"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ModuleDisabledOrNotFound"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    postFinanceiroContas: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Chave única por operação lógica (recomenda-se um UUID gerado no cliente), escopada ao usuário autenticado. Reenviar a mesma requisição com a mesma chave reproduz a resposta original em vez de reexecutar a operação — ver a nota de Idempotência na descrição geral da API.
+                 * @example 3f2b9e0a-6d34-4e77-9c3e-2b6f8e6b6a3d
+                 */
+                "X-Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinanceiroContaRequest"];
+            };
+        };
+        responses: {
+            /** @description Sucesso — payload em `data`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["FinanceiroContaBancaria"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ModuleDisabledOrNotFound"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getFinanceiroLancamentos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sucesso — payload em `data`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["FinanceiroLancamento"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ModuleDisabledOrNotFound"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    postFinanceiroLancamentos: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Chave única por operação lógica (recomenda-se um UUID gerado no cliente), escopada ao usuário autenticado. Reenviar a mesma requisição com a mesma chave reproduz a resposta original em vez de reexecutar a operação — ver a nota de Idempotência na descrição geral da API.
+                 * @example 3f2b9e0a-6d34-4e77-9c3e-2b6f8e6b6a3d
+                 */
+                "X-Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinanceiroLancamentoRequest"];
+            };
+        };
+        responses: {
+            /** @description Sucesso — payload em `data`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["FinanceiroLancamento"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ModuleDisabledOrNotFound"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getFinanceiroPlanoContas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sucesso — payload em `data`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["FinanceiroContaContabil"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ModuleDisabledOrNotFound"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    postFinanceiroPlanoContas: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Chave única por operação lógica (recomenda-se um UUID gerado no cliente), escopada ao usuário autenticado. Reenviar a mesma requisição com a mesma chave reproduz a resposta original em vez de reexecutar a operação — ver a nota de Idempotência na descrição geral da API.
+                 * @example 3f2b9e0a-6d34-4e77-9c3e-2b6f8e6b6a3d
+                 */
+                "X-Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinanceiroPlanoRequest"];
+            };
+        };
+        responses: {
+            /** @description Sucesso — payload em `data`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["FinanceiroContaContabil"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ModuleDisabledOrNotFound"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getFinanceiroTitulos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sucesso — payload em `data`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["FinanceiroTitulo"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ModuleDisabledOrNotFound"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    postFinanceiroTitulos: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Chave única por operação lógica (recomenda-se um UUID gerado no cliente), escopada ao usuário autenticado. Reenviar a mesma requisição com a mesma chave reproduz a resposta original em vez de reexecutar a operação — ver a nota de Idempotência na descrição geral da API.
+                 * @example 3f2b9e0a-6d34-4e77-9c3e-2b6f8e6b6a3d
+                 */
+                "X-Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinanceiroTituloRequest"];
+            };
+        };
+        responses: {
+            /** @description Sucesso — payload em `data`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["FinanceiroTitulo"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ModuleDisabledOrNotFound"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    postFinanceiroTitulosIdBaixar: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Chave única por operação lógica (recomenda-se um UUID gerado no cliente), escopada ao usuário autenticado. Reenviar a mesma requisição com a mesma chave reproduz a resposta original em vez de reexecutar a operação — ver a nota de Idempotência na descrição geral da API.
+                 * @example 3f2b9e0a-6d34-4e77-9c3e-2b6f8e6b6a3d
+                 */
+                "X-Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinanceiroBaixaRequest"];
+            };
+        };
+        responses: {
+            /** @description Sucesso — payload em `data`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["FinanceiroBaixa"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["ModuleDisabledOrNotFound"];
             422: components["responses"]["ValidationError"];
             429: components["responses"]["TooManyRequests"];
