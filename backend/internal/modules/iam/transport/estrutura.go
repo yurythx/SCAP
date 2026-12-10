@@ -19,6 +19,9 @@ type entidadeRequest struct {
 	Documento string `json:"documento" validate:"max=40"`
 	Regime    string `json:"regime" validate:"omitempty,oneof=administracao_direta autarquia_fundacao empresa_estatal organizacao_privada"`
 	Ativo     *bool  `json:"ativo"`
+	// Dados institucionais: o formato de cada campo é conferido no domínio
+	// (domain.NormalizarEntidade), que devolve 422 com o campo inválido.
+	domain.DadosInstitucionais
 }
 
 // writeSaved responde 201 na criação (POST, sem id na rota) e 200 na
@@ -67,6 +70,7 @@ func (h *Handlers) SaveEntidade(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := h.svc.SaveEntidade(r.Context(), domain.Entidade{
 		ID: id, Nome: req.Nome, Sigla: req.Sigla, Slug: req.Slug, Documento: req.Documento, Regime: req.Regime, Ativo: boolOr(req.Ativo, true),
+		DadosInstitucionais: req.DadosInstitucionais,
 	})
 	if err != nil {
 		h.fail(w, r, err)

@@ -71,6 +71,9 @@ func (s *Service) SaveEntidade(ctx context.Context, in domain.Entidade) (domain.
 	if in.Regime != "" && !domain.ValidRegime(in.Regime) {
 		return domain.Entidade{}, fmt.Errorf("%w: regime jurídico inválido", domain.ErrInvalidScope)
 	}
+	if err := domain.NormalizarEntidade(&in); err != nil {
+		return domain.Entidade{}, err
+	}
 	var out domain.Entidade
 	err := s.tx(ctx, true, func(ctx context.Context, tx pgx.Tx) (audit.Entry, error) {
 		var before any

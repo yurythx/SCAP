@@ -12247,26 +12247,78 @@ export interface components {
         };
         IamEntidade: {
             ativo: boolean;
+            bairro: string;
+            cep: string;
+            cnae_principal: string;
+            complemento: string;
+            contador_crc: string;
+            /** Format: uuid */
+            contador_pessoa_id: string | null;
             /** Format: date-time */
             created_at: string;
+            data_inicio_atividade: string | null;
             documento: string;
+            email: string;
             /** Format: uuid */
             id: string;
+            inscricao_estadual: string;
+            inscricao_municipal: string;
+            logradouro: string;
+            municipio_ibge: string;
+            municipio_nome: string;
+            natureza_juridica: string;
             nome: string;
+            nome_fantasia: string;
+            numero: string;
+            razao_social: string;
             regime: string;
+            regime_tributario: string;
+            registro_junta: string;
+            responsavel_cargo: string;
+            /** Format: uuid */
+            responsavel_pessoa_id: string | null;
             sigla: string;
+            site: string;
             slug: string;
+            telefone: string;
+            uf: string;
             /** Format: date-time */
             updated_at: string;
         };
         IamEntidadeRequest: {
             ativo?: boolean | null;
+            bairro?: string;
+            cep?: string;
+            cnae_principal?: string;
+            complemento?: string;
+            contador_crc?: string;
+            /** Format: uuid */
+            contador_pessoa_id?: string | null;
+            data_inicio_atividade?: string | null;
             documento?: string;
+            email?: string;
+            inscricao_estadual?: string;
+            inscricao_municipal?: string;
+            logradouro?: string;
+            municipio_ibge?: string;
+            municipio_nome?: string;
+            natureza_juridica?: string;
             nome: string;
+            nome_fantasia?: string;
+            numero?: string;
+            razao_social?: string;
             /** @enum {string} */
             regime?: "administracao_direta" | "autarquia_fundacao" | "empresa_estatal" | "organizacao_privada";
+            regime_tributario?: string;
+            registro_junta?: string;
+            responsavel_cargo?: string;
+            /** Format: uuid */
+            responsavel_pessoa_id?: string | null;
             sigla?: string;
+            site?: string;
             slug?: string;
+            telefone?: string;
+            uf?: string;
         };
         IamEstadoSSO: {
             andamento: boolean;
@@ -12330,15 +12382,41 @@ export interface components {
         };
         IamOrgTree: {
             ativo: boolean;
+            bairro: string;
+            cep: string;
+            cnae_principal: string;
+            complemento: string;
+            contador_crc: string;
+            /** Format: uuid */
+            contador_pessoa_id: string | null;
             /** Format: date-time */
             created_at: string;
+            data_inicio_atividade: string | null;
             documento: string;
+            email: string;
             /** Format: uuid */
             id: string;
+            inscricao_estadual: string;
+            inscricao_municipal: string;
+            logradouro: string;
+            municipio_ibge: string;
+            municipio_nome: string;
+            natureza_juridica: string;
             nome: string;
+            nome_fantasia: string;
+            numero: string;
+            razao_social: string;
             regime: string;
+            regime_tributario: string;
+            registro_junta: string;
+            responsavel_cargo: string;
+            /** Format: uuid */
+            responsavel_pessoa_id: string | null;
             sigla: string;
+            site: string;
             slug: string;
+            telefone: string;
+            uf: string;
             unidades: components["schemas"]["IamOrgUnidade"][];
             /** Format: date-time */
             updated_at: string;

@@ -10830,27 +10830,104 @@
           "ativo": {
             "type": "boolean"
           },
+          "bairro": {
+            "type": "string"
+          },
+          "cep": {
+            "type": "string"
+          },
+          "cnae_principal": {
+            "type": "string"
+          },
+          "complemento": {
+            "type": "string"
+          },
+          "contador_crc": {
+            "type": "string"
+          },
+          "contador_pessoa_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
           "created_at": {
             "format": "date-time",
             "type": "string"
           },
+          "data_inicio_atividade": {
+            "nullable": true,
+            "type": "string"
+          },
           "documento": {
+            "type": "string"
+          },
+          "email": {
             "type": "string"
           },
           "id": {
             "format": "uuid",
             "type": "string"
           },
+          "inscricao_estadual": {
+            "type": "string"
+          },
+          "inscricao_municipal": {
+            "type": "string"
+          },
+          "logradouro": {
+            "type": "string"
+          },
+          "municipio_ibge": {
+            "type": "string"
+          },
+          "municipio_nome": {
+            "type": "string"
+          },
+          "natureza_juridica": {
+            "type": "string"
+          },
           "nome": {
+            "type": "string"
+          },
+          "nome_fantasia": {
+            "type": "string"
+          },
+          "numero": {
+            "type": "string"
+          },
+          "razao_social": {
             "type": "string"
           },
           "regime": {
             "type": "string"
           },
+          "regime_tributario": {
+            "type": "string"
+          },
+          "registro_junta": {
+            "type": "string"
+          },
+          "responsavel_cargo": {
+            "type": "string"
+          },
+          "responsavel_pessoa_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
           "sigla": {
             "type": "string"
           },
+          "site": {
+            "type": "string"
+          },
           "slug": {
+            "type": "string"
+          },
+          "telefone": {
+            "type": "string"
+          },
+          "uf": {
             "type": "string"
           },
           "updated_at": {
@@ -10860,13 +10937,37 @@
         },
         "required": [
           "ativo",
+          "bairro",
+          "cep",
+          "cnae_principal",
+          "complemento",
+          "contador_crc",
+          "contador_pessoa_id",
           "created_at",
+          "data_inicio_atividade",
           "documento",
+          "email",
           "id",
+          "inscricao_estadual",
+          "inscricao_municipal",
+          "logradouro",
+          "municipio_ibge",
+          "municipio_nome",
+          "natureza_juridica",
           "nome",
+          "nome_fantasia",
+          "numero",
+          "razao_social",
           "regime",
+          "regime_tributario",
+          "registro_junta",
+          "responsavel_cargo",
+          "responsavel_pessoa_id",
           "sigla",
+          "site",
           "slug",
+          "telefone",
+          "uf",
           "updated_at"
         ],
         "type": "object",
@@ -10878,12 +10979,66 @@
             "nullable": true,
             "type": "boolean"
           },
+          "bairro": {
+            "type": "string"
+          },
+          "cep": {
+            "type": "string"
+          },
+          "cnae_principal": {
+            "type": "string"
+          },
+          "complemento": {
+            "type": "string"
+          },
+          "contador_crc": {
+            "type": "string"
+          },
+          "contador_pessoa_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "data_inicio_atividade": {
+            "nullable": true,
+            "type": "string"
+          },
           "documento": {
             "maxLength": 40,
             "type": "string"
           },
+          "email": {
+            "type": "string"
+          },
+          "inscricao_estadual": {
+            "type": "string"
+          },
+          "inscricao_municipal": {
+            "type": "string"
+          },
+          "logradouro": {
+            "type": "string"
+          },
+          "municipio_ibge": {
+            "type": "string"
+          },
+          "municipio_nome": {
+            "type": "string"
+          },
+          "natureza_juridica": {
+            "type": "string"
+          },
           "nome": {
             "maxLength": 200,
+            "type": "string"
+          },
+          "nome_fantasia": {
+            "type": "string"
+          },
+          "numero": {
+            "type": "string"
+          },
+          "razao_social": {
             "type": "string"
           },
           "regime": {
@@ -10895,12 +11050,35 @@
             ],
             "type": "string"
           },
+          "regime_tributario": {
+            "type": "string"
+          },
+          "registro_junta": {
+            "type": "string"
+          },
+          "responsavel_cargo": {
+            "type": "string"
+          },
+          "responsavel_pessoa_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
           "sigla": {
             "maxLength": 30,
             "type": "string"
           },
+          "site": {
+            "type": "string"
+          },
           "slug": {
             "maxLength": 80,
+            "type": "string"
+          },
+          "telefone": {
+            "type": "string"
+          },
+          "uf": {
             "type": "string"
           }
         },
@@ -11115,27 +11293,104 @@
           "ativo": {
             "type": "boolean"
           },
+          "bairro": {
+            "type": "string"
+          },
+          "cep": {
+            "type": "string"
+          },
+          "cnae_principal": {
+            "type": "string"
+          },
+          "complemento": {
+            "type": "string"
+          },
+          "contador_crc": {
+            "type": "string"
+          },
+          "contador_pessoa_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
           "created_at": {
             "format": "date-time",
             "type": "string"
           },
+          "data_inicio_atividade": {
+            "nullable": true,
+            "type": "string"
+          },
           "documento": {
+            "type": "string"
+          },
+          "email": {
             "type": "string"
           },
           "id": {
             "format": "uuid",
             "type": "string"
           },
+          "inscricao_estadual": {
+            "type": "string"
+          },
+          "inscricao_municipal": {
+            "type": "string"
+          },
+          "logradouro": {
+            "type": "string"
+          },
+          "municipio_ibge": {
+            "type": "string"
+          },
+          "municipio_nome": {
+            "type": "string"
+          },
+          "natureza_juridica": {
+            "type": "string"
+          },
           "nome": {
+            "type": "string"
+          },
+          "nome_fantasia": {
+            "type": "string"
+          },
+          "numero": {
+            "type": "string"
+          },
+          "razao_social": {
             "type": "string"
           },
           "regime": {
             "type": "string"
           },
+          "regime_tributario": {
+            "type": "string"
+          },
+          "registro_junta": {
+            "type": "string"
+          },
+          "responsavel_cargo": {
+            "type": "string"
+          },
+          "responsavel_pessoa_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
           "sigla": {
             "type": "string"
           },
+          "site": {
+            "type": "string"
+          },
           "slug": {
+            "type": "string"
+          },
+          "telefone": {
+            "type": "string"
+          },
+          "uf": {
             "type": "string"
           },
           "unidades": {
@@ -11151,13 +11406,37 @@
         },
         "required": [
           "ativo",
+          "bairro",
+          "cep",
+          "cnae_principal",
+          "complemento",
+          "contador_crc",
+          "contador_pessoa_id",
           "created_at",
+          "data_inicio_atividade",
           "documento",
+          "email",
           "id",
+          "inscricao_estadual",
+          "inscricao_municipal",
+          "logradouro",
+          "municipio_ibge",
+          "municipio_nome",
+          "natureza_juridica",
           "nome",
+          "nome_fantasia",
+          "numero",
+          "razao_social",
           "regime",
+          "regime_tributario",
+          "registro_junta",
+          "responsavel_cargo",
+          "responsavel_pessoa_id",
           "sigla",
+          "site",
           "slug",
+          "telefone",
+          "uf",
           "unidades",
           "updated_at"
         ],

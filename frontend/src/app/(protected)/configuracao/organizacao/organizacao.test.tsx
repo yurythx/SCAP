@@ -130,15 +130,14 @@ describe("Configurações > Organização", () => {
       "POST v1/iam/entidades": { data: {} },
       "POST v1/iam/unidades": { data: {} },
       "POST v1/iam/departamentos": { data: {} },
+      "GET v1/pessoas": { data: [] },
     });
     renderApp(<OrganizacaoPage />);
     expect(await screen.findByRole("heading", { name: /Prefeitura/ })).toBeInTheDocument();
     expect(
       screen.getByText("00.000.000/0001-00 · Administração direta · 1 unidade(s)"),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText("sem documento · Administração direta · 0 unidade(s)"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("sem CNPJ · Administração direta · 0 unidade(s)")).toBeInTheDocument();
     expect(screen.getByText("CN=GRP_SMS")).toBeInTheDocument();
     expect(screen.getByText("CN=GRP_VS")).toBeInTheDocument();
     expect(screen.getAllByText("Inativa")).toHaveLength(2);
@@ -146,7 +145,7 @@ describe("Configurações > Organização", () => {
     await userEvent.click(screen.getByRole("button", { name: /Nova entidade/ }));
     let dialog = await screen.findByRole("dialog", { name: "Nova entidade" });
     await userEvent.type(within(dialog).getByLabelText("Nome *"), " Autarquia ");
-    await userEvent.type(within(dialog).getByLabelText("CNPJ / documento"), "11.111");
+    await userEvent.type(within(dialog).getByLabelText("CNPJ"), "11.111");
     await userEvent.selectOptions(
       within(dialog).getByLabelText("Regime jurídico"),
       "autarquia_fundacao",
@@ -154,12 +153,18 @@ describe("Configurações > Organização", () => {
     expect(within(dialog).queryByLabelText("Grupo do Active Directory")).not.toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(api.to("POST v1/iam/entidades")).toHaveLength(1));
-    expect(api.to("POST v1/iam/entidades")[0]!.body).toEqual({
+    expect(api.to("POST v1/iam/entidades")[0]!.body).toMatchObject({
       nome: "Autarquia",
       sigla: "",
       ativo: true,
       documento: "11.111",
       regime: "autarquia_fundacao",
+      razao_social: "",
+      cep: "",
+      regime_tributario: "",
+      data_inicio_atividade: null,
+      responsavel_pessoa_id: null,
+      contador_pessoa_id: null,
     });
 
     await userEvent.click(screen.getAllByRole("button", { name: /Unidade/ })[0]!);
@@ -267,5 +272,88 @@ describe("Configurações > Organização", () => {
     mockBackend({ ...identityRoutes(), "GET v1/iam/org-tree": fail(500, "IAM fora") });
     renderApp(<OrganizacaoPage />);
     expect(await screen.findByText("IAM fora")).toBeInTheDocument();
+  });
+  it("edita os dados institucionais da entidade", async () => {
+    const completa = {
+      ...TREE[0]!,
+      documento: "11222333000181",
+      razao_social: "Prefeitura Municipal Exemplo",
+      cep: "70000000",
+      logradouro: "Praça Central",
+      municipio_nome: "Exemplo",
+      uf: "DF",
+      regime_tributario: "",
+      data_inicio_atividade: "1990-01-01",
+      responsavel_pessoa_id: "p1",
+      responsavel_cargo: "Prefeito",
+      contador_pessoa_id: null,
+    };
+    const api = mockBackend({
+      ...identityRoutes(),
+      "GET v1/iam/org-tree": { data: [completa] },
+      "PUT v1/iam/entidades/e1": { data: {} },
+      "GET v1/pessoas": {
+        data: [
+          { id: "p1", nome: "Titular Exemplo" },
+          { id: "p2", nome: "Contadora Exemplo" },
+        ],
+      },
+    });
+    renderApp(<OrganizacaoPage />);
+    expect(
+      await screen.findByText(
+        "11.222.333/0001-81 · Exemplo/DF · Administração direta · 1 unidade(s)",
+      ),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Editar Prefeitura" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText("CNPJ")).toHaveValue("11.222.333/0001-81");
+    expect(within(dialog).getByLabelText("Razão social")).toHaveValue(
+      "Prefeitura Municipal Exemplo",
+    );
+    await waitFor(() =>
+      expect(within(dialog).getAllByRole("option", { name: "Contadora Exemplo" })).toHaveLength(2),
+    );
+    expect(within(dialog).getByLabelText("Responsável legal")).toHaveValue("p1");
+    await userEvent.clear(within(dialog).getByLabelText("Número"));
+    await userEvent.type(within(dialog).getByLabelText("Número"), "10");
+    await userEvent.selectOptions(within(dialog).getByLabelText("Contador"), "p2");
+    await userEvent.type(within(dialog).getByLabelText("CRC do contador"), "DF-1/O");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(api.to("PUT v1/iam/entidades/e1")).toHaveLength(1));
+    expect(api.to("PUT v1/iam/entidades/e1")[0]!.body).toMatchObject({
+      documento: "11.222.333/0001-81",
+      razao_social: "Prefeitura Municipal Exemplo",
+      cep: "70000000",
+      logradouro: "Praça Central",
+      numero: "10",
+      uf: "DF",
+      data_inicio_atividade: "1990-01-01",
+      responsavel_pessoa_id: "p1",
+      responsavel_cargo: "Prefeito",
+      contador_pessoa_id: "p2",
+      contador_crc: "DF-1/O",
+    });
+  });
+  it("não apaga o responsável de quem não lê o cadastro de pessoas", async () => {
+    const api = mockBackend({
+      ...identityRoutes(),
+      "GET v1/iam/org-tree": {
+        data: [{ ...TREE[0]!, responsavel_pessoa_id: "p9", contador_pessoa_id: null }],
+      },
+      "PUT v1/iam/entidades/e1": { data: {} },
+      "GET v1/pessoas": fail(403, "sem permissão"),
+    });
+    renderApp(<OrganizacaoPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Editar Prefeitura" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText("Responsável legal")).toHaveValue("p9");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(api.to("PUT v1/iam/entidades/e1")).toHaveLength(1));
+    expect(api.to("PUT v1/iam/entidades/e1")[0]!.body).toMatchObject({
+      responsavel_pessoa_id: "p9",
+      contador_pessoa_id: null,
+    });
   });
 });

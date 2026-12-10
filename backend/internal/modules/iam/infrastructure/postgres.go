@@ -50,11 +50,20 @@ func wrapDelete(op string, err error) error {
 
 // ---------------------------------------------------------------- entidades
 
-const entidadeCols = `id, nome, sigla, slug, documento, regime, ativo, created_at, updated_at`
+const entidadeCols = `id, nome, sigla, slug, documento, regime, ativo,
+	razao_social, nome_fantasia, natureza_juridica, inscricao_estadual, inscricao_municipal, cnae_principal,
+	regime_tributario, data_inicio_atividade::text, registro_junta, cep, logradouro, numero, complemento, bairro,
+	municipio_ibge, municipio_nome, uf, telefone, email, site, responsavel_pessoa_id, responsavel_cargo,
+	contador_pessoa_id, contador_crc, created_at, updated_at`
 
 func scanEntidade(row interface{ Scan(...any) error }) (domain.Entidade, error) {
 	var e domain.Entidade
-	err := row.Scan(&e.ID, &e.Nome, &e.Sigla, &e.Slug, &e.Documento, &e.Regime, &e.Ativo, &e.CreatedAt, &e.UpdatedAt)
+	d := &e.DadosInstitucionais
+	err := row.Scan(&e.ID, &e.Nome, &e.Sigla, &e.Slug, &e.Documento, &e.Regime, &e.Ativo,
+		&d.RazaoSocial, &d.NomeFantasia, &d.NaturezaJuridica, &d.InscricaoEstadual, &d.InscricaoMunicipal, &d.CNAEPrincipal,
+		&d.RegimeTributario, &d.DataInicioAtividade, &d.RegistroJunta, &d.CEP, &d.Logradouro, &d.Numero, &d.Complemento, &d.Bairro,
+		&d.MunicipioIBGE, &d.MunicipioNome, &d.UF, &d.Telefone, &d.Email, &d.Site, &d.ResponsavelPessoaID, &d.ResponsavelCargo,
+		&d.ContadorPessoaID, &d.ContadorCRC, &e.CreatedAt, &e.UpdatedAt)
 	return e, err
 }
 
@@ -81,11 +90,46 @@ func (r *Repository) GetEntidade(ctx context.Context, db database.DBTX, id uuid.
 }
 
 func (r *Repository) UpsertEntidade(ctx context.Context, db database.DBTX, e domain.Entidade) (domain.Entidade, error) {
+	d := e.DadosInstitucionais
+	// Responsável e contador precisam existir no cadastro de pessoas
+	// visível a quem grava (a FK sozinha ignora a RLS de pessoas).
+	for _, p := range []*uuid.UUID{d.ResponsavelPessoaID, d.ContadorPessoaID} {
+		if p == nil {
+			continue
+		}
+		var existe bool
+		if err := db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pessoas WHERE id = $1)`, *p).Scan(&existe); err != nil {
+			return domain.Entidade{}, wrap("conferir pessoa", err)
+		}
+		if !existe {
+			return domain.Entidade{}, fmt.Errorf("%w: responsável ou contador não encontrado no cadastro de pessoas", domain.ErrDadosInvalidos)
+		}
+	}
 	out, err := scanEntidade(db.QueryRow(ctx, `
-		INSERT INTO entidades (id, nome, sigla, slug, documento, regime, ativo) VALUES ($1,$2,$3,$4,$5,$6,$7)
+		INSERT INTO entidades (id, nome, sigla, slug, documento, regime, ativo,
+		    razao_social, nome_fantasia, natureza_juridica, inscricao_estadual, inscricao_municipal, cnae_principal,
+		    regime_tributario, data_inicio_atividade, registro_junta, cep, logradouro, numero, complemento, bairro,
+		    municipio_ibge, municipio_nome, uf, telefone, email, site, responsavel_pessoa_id, responsavel_cargo,
+		    contador_pessoa_id, contador_crc)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::date,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31)
 		ON CONFLICT (id) DO UPDATE SET nome=EXCLUDED.nome, sigla=EXCLUDED.sigla, slug=EXCLUDED.slug,
-		    documento=EXCLUDED.documento, regime=EXCLUDED.regime, ativo=EXCLUDED.ativo
-		RETURNING `+entidadeCols, e.ID, e.Nome, e.Sigla, e.Slug, e.Documento, e.Regime, e.Ativo))
+		    documento=EXCLUDED.documento, regime=EXCLUDED.regime, ativo=EXCLUDED.ativo,
+		    razao_social=EXCLUDED.razao_social, nome_fantasia=EXCLUDED.nome_fantasia,
+		    natureza_juridica=EXCLUDED.natureza_juridica, inscricao_estadual=EXCLUDED.inscricao_estadual,
+		    inscricao_municipal=EXCLUDED.inscricao_municipal, cnae_principal=EXCLUDED.cnae_principal,
+		    regime_tributario=EXCLUDED.regime_tributario, data_inicio_atividade=EXCLUDED.data_inicio_atividade,
+		    registro_junta=EXCLUDED.registro_junta, cep=EXCLUDED.cep, logradouro=EXCLUDED.logradouro,
+		    numero=EXCLUDED.numero, complemento=EXCLUDED.complemento, bairro=EXCLUDED.bairro,
+		    municipio_ibge=EXCLUDED.municipio_ibge, municipio_nome=EXCLUDED.municipio_nome, uf=EXCLUDED.uf,
+		    telefone=EXCLUDED.telefone, email=EXCLUDED.email, site=EXCLUDED.site,
+		    responsavel_pessoa_id=EXCLUDED.responsavel_pessoa_id, responsavel_cargo=EXCLUDED.responsavel_cargo,
+		    contador_pessoa_id=EXCLUDED.contador_pessoa_id, contador_crc=EXCLUDED.contador_crc
+		RETURNING `+entidadeCols,
+		e.ID, e.Nome, e.Sigla, e.Slug, e.Documento, e.Regime, e.Ativo,
+		d.RazaoSocial, d.NomeFantasia, d.NaturezaJuridica, d.InscricaoEstadual, d.InscricaoMunicipal, d.CNAEPrincipal,
+		d.RegimeTributario, d.DataInicioAtividade, d.RegistroJunta, d.CEP, d.Logradouro, d.Numero, d.Complemento, d.Bairro,
+		d.MunicipioIBGE, d.MunicipioNome, d.UF, d.Telefone, d.Email, d.Site, d.ResponsavelPessoaID, d.ResponsavelCargo,
+		d.ContadorPessoaID, d.ContadorCRC))
 	return out, wrap("upsert entidade", err)
 }
 

@@ -966,6 +966,14 @@ compartilhados, e o administrador vê tudo. Para empresas independentes, use
 
 ### IAM (administração delegada)
 - **Só a administração global:** entidades, perfis e mapeamentos do AD.
+- **Dados institucionais da entidade:**
+  - **Campos:** razão social, nome fantasia, natureza jurídica, inscrições estadual e municipal, CNAE principal, regime tributário (CRT), início da atividade e registro na Junta.
+  - **Sede:** CEP, logradouro, número, complemento, bairro, município (nome e código IBGE) e UF.
+  - **Contato:** telefone, e-mail e site.
+  - **Responsáveis:** responsável legal e cargo; contador e CRC.
+  - **Formatos:** o `documento` só aceita **CNPJ válido**, gravado com os 14 dígitos. Natureza jurídica (4), CNAE (7), CEP (8) e IBGE (7) são gravados só com os dígitos. A UF fica em maiúsculas. O CRT é 1, 2, 3 ou 4, ou vazio quando não se aplica. O e-mail é um endereço simples e a data segue `AAAA-MM-DD`. Cada texto tem no máximo 300 caracteres. Fora disso a resposta é `422`, com o nome do campo.
+  - **Responsável e contador:** são **pessoas do cadastro de pessoas**, e não CPFs gravados na entidade. A lista de entidades é lida por qualquer usuário logado e por isso só mostra o id; o CPF fica sob o controle de acesso de `pessoas`. Uma pessoa que não existe, ou que quem grava não enxerga, dá `422`. Uma pessoa em uso como responsável não pode ser apagada (FK `RESTRICT`).
+  - **PUT substitui o cadastro inteiro:** a tela sempre envia todos os campos. Na edição, a pessoa já vinculada continua entre as opções mesmo se a lista de pessoas não carregar (por exemplo, sem permissão), e salvar não a apaga.
 - **Estrutura:** com `iam:manage` numa unidade, cria e exclui as
   subunidades dela, edita a própria unidade e as de baixo (mudar de mãe
   exige cobrir o destino) e cuida dos departamentos. Numa entidade, também

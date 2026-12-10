@@ -52,6 +52,7 @@ type Entidade struct {
 	Documento string    `json:"documento"`
 	Regime    string    `json:"regime"`
 	Ativo     bool      `json:"ativo"`
+	DadosInstitucionais
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }

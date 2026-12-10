@@ -21,6 +21,7 @@ import type {
   Departamento,
   Entidade,
   OrgTree,
+  Pessoa,
   RegimeEntidade,
   Unidade,
 } from "@/lib/plataforma/types";
@@ -38,6 +39,143 @@ const REGIME_OPTIONS: { value: RegimeEntidade; label: string }[] = [
   { value: "empresa_estatal", label: REGIME_LABEL.empresa_estatal },
   { value: "organizacao_privada", label: REGIME_LABEL.organizacao_privada },
 ];
+
+const REGIME_TRIBUTARIO_OPTIONS = [
+  { value: "", label: "Não se aplica" },
+  { value: "1", label: "Simples Nacional" },
+  { value: "2", label: "Simples Nacional (excesso de sublimite)" },
+  { value: "3", label: "Regime normal" },
+  { value: "4", label: "MEI" },
+];
+
+/** Campos de texto institucionais enviados como digitados (a API normaliza). */
+const CAMPOS_INSTITUCIONAIS = [
+  "razao_social",
+  "nome_fantasia",
+  "natureza_juridica",
+  "inscricao_estadual",
+  "inscricao_municipal",
+  "cnae_principal",
+  "regime_tributario",
+  "registro_junta",
+  "cep",
+  "logradouro",
+  "numero",
+  "complemento",
+  "bairro",
+  "municipio_ibge",
+  "municipio_nome",
+  "uf",
+  "telefone",
+  "email",
+  "site",
+  "responsavel_cargo",
+  "contador_crc",
+] as const;
+
+/** Formata um CNPJ de 14 dígitos para exibição. */
+function formatarCNPJ(doc: string) {
+  return /^\d{14}$/.test(doc)
+    ? doc.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5")
+    : doc;
+}
+
+function DadosInstitucionais({ r, id }: { r: Partial<Entidade>; id: (f: string) => string }) {
+  const { data: pessoas } = useApiQuery<Pessoa[]>("v1/pessoas");
+  // A pessoa já gravada entra sempre nas opções: sem acesso ao cadastro de
+  // pessoas (403) ou antes de a lista chegar, salvar não pode apagá-la.
+  const opcoesPessoa = (atual?: string | null) => {
+    const lista = (pessoas ?? []).map((p) => ({ value: p.id, label: p.nome }));
+    if (atual && !lista.some((o) => o.value === atual))
+      lista.unshift({ value: atual, label: "Pessoa já vinculada" });
+    return [{ value: "", label: "Não informado" }, ...lista];
+  };
+  const campo = (
+    f: (typeof CAMPOS_INSTITUCIONAIS)[number],
+    label: string,
+    extra: { maxLength?: number; placeholder?: string; type?: string } = {},
+  ) => (
+    <Input
+      id={id(f)}
+      name={f}
+      label={label}
+      maxLength={extra.maxLength ?? 300}
+      placeholder={extra.placeholder}
+      type={extra.type}
+      defaultValue={r[f] ?? ""}
+    />
+  );
+  return (
+    <fieldset className="flex flex-col gap-3 rounded-md border border-border p-3">
+      <legend className="px-1 text-sm font-medium">Dados institucionais</legend>
+      {campo("razao_social", "Razão social")}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {campo("nome_fantasia", "Nome fantasia")}
+        {campo("natureza_juridica", "Natureza jurídica", { placeholder: "ex.: 201-1" })}
+        {campo("cnae_principal", "CNAE principal", { placeholder: "ex.: 8411-6/00" })}
+        <Select
+          id={id("regime_tributario")}
+          name="regime_tributario"
+          label="Regime tributário (CRT)"
+          options={REGIME_TRIBUTARIO_OPTIONS}
+          defaultValue={r.regime_tributario ?? ""}
+        />
+        {campo("inscricao_estadual", "Inscrição estadual")}
+        {campo("inscricao_municipal", "Inscrição municipal")}
+        <Input
+          id={id("data_inicio_atividade")}
+          name="data_inicio_atividade"
+          type="date"
+          label="Início da atividade"
+          defaultValue={r.data_inicio_atividade ?? ""}
+        />
+        {campo("registro_junta", "Registro na Junta (NIRE)")}
+      </div>
+      <p className="text-xs font-medium text-muted">Sede</p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {campo("cep", "CEP", { placeholder: "00000-000" })}
+        <div className="sm:col-span-2">{campo("logradouro", "Logradouro")}</div>
+        {campo("numero", "Número")}
+        {campo("complemento", "Complemento")}
+        {campo("bairro", "Bairro")}
+        {campo("municipio_nome", "Município")}
+        {campo("municipio_ibge", "Código IBGE do município", { placeholder: "7 dígitos" })}
+        {campo("uf", "UF", { maxLength: 2 })}
+      </div>
+      <p className="text-xs font-medium text-muted">Contato</p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {campo("telefone", "Telefone")}
+        {campo("email", "E-mail", { type: "email" })}
+        {campo("site", "Site")}
+      </div>
+      <p className="text-xs font-medium text-muted">Responsáveis</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Select
+          // Remonta quando a lista chega: o valor padrão de um select não
+          // controlado só vale se a opção já existir na montagem.
+          key={`responsavel_pessoa_id-${pessoas ? "ok" : "carregando"}`}
+          id={id("responsavel_pessoa_id")}
+          name="responsavel_pessoa_id"
+          label="Responsável legal"
+          options={opcoesPessoa(r.responsavel_pessoa_id)}
+          defaultValue={r.responsavel_pessoa_id ?? ""}
+        />
+        {campo("responsavel_cargo", "Cargo do responsável")}
+        <Select
+          // Remonta quando a lista chega: o valor padrão de um select não
+          // controlado só vale se a opção já existir na montagem.
+          key={`contador_pessoa_id-${pessoas ? "ok" : "carregando"}`}
+          id={id("contador_pessoa_id")}
+          name="contador_pessoa_id"
+          label="Contador"
+          options={opcoesPessoa(r.contador_pessoa_id)}
+          defaultValue={r.contador_pessoa_id ?? ""}
+        />
+        {campo("contador_crc", "CRC do contador")}
+      </div>
+    </fieldset>
+  );
+}
 
 type Kind = "entidade" | "unidade" | "departamento";
 
@@ -78,6 +216,10 @@ function OrgForm({ editing, onDone }: { editing: Editing; onDone: () => void }) 
     if (kind === "entidade") {
       body.documento = s("documento");
       body.regime = s("regime") || "administracao_direta";
+      for (const f of CAMPOS_INSTITUCIONAIS) body[f] = s(f);
+      body.data_inicio_atividade = s("data_inicio_atividade") || null;
+      body.responsavel_pessoa_id = s("responsavel_pessoa_id") || null;
+      body.contador_pessoa_id = s("contador_pessoa_id") || null;
     }
     if (kind !== "entidade")
       Object.assign(body, { ad_group: s("ad_group"), email: s("email"), telefone: s("telefone") });
@@ -124,9 +266,9 @@ function OrgForm({ editing, onDone }: { editing: Editing; onDone: () => void }) 
           <Input
             id={id("documento")}
             name="documento"
-            label="CNPJ / documento"
+            label="CNPJ"
             maxLength={40}
-            defaultValue={r.documento}
+            defaultValue={r.documento ? formatarCNPJ(r.documento) : ""}
           />
           <Select
             id={id("regime")}
@@ -137,6 +279,7 @@ function OrgForm({ editing, onDone }: { editing: Editing; onDone: () => void }) 
           />
         </div>
       )}
+      {kind === "entidade" && <DadosInstitucionais r={r} id={id} />}
       {kind !== "entidade" && (
         <>
           <Input
@@ -296,7 +439,8 @@ export default function OrganizacaoPage() {
                         {ent.nome} {ent.sigla && <span className="text-muted">({ent.sigla})</span>}
                       </h2>
                       <p className="text-xs text-muted">
-                        {ent.documento || "sem documento"} ·{" "}
+                        {ent.documento ? formatarCNPJ(ent.documento) : "sem CNPJ"} ·{" "}
+                        {ent.municipio_nome && ent.uf && `${ent.municipio_nome}/${ent.uf} · `}
                         {REGIME_LABEL[ent.regime ?? "administracao_direta"]} · {ent.unidades.length}{" "}
                         unidade(s)
                       </p>

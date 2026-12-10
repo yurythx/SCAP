@@ -238,6 +238,8 @@ func MapError(err error) error {
 		return apperrors.Conflict("a vigência cruza a de outra designação: um titular por vez, e a mesma pessoa uma vez por posição")
 	case errors.Is(err, domain.ErrSemChefia):
 		return apperrors.NotFound("nenhuma chefia em exercício acima da pessoa")
+	case errors.Is(err, domain.ErrDadosInvalidos):
+		return apperrors.Validation(strings.TrimPrefix(err.Error(), domain.ErrDadosInvalidos.Error()+": "))
 	case errors.Is(err, domain.ErrInvalidScope):
 		return apperrors.Validation("escopo organizacional inconsistente (unidade/departamento não pertencem ao nível acima)")
 	}

@@ -91,6 +91,32 @@ export interface Entidade {
   documento: string;
   regime?: RegimeEntidade;
   ativo: boolean;
+  // Dados institucionais (texto vazio = não informado).
+  razao_social?: string;
+  nome_fantasia?: string;
+  natureza_juridica?: string;
+  inscricao_estadual?: string;
+  inscricao_municipal?: string;
+  cnae_principal?: string;
+  /** CRT: 1 Simples, 2 Simples com excesso, 3 normal, 4 MEI; vazio = não se aplica. */
+  regime_tributario?: string;
+  data_inicio_atividade?: string | null;
+  registro_junta?: string;
+  cep?: string;
+  logradouro?: string;
+  numero?: string;
+  complemento?: string;
+  bairro?: string;
+  municipio_ibge?: string;
+  municipio_nome?: string;
+  uf?: string;
+  telefone?: string;
+  email?: string;
+  site?: string;
+  responsavel_pessoa_id?: UUID | null;
+  responsavel_cargo?: string;
+  contador_pessoa_id?: UUID | null;
+  contador_crc?: string;
 }
 
 // ---------------------------------------------------------------- Pessoas (ADR 098)
