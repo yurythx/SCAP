@@ -110,6 +110,7 @@ func testDeps(t *testing.T) *Dependencies {
 		},
 	}
 	d.Clientes = tenancy.NovoResolver(pool, logger)
+	registrarExecutoresImportador(d.Importador)
 	if err := d.Clientes.Carregar(context.Background()); err != nil {
 		t.Fatal(err)
 	}

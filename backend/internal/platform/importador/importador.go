@@ -84,11 +84,22 @@ type Executor func(ctx context.Context, tx pgx.Tx, entidadeDestino string, norma
 
 // Store gerencia lotes, quarentena e efetivação idempotente.
 type Store struct {
-	pool *pgxpool.Pool
+	pool       *pgxpool.Pool
+	executores map[string]Executor
 }
 
 // NewStore cria o serviço.
-func NewStore(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
+func NewStore(pool *pgxpool.Pool) *Store {
+	return &Store{pool: pool, executores: map[string]Executor{}}
+}
+
+// RegisterExecutor registra um executor idempotente para uma entidade de destino.
+func (s *Store) RegisterExecutor(entidadeDestino string, exec Executor) {
+	if exec == nil {
+		return
+	}
+	s.executores[strings.ToLower(strings.TrimSpace(entidadeDestino))] = exec
+}
 
 // ApenasDigitos remove pontuação e espaços de documentos.
 func ApenasDigitos(s string) string {
@@ -286,9 +297,6 @@ func (s *Store) PrepararLote(ctx context.Context, req PrepararPedido) (Lote, err
 // quarentena nunca são carregados; itens já efetivados não são duplicados).
 // Recusa efetivação sem executor registrado para a entidade de destino.
 func (s *Store) EfetivarLote(ctx context.Context, loteID uuid.UUID, exec Executor) (Lote, error) {
-	if exec == nil {
-		return Lote{}, fmt.Errorf("%w: nenhum executor registrado para efetivar este lote", ErrInvalido)
-	}
 	var lote Lote
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, `
@@ -301,6 +309,12 @@ func (s *Store) EfetivarLote(ctx context.Context, loteID uuid.UUID, exec Executo
 				return ErrNaoEncontrado
 			}
 			return fmt.Errorf("importador: obter lote: %w", err)
+		}
+		if exec == nil {
+			exec = s.executores[strings.ToLower(strings.TrimSpace(lote.EntidadeDestino))]
+		}
+		if exec == nil {
+			return fmt.Errorf("%w: nenhum executor registrado para efetivar a entidade %q", ErrInvalido, lote.EntidadeDestino)
 		}
 
 		rows, err := tx.Query(ctx, `

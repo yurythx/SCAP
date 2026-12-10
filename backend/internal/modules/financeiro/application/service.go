@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"time"
 
@@ -240,6 +241,51 @@ func (s *Service) HandleComprasMedicaoEvent(ctx context.Context, ev events.Event
 		DataEmissao:         hoje,
 		DataVencimento:      venc,
 		ReferenciaExternaID: &medID,
+	})
+	if errors.Is(err, domain.ErrConflict) {
+		return nil
+	}
+	return err
+}
+
+type folhaFechadaEvent struct {
+	CompetenciaID string  `json:"competencia_id"`
+	EntidadeID    string  `json:"entidade_id"`
+	Ano           int     `json:"ano"`
+	Mes           int     `json:"mes"`
+	Tipo          string  `json:"tipo"`
+	TotalLiquido  float64 `json:"total_liquido"`
+	TotalFGTS     float64 `json:"total_fgts"`
+}
+
+// HandleFolhaFechadaEvent consome folha.competencia.fechada e gera de forma
+// idempotente o título a pagar da folha líquida na tesouraria.
+func (s *Service) HandleFolhaFechadaEvent(ctx context.Context, ev events.Event) error {
+	var p folhaFechadaEvent
+	if err := json.Unmarshal(ev.Payload, &p); err != nil {
+		return nil
+	}
+	compID, err1 := uuid.Parse(p.CompetenciaID)
+	entID, err2 := uuid.Parse(p.EntidadeID)
+	if err1 != nil || err2 != nil || p.TotalLiquido <= 0 {
+		return nil
+	}
+	pessoaID, err := s.repo.EnsurePessoaFolha(ctx, s.pool, entID)
+	if err != nil {
+		return err
+	}
+	hoje := time.Now().UTC().Format("2006-01-02")
+	venc := time.Now().UTC().AddDate(0, 0, 5).Format("2006-01-02")
+	_, err = s.CriarTitulo(ctx, domain.Titulo{
+		EntidadeID:          entID,
+		PessoaID:            pessoaID,
+		Tipo:                "pagar",
+		NumeroDocumento:     fmt.Sprintf("FOLHA-%04d-%02d", p.Ano, p.Mes),
+		Descricao:           fmt.Sprintf("Folha de pagamento %02d/%04d (%s)", p.Mes, p.Ano, p.Tipo),
+		ValorOriginal:       p.TotalLiquido,
+		DataEmissao:         hoje,
+		DataVencimento:      venc,
+		ReferenciaExternaID: &compID,
 	})
 	if errors.Is(err, domain.ErrConflict) {
 		return nil

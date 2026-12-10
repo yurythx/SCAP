@@ -3,6 +3,7 @@ package infrastructure
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -218,4 +219,15 @@ func (r *Repository) LookupOrdemEntidade(ctx context.Context, db database.DBTX, 
 		JOIN compras_requisicoes r ON r.id = o.requisicao_id
 		WHERE o.id = $1`, ordemID).Scan(&entID)
 	return entID, mapErr(err)
+}
+
+func (r *Repository) EnsurePessoaFolha(ctx context.Context, db database.DBTX, entidadeID uuid.UUID) (uuid.UUID, error) {
+	var id uuid.UUID
+	doc := "FOLHA" + strings.ToUpper(strings.ReplaceAll(entidadeID.String(), "-", ""))[:12]
+	err := db.QueryRow(ctx, `
+		INSERT INTO pessoas (tipo, documento_tipo, documento, nome)
+		VALUES ('fisica', 'estrangeiro', $1, 'Folha de Pagamento (Crédito em Conta)')
+		ON CONFLICT (cliente_id, documento_tipo, documento) DO UPDATE SET nome = EXCLUDED.nome
+		RETURNING id`, doc).Scan(&id)
+	return id, mapErr(err)
 }

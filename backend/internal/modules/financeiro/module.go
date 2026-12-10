@@ -21,6 +21,13 @@ var QueueCompras = messaging.QueueSpec{
 	RoutingKeys: []string{"compras.medicao.aprovada"},
 }
 
+// QueueFolha recebe eventos de fechamento de competência da folha para gerar título a pagar.
+var QueueFolha = messaging.QueueSpec{
+	Name:        "nova.financeiro.folha",
+	DLQName:     "nova.financeiro.folha.dlq",
+	RoutingKeys: []string{"folha.competencia.fechada"},
+}
+
 type Module struct {
 	deps     modkit.Deps
 	service  *application.Service
@@ -55,5 +62,6 @@ func (m *Module) RegisterRoutes(r kernel.Routes) {
 func (m *Module) Consumers() []kernel.Consumer {
 	return []kernel.Consumer{
 		{Queue: QueueCompras, Handler: m.service.HandleComprasMedicaoEvent},
+		{Queue: QueueFolha, Handler: m.service.HandleFolhaFechadaEvent},
 	}
 }

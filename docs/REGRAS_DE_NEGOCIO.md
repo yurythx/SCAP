@@ -1192,7 +1192,7 @@ Todos os módulos abaixo nascem desligados por padrão (`DefaultEnabled: false`)
 ### Financeiro, Tesouraria e Contabilidade (`financeiro` — Fase 6, ADR 099)
 - **Tesouraria e baixas:** contas bancárias por entidade com atualização atômica de saldo em cada baixa; pagamentos (`tipo='pagar'`) recusam saldo bancário insuficiente (`422`), baixas recusam excesso sobre o saldo em aberto do título (`422`) e bloqueiam títulos já `liquidado` ou `cancelado` (`409`). Baixas exigem permissão dedicada `financeiro:pagar`.
 - **Contabilidade por partidas dobradas:** plano de contas configurável em `pcasp` ou `cpc`; lançamentos exigem mínimo de 2 itens, apenas contas analíticas (`aceita_lancamento = true`) e equilíbrio exato `SUM(debito) == SUM(credito) > 0` (`422` se desbalanceado).
-- **Integração com Compras:** consumidor Outbox `nova.financeiro.compras` consome `compras.medicao.aprovada` e gera automaticamente, com idempotência por `referencia_externa_id`, o título a pagar correspondente.
+- **Integração com Compras e Folha:** consumidores Outbox `nova.financeiro.compras` (`compras.medicao.aprovada`) e `nova.financeiro.folha` (`folha.competencia.fechada`) geram automaticamente, com idempotência por `referencia_externa_id`, os títulos a pagar correspondentes na tesouraria.
 
 ### Folha de Pagamento e eSocial (`folha` — Fase 3, ADR 092, ADR 099, `DependsOn: ["rh"]`)
 - **Rubricas e incidências:** rubricas parametrizáveis por cliente (`provento`, `desconto`, `informativo`) com código eSocial (Tabela 03) e flags de incidência (`incide_inss`, `incide_irrf`, `incide_fgts`).
@@ -1202,4 +1202,4 @@ Todos os módulos abaixo nascem desligados por padrão (`DefaultEnabled: false`)
 ### Serviços de Plataforma (`0.4`, `0.5`, `0.8`)
 - **Tabelas nacionais (`0.4`):** tabela compartilhada da plataforma (`controle.tabelas_da_plataforma()`); carga em lote (`POST /tabelas/{tabela}/lote`) restrita a operador da plataforma (`RequireOperador` + `parametros:manage`).
 - **Motor de fluxo (`0.5`):** trava a instância (`FOR UPDATE`) ao decidir, impede auto-aprovação (`ator == solicitante`), falha fechado quando a chefia imediata não é resolvida e restringe `GET /fluxos/instancias/{id}` a solicitante, participantes ou gestor de parâmetros.
-- **Importador de migração (`0.8`):** área de staging com validação CPF/CNPJ e quarentena auditável de datas fora de `[1900..2100]`; **recusa** efetivação (`422`) quando não houver executor registrado para a entidade de destino.
+- **Importador de migração (`0.8`):** área de staging com validação CPF/CNPJ e quarentena auditável de datas fora de `[1900..2100]`; executores idempotentes nativos registrados para `pessoas`, `almox_itens`, `patrimonio_bens` e `frota_veiculos` (recusando efetivação com `422` para qualquer entidade sem executor registrado).
