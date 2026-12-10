@@ -13,10 +13,29 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/database/dbtest"
 )
+
+// semLinhaDepoisFalha: a 1ª QueryRow não acha linha; as seguintes falham.
+type semLinhaDepoisFalha struct {
+	dbtest.Fail
+	n int
+}
+
+type linhaErro struct{ err error }
+
+func (l linhaErro) Scan(...any) error { return l.err }
+
+func (s *semLinhaDepoisFalha) QueryRow(context.Context, string, ...any) pgx.Row {
+	s.n++
+	if s.n == 1 {
+		return linhaErro{pgx.ErrNoRows}
+	}
+	return linhaErro{dbtest.ErrInjected}
+}
 
 func TestFalhasDoBanco(t *testing.T) {
 	ctx := context.Background()
@@ -68,6 +87,18 @@ func TestRegras(t *testing.T) {
 	}
 	if _, err := st.RegistrarAssinatura(ctx, uuid.New(), AssinaturaEletronica, "y", ""); !errors.Is(err, ErrNaoEncontrado) {
 		t.Error("documento inexistente")
+	}
+	if a, err := st.RegistrarAssinatura(ctx, d.ID, AssinaturaICPBrasilA3, "Diretor", "AC"); err != nil || a.Status != StatusAssinado {
+		t.Fatalf("assinar: %+v %v", a, err)
+	}
+	if _, err := st.RegistrarAssinatura(ctx, d.ID, AssinaturaEletronica, "Outro", ""); !errors.Is(err, ErrConflito) {
+		t.Errorf("reassinatura deveria ser recusada: %v", err)
+	}
+	if o, _ := st.Obter(ctx, d.ID); o.AssinaturaTitular != "Diretor" {
+		t.Errorf("assinatura original sobrescrita: %+v", o)
+	}
+	if _, err := (&Store{db: &semLinhaDepoisFalha{}}).RegistrarAssinatura(ctx, d.ID, AssinaturaEletronica, "x", ""); !errors.Is(err, dbtest.ErrInjected) {
+		t.Errorf("falha ao checar existência: %v", err)
 	}
 	if _, err := st.Obter(ctx, uuid.New()); !errors.Is(err, ErrNaoEncontrado) {
 		t.Error("obter inexistente")
@@ -134,6 +165,7 @@ func TestRotas(t *testing.T) {
 		{r, "POST", "/documentos/" + env.Data.ID + "/assinar", "{", 400},
 		{r, "POST", "/documentos/" + uuid.NewString() + "/assinar", `{"tipo":"eletronica","titular":"x"}`, 404},
 		{r, "POST", "/documentos/" + env.Data.ID + "/assinar", `{"tipo":"icp_brasil_a1","titular":"x","certificado":"c"}`, 200},
+		{r, "POST", "/documentos/" + env.Data.ID + "/assinar", `{"tipo":"eletronica","titular":"outro"}`, 409},
 		{r, "GET", "/documentos/verificar/" + strings.ToLower(env.Data.CodigoVerificacao), "", 200},
 		{r, "GET", "/documentos/verificar/nada", "", 404},
 	} {

@@ -73,6 +73,23 @@ func TestHistoricoComBancoFora(t *testing.T) {
 	}
 }
 
+// Sem trilha no histórico, a exportação não é entregue (falha fechada).
+func TestGerarSemHistoricoNaoEntrega(t *testing.T) {
+	ctx := context.Background()
+	e := &Engine{db: dbtest.Fail{}, regs: map[string]registro{}}
+	e.Registrar(def("ok", "m1"), linhas(1))
+	if r, err := e.Gerar(ctx, "ok", FormatoJSON, nil, nil); err == nil || r.Dados != nil {
+		t.Fatalf("histórico falhou e o relatório saiu: %+v %v", r, err)
+	}
+	pool := dbtest.Pool(t)
+	e = NewEngine(pool)
+	e.Registrar(def("ok", "m1"), linhas(1))
+	fantasma := uuid.New() // ator que não existe em users: a FK recusa
+	if _, err := e.Gerar(ctx, "ok", FormatoJSON, nil, &fantasma); err == nil {
+		t.Fatal("ator inexistente: execução sem registro foi entregue")
+	}
+}
+
 func TestRotas(t *testing.T) {
 	pool := dbtest.Pool(t)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))

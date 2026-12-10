@@ -63,7 +63,7 @@ var (
 	ErrAnexoNaoEncontrado        = errors.New("projetos: anexo não encontrado")
 	ErrPrioridadeInvalida        = errors.New("projetos: prioridade inválida")
 	ErrEstadoInvalido            = errors.New("projetos: estado inválido")
-	ErrApontamentoInvalido       = errors.New("projetos: horas devem ser maiores que zero e até 24h, com descrição")
+	ErrApontamentoInvalido       = errors.New("projetos: horas devem ser maiores que zero e até 24h, com descrição e data válida (AAAA-MM-DD)")
 	ErrApontamentoNaoEncontrado  = errors.New("projetos: apontamento não encontrado")
 	ErrForaDoEscopo              = errors.New("projetos: fora do seu escopo de gestão")
 	ErrVinculoInvalido           = errors.New("projetos: tipo de vínculo inválido")
@@ -360,6 +360,11 @@ func (a Apontamento) Validar() error {
 	}
 	if strings.TrimSpace(a.Descricao) == "" {
 		return ErrApontamentoInvalido
+	}
+	if a.DataApontamento != "" {
+		if _, err := time.Parse(time.DateOnly, a.DataApontamento); err != nil {
+			return ErrApontamentoInvalido
+		}
 	}
 	return nil
 }

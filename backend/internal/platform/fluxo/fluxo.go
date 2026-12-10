@@ -325,6 +325,9 @@ func (s *Store) CriarDelegacao(ctx context.Context, d Delegacao) (Delegacao, err
 		RETURNING id, delegante_id, delegado_id, tipo, inicio, fim, ativo, created_at`,
 		d.DeleganteID, d.DelegadoID, strings.TrimSpace(d.Tipo), ini, fim).
 		Scan(&out.ID, &out.DeleganteID, &out.DelegadoID, &out.Tipo, &iniDB, &fimDB, &out.Ativo, &out.CreatedAt)
+	if database.IsForeignKeyViolation(err) {
+		return Delegacao{}, fmt.Errorf("%w: delegante ou delegado não é usuário cadastrado", ErrInvalido)
+	}
 	if err != nil {
 		return Delegacao{}, fmt.Errorf("fluxo: criar delegação: %w", err)
 	}

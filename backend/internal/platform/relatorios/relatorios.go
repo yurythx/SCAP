@@ -209,10 +209,14 @@ func (e *Engine) Gerar(ctx context.Context, chave, formato string, params map[st
 		if len(pjson) == 0 || string(pjson) == "null" {
 			pjson = []byte("{}")
 		}
-		_, _ = e.db.Exec(ctx, `
+		// Falha fechada: exportação sem trilha no histórico não é entregue
+		// (quem gerou o quê precisa ficar registrado).
+		if _, err := e.db.Exec(ctx, `
 			INSERT INTO public.relatorios_execucoes (chave, formato, parametros, total_linhas, solicitado_por)
 			VALUES ($1, $2, $3, $4, $5)`,
-			chave, formato, pjson, len(linhas), atorID)
+			chave, formato, pjson, len(linhas), atorID); err != nil {
+			return Resultado{}, fmt.Errorf("relatorios: registrar execução de %s: %w", chave, err)
+		}
 	}
 	return res, nil
 }

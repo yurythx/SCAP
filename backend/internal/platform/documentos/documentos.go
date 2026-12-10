@@ -33,7 +33,10 @@ const (
 var (
 	ErrNaoEncontrado = errors.New("documentos: registro não encontrado")
 	ErrInvalido      = errors.New("documentos: dados inválidos")
-	codigoRe         = regexp.MustCompile(`^[a-z][a-z0-9_.-]{1,60}$`)
+	// ErrConflito: o documento já foi assinado ou revogado; a assinatura
+	// registrada não pode ser sobrescrita.
+	ErrConflito = errors.New("documentos: documento já assinado ou revogado")
+	codigoRe    = regexp.MustCompile(`^[a-z][a-z0-9_.-]{1,60}$`)
 )
 
 // Modelo é um template configurável de documento oficial.
@@ -246,15 +249,24 @@ func (s *Store) RegistrarAssinatura(ctx context.Context, id uuid.UUID, tipoAssin
 	err := s.db.QueryRow(ctx, `
 		UPDATE public.documentos_emitidos
 		SET status = $2, assinatura_tipo = $3, assinatura_titular = $4, assinatura_certificado = $5, assinado_em = now(), updated_at = now()
-		WHERE id = $1 AND status <> $6
+		WHERE id = $1 AND status = $6
 		RETURNING id, modelo_id, tipo, numero, exercicio, entidade_id, unidade_id, titulo, corpo_renderizado, hash_sha256, codigo_verificacao,
 		          status, assinatura_tipo, assinatura_titular, assinatura_certificado, assinado_em, emitido_por, created_at, updated_at`,
-		id, StatusAssinado, tipoAssinatura, strings.TrimSpace(titular), strings.TrimSpace(certificado), StatusRevogado).
+		id, StatusAssinado, tipoAssinatura, strings.TrimSpace(titular), strings.TrimSpace(certificado), StatusEmitido).
 		Scan(&doc.ID, &doc.ModeloID, &doc.Tipo, &doc.Numero, &doc.Exercicio, &doc.EntidadeID, &doc.UnidadeID,
 			&doc.Titulo, &doc.CorpoRenderizado, &doc.HashSHA256, &doc.CodigoVerificacao,
 			&doc.Status, &doc.AssinaturaTipo, &doc.AssinaturaTitular, &doc.AssinaturaCertificado,
 			&doc.AssinadoEm, &doc.EmitidoPor, &doc.CreatedAt, &doc.UpdatedAt)
 	if database.IsNoRows(err) {
+		// Só assina documento ainda "emitido": diferencia inexistente de
+		// já assinado/revogado (a assinatura anterior não é sobrescrita).
+		var existe bool
+		if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM public.documentos_emitidos WHERE id = $1)`, id).Scan(&existe); err != nil {
+			return Documento{}, err
+		}
+		if existe {
+			return Documento{}, ErrConflito
+		}
 		return Documento{}, ErrNaoEncontrado
 	}
 	return doc, err

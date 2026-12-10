@@ -374,6 +374,7 @@ func TestRotas(t *testing.T) {
 		{anonimo, "GET", "/fluxos/delegacoes", "", 401},
 		{adm, "POST", "/fluxos/delegacoes", `{"delegado_id":"` + dir.String() + `","inicio":"` + hoje + `","fim":"` + amanha + `"}`, 201},
 		{adm, "POST", "/fluxos/delegacoes", `{"delegado_id":"` + gestor.String() + `","inicio":"` + hoje + `","fim":"` + amanha + `"}`, 422},
+		{adm, "POST", "/fluxos/delegacoes", `{"delegado_id":"` + uuid.NewString() + `","inicio":"` + hoje + `","fim":"` + amanha + `"}`, 422},
 		{adm, "POST", "/fluxos/delegacoes", "{", 400},
 		{anonimo, "POST", "/fluxos/delegacoes", `{}`, 401},
 		{anonimo, "GET", "/fluxos/instancias/" + inst.ID.String(), "", 401},
