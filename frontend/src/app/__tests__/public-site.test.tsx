@@ -165,7 +165,13 @@ describe("páginas institucionais estáticas", () => {
     expect(
       screen.getByRole("heading", { name: "Protocolo e processo eletrônico" }),
     ).toBeInTheDocument();
-    expect(screen.getAllByText("Envio ao PNCP").length).toBe(2);
+    // Compras e Contratos citam o PNCP (ADR 099: perfis de contratação).
+    expect(
+      screen.getByText(
+        "Perfis configuráveis: Lei 14.133 (com PNCP), Lei 13.303 (estatais) ou compras privadas",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Envio ao PNCP (quando aplicável)")).toBeInTheDocument();
     expect(screen.getByText("EFD-Reinf e DCTFWeb")).toBeInTheDocument();
   });
 

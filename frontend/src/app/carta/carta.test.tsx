@@ -1,11 +1,15 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fail, mockBackend } from "@/test/backend";
 
 import { AbrirPedido } from "./[id]/AbrirPedido";
 import { CartaPublica } from "./CartaPublica";
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const CARTA = [
   {
@@ -217,6 +221,10 @@ const ITEM = {
 
 describe("Pedido pela carta", () => {
   it("mostra os detalhes, preenche todos os tipos de campo e protocola", async () => {
+    // A data do atendimento tem min = hoje: congela o relógio antes dela,
+    // senão o teste vence quando a data fixa vira passado.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-30T12:00:00Z"));
     const user = userEvent.setup();
     const api = mockBackend({
       "GET v1/protocolos/carta/s1": { data: ITEM },

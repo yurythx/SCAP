@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, Plus, Search, UserRound } from "lucide-react";
+import { Pencil, Plus, UserRound } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { DataState } from "@/components/plataforma/DataState";

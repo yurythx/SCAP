@@ -20,12 +20,12 @@ import (
 )
 
 const (
-	StatusValidado   = "validado"
-	StatusEfetivado  = "efetivado"
-	StatusFalhou     = "falhou"
-	ItemValido       = "valido"
-	ItemQuarentena   = "quarentena"
-	ItemEfetivado    = "efetivado"
+	StatusValidado     = "validado"
+	StatusEfetivado    = "efetivado"
+	StatusFalhou       = "falhou"
+	ItemValido         = "valido"
+	ItemQuarentena     = "quarentena"
+	ItemEfetivado      = "efetivado"
 	AnoMinimoPlausivel = 1900
 	AnoMaximoPlausivel = 2100
 )

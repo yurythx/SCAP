@@ -8,10 +8,10 @@ import (
 )
 
 var (
-	ErrNotFound            = errors.New("item de almoxarifado não encontrado")
-	ErrConflict            = errors.New("código de item já cadastrado")
-	ErrSaldoInsuficiente   = errors.New("saldo insuficiente em estoque")
-	ErrInvalid             = errors.New("dados de almoxarifado inválidos")
+	ErrNotFound          = errors.New("item de almoxarifado não encontrado")
+	ErrConflict          = errors.New("código de item já cadastrado")
+	ErrSaldoInsuficiente = errors.New("saldo insuficiente em estoque")
+	ErrInvalid           = errors.New("dados de almoxarifado inválidos")
 )
 
 type Item struct {
