@@ -128,7 +128,7 @@ func (s *Service) BaixarTitulo(ctx context.Context, b domain.Baixa) (domain.Baix
 		if err != nil {
 			return err
 		}
-		novoSaldo := conta.SaldoAtual
+		var novoSaldo float64
 		if tit.Tipo == "pagar" {
 			if conta.SaldoAtual < b.Valor {
 				return domain.ErrInvalid

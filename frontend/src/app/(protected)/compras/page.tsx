@@ -1,6 +1,14 @@
 "use client";
 
-import { Check, ClipboardList, FileSpreadsheet, Plus, Receipt, ShoppingCart, X } from "lucide-react";
+import {
+  Check,
+  ClipboardList,
+  FileSpreadsheet,
+  Plus,
+  Receipt,
+  ShoppingCart,
+  X,
+} from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { DataState } from "@/components/plataforma/DataState";
@@ -199,32 +207,69 @@ export default function ComprasPage() {
         actions={
           canManage ? (
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="secondary" onClick={() => setDialog("cot")}><Plus className="h-4 w-4" />Cotação</Button>
-              <Button size="sm" variant="secondary" onClick={() => setDialog("ord")}><Plus className="h-4 w-4" />Emitir ordem</Button>
-              <Button size="sm" variant="secondary" onClick={() => setDialog("med")}><Plus className="h-4 w-4" />Medição</Button>
-              <Button size="sm" onClick={() => setDialog("req")}><Plus className="h-4 w-4" />Nova requisição</Button>
+              <Button size="sm" variant="secondary" onClick={() => setDialog("cot")}>
+                <Plus className="h-4 w-4" />
+                Cotação
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => setDialog("ord")}>
+                <Plus className="h-4 w-4" />
+                Emitir ordem
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => setDialog("med")}>
+                <Plus className="h-4 w-4" />
+                Medição
+              </Button>
+              <Button size="sm" onClick={() => setDialog("req")}>
+                <Plus className="h-4 w-4" />
+                Nova requisição
+              </Button>
             </div>
           ) : null
         }
       />
 
       <div className="flex flex-wrap gap-2" role="tablist">
-        <Button size="sm" variant={aba === "requisicoes" ? "primary" : "secondary"} onClick={() => setAba("requisicoes")}>
-          <ClipboardList className="h-4 w-4" />Requisições ({requisicoes.length})
+        <Button
+          size="sm"
+          variant={aba === "requisicoes" ? "primary" : "secondary"}
+          onClick={() => setAba("requisicoes")}
+        >
+          <ClipboardList className="h-4 w-4" />
+          Requisições ({requisicoes.length})
         </Button>
-        <Button size="sm" variant={aba === "cotacoes" ? "primary" : "secondary"} onClick={() => setAba("cotacoes")}>
-          <FileSpreadsheet className="h-4 w-4" />Cotações ({cotacoes.length})
+        <Button
+          size="sm"
+          variant={aba === "cotacoes" ? "primary" : "secondary"}
+          onClick={() => setAba("cotacoes")}
+        >
+          <FileSpreadsheet className="h-4 w-4" />
+          Cotações ({cotacoes.length})
         </Button>
-        <Button size="sm" variant={aba === "ordens" ? "primary" : "secondary"} onClick={() => setAba("ordens")}>
-          <ShoppingCart className="h-4 w-4" />Ordens ({ordens.length})
+        <Button
+          size="sm"
+          variant={aba === "ordens" ? "primary" : "secondary"}
+          onClick={() => setAba("ordens")}
+        >
+          <ShoppingCart className="h-4 w-4" />
+          Ordens ({ordens.length})
         </Button>
-        <Button size="sm" variant={aba === "medicoes" ? "primary" : "secondary"} onClick={() => setAba("medicoes")}>
-          <Receipt className="h-4 w-4" />Medições ({medicoes.length})
+        <Button
+          size="sm"
+          variant={aba === "medicoes" ? "primary" : "secondary"}
+          onClick={() => setAba("medicoes")}
+        >
+          <Receipt className="h-4 w-4" />
+          Medições ({medicoes.length})
         </Button>
       </div>
 
       {aba === "requisicoes" && (
-        <DataState loading={reqQ.isLoading} error={reqQ.error} empty={requisicoes.length === 0} emptyTitle="Nenhuma requisição cadastrada">
+        <DataState
+          loading={reqQ.isLoading}
+          error={reqQ.error}
+          empty={requisicoes.length === 0}
+          emptyTitle="Nenhuma requisição cadastrada"
+        >
           <ul className="grid gap-3">
             {requisicoes.map((r) => (
               <li key={r.id}>
@@ -232,15 +277,40 @@ export default function ComprasPage() {
                   <div>
                     <div className="font-medium">{r.objeto}</div>
                     <div className="text-xs text-muted-foreground">
-                      {PERFIL_LABEL[r.perfil_contratacao] ?? r.perfil_contratacao} · Estimado: {BRL.format(r.valor_estimado)}
+                      {PERFIL_LABEL[r.perfil_contratacao] ?? r.perfil_contratacao} · Estimado:{" "}
+                      {BRL.format(r.valor_estimado)}
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge tone={r.status === "aprovada" ? "success" : r.status === "recusada" ? "danger" : "warning"}>{r.status}</Badge>
+                    <Badge
+                      tone={
+                        r.status === "aprovada"
+                          ? "success"
+                          : r.status === "recusada"
+                            ? "danger"
+                            : "warning"
+                      }
+                    >
+                      {r.status}
+                    </Badge>
                     {canAprovar && (r.status === "em_aprovacao" || r.status === "rascunho") ? (
                       <>
-                        <Button size="sm" variant="secondary" disabled={pending} onClick={() => void decidirReq(r.id, "aprovada")}><Check className="h-4 w-4" /></Button>
-                        <Button size="sm" variant="secondary" disabled={pending} onClick={() => void decidirReq(r.id, "recusada")}><X className="h-4 w-4" /></Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={pending}
+                          onClick={() => void decidirReq(r.id, "aprovada")}
+                        >
+                          <Check className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={pending}
+                          onClick={() => void decidirReq(r.id, "recusada")}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
                       </>
                     ) : null}
                   </div>
@@ -252,15 +322,24 @@ export default function ComprasPage() {
       )}
 
       {aba === "cotacoes" && (
-        <DataState loading={cotQ.isLoading} error={cotQ.error} empty={cotacoes.length === 0} emptyTitle="Nenhuma cotação registrada">
+        <DataState
+          loading={cotQ.isLoading}
+          error={cotQ.error}
+          empty={cotacoes.length === 0}
+          emptyTitle="Nenhuma cotação registrada"
+        >
           <ul className="grid gap-3">
             {cotacoes.map((c) => (
               <li key={c.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div>
-                    <div className="font-medium">{BRL.format(c.valor_total)} · Prazo {c.prazo_entrega_dias} dia(s)</div>
+                    <div className="font-medium">
+                      {BRL.format(c.valor_total)} · Prazo {c.prazo_entrega_dias} dia(s)
+                    </div>
                   </div>
-                  <Badge tone={c.vencedora ? "success" : "neutral"}>{c.vencedora ? "Vencedora" : "Proposta"}</Badge>
+                  <Badge tone={c.vencedora ? "success" : "neutral"}>
+                    {c.vencedora ? "Vencedora" : "Proposta"}
+                  </Badge>
                 </Card>
               </li>
             ))}
@@ -269,7 +348,12 @@ export default function ComprasPage() {
       )}
 
       {aba === "ordens" && (
-        <DataState loading={ordQ.isLoading} error={ordQ.error} empty={ordens.length === 0} emptyTitle="Nenhuma ordem de fornecimento emitida">
+        <DataState
+          loading={ordQ.isLoading}
+          error={ordQ.error}
+          empty={ordens.length === 0}
+          emptyTitle="Nenhuma ordem de fornecimento emitida"
+        >
           <ul className="grid gap-3">
             {ordens.map((o) => (
               <li key={o.id}>
@@ -289,14 +373,24 @@ export default function ComprasPage() {
       )}
 
       {aba === "medicoes" && (
-        <DataState loading={medQ.isLoading} error={medQ.error} empty={medicoes.length === 0} emptyTitle="Nenhuma medição registrada">
+        <DataState
+          loading={medQ.isLoading}
+          error={medQ.error}
+          empty={medicoes.length === 0}
+          emptyTitle="Nenhuma medição registrada"
+        >
           <ul className="grid gap-3">
             {medicoes.map((m) => (
               <li key={m.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div>
-                    <div className="font-medium">Medição #{m.numero_medicao} · {BRL.format(m.valor_medido)}</div>
-                    <div className="text-xs text-muted-foreground">Data: {m.data_medicao}{m.nota_fiscal ? ` · NF ${m.nota_fiscal}` : ""}</div>
+                    <div className="font-medium">
+                      Medição #{m.numero_medicao} · {BRL.format(m.valor_medido)}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      Data: {m.data_medicao}
+                      {m.nota_fiscal ? ` · NF ${m.nota_fiscal}` : ""}
+                    </div>
                   </div>
                   <Badge tone="success">Medida</Badge>
                 </Card>
@@ -306,7 +400,11 @@ export default function ComprasPage() {
         </DataState>
       )}
 
-      <Dialog open={dialog === "req"} onClose={() => setDialog(null)} title="Nova requisição de compra">
+      <Dialog
+        open={dialog === "req"}
+        onClose={() => setDialog(null)}
+        title="Nova requisição de compra"
+      >
         <form onSubmit={submitReq} className="flex flex-col gap-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <Select
@@ -316,7 +414,10 @@ export default function ComprasPage() {
               value={entidadeId}
               onChange={(e) => handleEntidadeChange(e.target.value)}
               options={[
-                { value: "", label: entidades.length ? "Selecione uma entidade..." : "Cadastre em Organização" },
+                {
+                  value: "",
+                  label: entidades.length ? "Selecione uma entidade..." : "Cadastre em Organização",
+                },
                 ...entidades.map((e) => ({ value: e.id, label: `${e.sigla} — ${e.nome}` })),
               ]}
               required
@@ -332,36 +433,107 @@ export default function ComprasPage() {
           </div>
           <Input id="cr-obj" name="objeto" label="Objeto *" required />
           <Input id="cr-just" name="justificativa" label="Justificativa" />
-          <Input id="cr-val" name="valor_estimado" label="Valor estimado (R$) *" type="number" step="0.01" required />
-          <div className="flex justify-end"><Button type="submit" disabled={pending}>Salvar</Button></div>
+          <Input
+            id="cr-val"
+            name="valor_estimado"
+            label="Valor estimado (R$) *"
+            type="number"
+            step="0.01"
+            required
+          />
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Salvar
+            </Button>
+          </div>
         </form>
       </Dialog>
 
       <Dialog open={dialog === "cot"} onClose={() => setDialog(null)} title="Registrar cotação">
         <form onSubmit={submitCot} className="flex flex-col gap-3">
-          <Select id="cc-req" name="requisicao_id" label="Requisição *" options={requisicoes.map((r) => ({ value: r.id, label: r.objeto }))} required />
-          <Select id="cc-forn" name="fornecedor_pessoa_id" label="Fornecedor *" options={fornOpts} required />
+          <Select
+            id="cc-req"
+            name="requisicao_id"
+            label="Requisição *"
+            options={requisicoes.map((r) => ({ value: r.id, label: r.objeto }))}
+            required
+          />
+          <Select
+            id="cc-forn"
+            name="fornecedor_pessoa_id"
+            label="Fornecedor *"
+            options={fornOpts}
+            required
+          />
           <div className="grid gap-3 sm:grid-cols-3">
-            <Input id="cc-val" name="valor_total" label="Valor total (R$) *" type="number" step="0.01" required />
-            <Input id="cc-prz" name="prazo_entrega_dias" label="Prazo (dias)" type="number" defaultValue="10" />
-            <Select id="cc-ven" name="vencedora" label="Vencedora" options={[{ value: "false", label: "Não" }, { value: "true", label: "Sim" }]} />
+            <Input
+              id="cc-val"
+              name="valor_total"
+              label="Valor total (R$) *"
+              type="number"
+              step="0.01"
+              required
+            />
+            <Input
+              id="cc-prz"
+              name="prazo_entrega_dias"
+              label="Prazo (dias)"
+              type="number"
+              defaultValue="10"
+            />
+            <Select
+              id="cc-ven"
+              name="vencedora"
+              label="Vencedora"
+              options={[
+                { value: "false", label: "Não" },
+                { value: "true", label: "Sim" },
+              ]}
+            />
           </div>
-          <div className="flex justify-end"><Button type="submit" disabled={pending}>Salvar</Button></div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Salvar
+            </Button>
+          </div>
         </form>
       </Dialog>
 
-      <Dialog open={dialog === "ord"} onClose={() => setDialog(null)} title="Emitir ordem de fornecimento">
+      <Dialog
+        open={dialog === "ord"}
+        onClose={() => setDialog(null)}
+        title="Emitir ordem de fornecimento"
+      >
         <form onSubmit={submitOrd} className="flex flex-col gap-3">
           <Select
             id="co-req"
             name="requisicao_id"
             label="Requisição aprovada *"
-            options={requisicoes.filter((r) => r.status === "aprovada").map((r) => ({ value: r.id, label: r.objeto }))}
+            options={requisicoes
+              .filter((r) => r.status === "aprovada")
+              .map((r) => ({ value: r.id, label: r.objeto }))}
             required
           />
-          <Select id="co-forn" name="fornecedor_pessoa_id" label="Fornecedor *" options={fornOpts} required />
-          <Input id="co-val" name="valor_total" label="Valor total (R$) *" type="number" step="0.01" required />
-          <div className="flex justify-end"><Button type="submit" disabled={pending}>Emitir</Button></div>
+          <Select
+            id="co-forn"
+            name="fornecedor_pessoa_id"
+            label="Fornecedor *"
+            options={fornOpts}
+            required
+          />
+          <Input
+            id="co-val"
+            name="valor_total"
+            label="Valor total (R$) *"
+            type="number"
+            step="0.01"
+            required
+          />
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Emitir
+            </Button>
+          </div>
         </form>
       </Dialog>
 
@@ -371,15 +543,31 @@ export default function ComprasPage() {
             id="cm-ord"
             name="ordem_id"
             label="Ordem de fornecimento *"
-            options={ordens.filter((o) => o.status !== "concluida" && o.status !== "cancelada").map((o) => ({ value: o.id, label: `${o.numero} (saldo ${BRL.format(o.valor_total - o.valor_medido)})` }))}
+            options={ordens
+              .filter((o) => o.status !== "concluida" && o.status !== "cancelada")
+              .map((o) => ({
+                value: o.id,
+                label: `${o.numero} (saldo ${BRL.format(o.valor_total - o.valor_medido)})`,
+              }))}
             required
           />
           <div className="grid gap-3 sm:grid-cols-3">
             <Input id="cm-data" name="data_medicao" label="Data *" type="date" required />
-            <Input id="cm-val" name="valor_medido" label="Valor medido (R$) *" type="number" step="0.01" required />
+            <Input
+              id="cm-val"
+              name="valor_medido"
+              label="Valor medido (R$) *"
+              type="number"
+              step="0.01"
+              required
+            />
             <Input id="cm-nf" name="nota_fiscal" label="Nota fiscal" />
           </div>
-          <div className="flex justify-end"><Button type="submit" disabled={pending}>Registrar</Button></div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Registrar
+            </Button>
+          </div>
         </form>
       </Dialog>
     </div>

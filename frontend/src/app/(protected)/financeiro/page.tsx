@@ -93,7 +93,10 @@ export default function FinanceiroPage() {
   const pessoas = pesQ.data ?? [];
 
   const entOpts = [
-    { value: "", label: entidades.length ? "Selecione uma entidade..." : "Cadastre em Organização" },
+    {
+      value: "",
+      label: entidades.length ? "Selecione uma entidade..." : "Cadastre em Organização",
+    },
     ...entidades.map((e) => ({ value: e.id, label: `${e.sigla} — ${e.nome}` })),
   ];
   const pesOpts = [
@@ -225,49 +228,107 @@ export default function FinanceiroPage() {
         actions={
           canManage ? (
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="secondary" onClick={() => setDialog("conta")}><Plus className="h-4 w-4" />Conta</Button>
-              <Button size="sm" variant="secondary" onClick={() => setDialog("plano")}><Plus className="h-4 w-4" />Plano</Button>
-              <Button size="sm" variant="secondary" onClick={() => setDialog("lancamento")}><Plus className="h-4 w-4" />Lançamento</Button>
-              <Button size="sm" onClick={() => setDialog("titulo")}><Plus className="h-4 w-4" />Novo título</Button>
+              <Button size="sm" variant="secondary" onClick={() => setDialog("conta")}>
+                <Plus className="h-4 w-4" />
+                Conta
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => setDialog("plano")}>
+                <Plus className="h-4 w-4" />
+                Plano
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => setDialog("lancamento")}>
+                <Plus className="h-4 w-4" />
+                Lançamento
+              </Button>
+              <Button size="sm" onClick={() => setDialog("titulo")}>
+                <Plus className="h-4 w-4" />
+                Novo título
+              </Button>
             </div>
           ) : null
         }
       />
 
       <div className="flex flex-wrap gap-2" role="tablist">
-        <Button size="sm" variant={aba === "titulos" ? "primary" : "secondary"} onClick={() => setAba("titulos")}>
-          <Receipt className="h-4 w-4" />Títulos ({titulos.length})
+        <Button
+          size="sm"
+          variant={aba === "titulos" ? "primary" : "secondary"}
+          onClick={() => setAba("titulos")}
+        >
+          <Receipt className="h-4 w-4" />
+          Títulos ({titulos.length})
         </Button>
-        <Button size="sm" variant={aba === "contas" ? "primary" : "secondary"} onClick={() => setAba("contas")}>
-          <Landmark className="h-4 w-4" />Contas ({contas.length})
+        <Button
+          size="sm"
+          variant={aba === "contas" ? "primary" : "secondary"}
+          onClick={() => setAba("contas")}
+        >
+          <Landmark className="h-4 w-4" />
+          Contas ({contas.length})
         </Button>
-        <Button size="sm" variant={aba === "plano" ? "primary" : "secondary"} onClick={() => setAba("plano")}>
-          <BookOpen className="h-4 w-4" />Plano de Contas ({plano.length})
+        <Button
+          size="sm"
+          variant={aba === "plano" ? "primary" : "secondary"}
+          onClick={() => setAba("plano")}
+        >
+          <BookOpen className="h-4 w-4" />
+          Plano de Contas ({plano.length})
         </Button>
-        <Button size="sm" variant={aba === "lancamentos" ? "primary" : "secondary"} onClick={() => setAba("lancamentos")}>
-          <Scale className="h-4 w-4" />Lançamentos ({lancamentos.length})
+        <Button
+          size="sm"
+          variant={aba === "lancamentos" ? "primary" : "secondary"}
+          onClick={() => setAba("lancamentos")}
+        >
+          <Scale className="h-4 w-4" />
+          Lançamentos ({lancamentos.length})
         </Button>
       </div>
 
       {aba === "titulos" && (
-        <DataState loading={titQ.isLoading} error={titQ.error} empty={titulos.length === 0} emptyTitle="Nenhum título cadastrado">
+        <DataState
+          loading={titQ.isLoading}
+          error={titQ.error}
+          empty={titulos.length === 0}
+          emptyTitle="Nenhum título cadastrado"
+        >
           <ul className="grid gap-3">
             {titulos.map((t) => (
               <li key={t.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div>
-                    <div className="font-medium">{t.tipo === "pagar" ? "Pagar" : "Receber"} · {t.descricao}</div>
+                    <div className="font-medium">
+                      {t.tipo === "pagar" ? "Pagar" : "Receber"} · {t.descricao}
+                    </div>
                     <div className="text-xs text-muted-foreground">
-                      Venc.: {t.data_vencimento} · Original: {BRL.format(t.valor_original)} · Pago: {BRL.format(t.valor_pago)}
+                      Venc.: {t.data_vencimento} · Original: {BRL.format(t.valor_original)} · Pago:{" "}
+                      {BRL.format(t.valor_pago)}
                       {t.numero_documento ? ` · Doc. ${t.numero_documento}` : ""}
-                      {t.origem && ORIGEM_TITULO[t.origem] ? ` · Origem: ${ORIGEM_TITULO[t.origem]}` : ""}
+                      {t.origem && ORIGEM_TITULO[t.origem]
+                        ? ` · Origem: ${ORIGEM_TITULO[t.origem]}`
+                        : ""}
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge tone={t.status === "liquidado" ? "success" : t.status === "cancelado" ? "danger" : "warning"}>{t.status}</Badge>
+                    <Badge
+                      tone={
+                        t.status === "liquidado"
+                          ? "success"
+                          : t.status === "cancelado"
+                            ? "danger"
+                            : "warning"
+                      }
+                    >
+                      {t.status}
+                    </Badge>
                     {canPagar && (t.status === "aberto" || t.status === "parcial") ? (
-                      <Button size="sm" variant="secondary" disabled={pending} onClick={() => setBaixarTituloId(t.id)}>
-                        <Wallet className="h-4 w-4" />Baixar
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={pending}
+                        onClick={() => setBaixarTituloId(t.id)}
+                      >
+                        <Wallet className="h-4 w-4" />
+                        Baixar
                       </Button>
                     ) : null}
                   </div>
@@ -279,16 +340,27 @@ export default function FinanceiroPage() {
       )}
 
       {aba === "contas" && (
-        <DataState loading={conQ.isLoading} error={conQ.error} empty={contas.length === 0} emptyTitle="Nenhuma conta bancária cadastrada">
+        <DataState
+          loading={conQ.isLoading}
+          error={conQ.error}
+          empty={contas.length === 0}
+          emptyTitle="Nenhuma conta bancária cadastrada"
+        >
           <ul className="grid gap-3">
             {contas.map((c) => (
               <li key={c.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div>
-                    <div className="font-medium">{c.codigo} — {c.nome}</div>
-                    <div className="text-xs text-muted-foreground">Saldo atual: {BRL.format(c.saldo_atual)}</div>
+                    <div className="font-medium">
+                      {c.codigo} — {c.nome}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      Saldo atual: {BRL.format(c.saldo_atual)}
+                    </div>
                   </div>
-                  <Badge tone={c.ativo ? "success" : "neutral"}>{c.ativo ? "Ativa" : "Inativa"}</Badge>
+                  <Badge tone={c.ativo ? "success" : "neutral"}>
+                    {c.ativo ? "Ativa" : "Inativa"}
+                  </Badge>
                 </Card>
               </li>
             ))}
@@ -297,18 +369,27 @@ export default function FinanceiroPage() {
       )}
 
       {aba === "plano" && (
-        <DataState loading={plaQ.isLoading} error={plaQ.error} empty={plano.length === 0} emptyTitle="Nenhuma conta contábil cadastrada">
+        <DataState
+          loading={plaQ.isLoading}
+          error={plaQ.error}
+          empty={plano.length === 0}
+          emptyTitle="Nenhuma conta contábil cadastrada"
+        >
           <ul className="grid gap-3">
             {plano.map((c) => (
               <li key={c.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div>
-                    <div className="font-medium">{c.codigo} — {c.nome}</div>
+                    <div className="font-medium">
+                      {c.codigo} — {c.nome}
+                    </div>
                     <div className="text-xs text-muted-foreground">
                       {c.padrao.toUpperCase()} · {c.tipo} · {c.natureza}
                     </div>
                   </div>
-                  <Badge tone={c.aceita_lancamento ? "success" : "neutral"}>{c.aceita_lancamento ? "Analítica" : "Sintética"}</Badge>
+                  <Badge tone={c.aceita_lancamento ? "success" : "neutral"}>
+                    {c.aceita_lancamento ? "Analítica" : "Sintética"}
+                  </Badge>
                 </Card>
               </li>
             ))}
@@ -317,13 +398,20 @@ export default function FinanceiroPage() {
       )}
 
       {aba === "lancamentos" && (
-        <DataState loading={lanQ.isLoading} error={lanQ.error} empty={lancamentos.length === 0} emptyTitle="Nenhum lançamento contábil">
+        <DataState
+          loading={lanQ.isLoading}
+          error={lanQ.error}
+          empty={lancamentos.length === 0}
+          emptyTitle="Nenhum lançamento contábil"
+        >
           <ul className="grid gap-3">
             {lancamentos.map((l) => (
               <li key={l.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div>
-                    <div className="font-medium">{l.data_lancamento} · {l.historico}</div>
+                    <div className="font-medium">
+                      {l.data_lancamento} · {l.historico}
+                    </div>
                   </div>
                   <Badge tone="success">{BRL.format(l.valor_total)}</Badge>
                 </Card>
@@ -337,31 +425,80 @@ export default function FinanceiroPage() {
         <form onSubmit={submitTitulo} className="flex flex-col gap-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <Select id="ft-ent" name="entidade_id" label="Entidade *" options={entOpts} required />
-            <Select id="ft-pes" name="pessoa_id" label="Pessoa / Credor *" options={pesOpts} required />
+            <Select
+              id="ft-pes"
+              name="pessoa_id"
+              label="Pessoa / Credor *"
+              options={pesOpts}
+              required
+            />
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Select id="ft-tipo" name="tipo" label="Tipo *" options={[{ value: "pagar", label: "A pagar" }, { value: "receber", label: "A receber" }]} />
+            <Select
+              id="ft-tipo"
+              name="tipo"
+              label="Tipo *"
+              options={[
+                { value: "pagar", label: "A pagar" },
+                { value: "receber", label: "A receber" },
+              ]}
+            />
             <Input id="ft-doc" name="numero_documento" label="Documento / NF" />
-            <Input id="ft-val" name="valor_original" label="Valor (R$) *" type="number" step="0.01" required />
+            <Input
+              id="ft-val"
+              name="valor_original"
+              label="Valor (R$) *"
+              type="number"
+              step="0.01"
+              required
+            />
           </div>
           <Input id="ft-desc" name="descricao" label="Descrição *" required />
           <div className="grid gap-3 sm:grid-cols-2">
             <Input id="ft-emi" name="data_emissao" label="Emissão *" type="date" required />
             <Input id="ft-ven" name="data_vencimento" label="Vencimento *" type="date" required />
           </div>
-          <div className="flex justify-end"><Button type="submit" disabled={pending}>Salvar</Button></div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Salvar
+            </Button>
+          </div>
         </form>
       </Dialog>
 
-      <Dialog open={baixarTituloId !== null} onClose={() => setBaixarTituloId(null)} title="Baixar título">
+      <Dialog
+        open={baixarTituloId !== null}
+        onClose={() => setBaixarTituloId(null)}
+        title="Baixar título"
+      >
         <form onSubmit={submitBaixa} className="flex flex-col gap-3">
-          <Select id="fb-con" name="conta_bancaria_id" label="Conta bancária *" options={contas.map((c) => ({ value: c.id, label: `${c.codigo} — ${c.nome} (${BRL.format(c.saldo_atual)})` }))} required />
+          <Select
+            id="fb-con"
+            name="conta_bancaria_id"
+            label="Conta bancária *"
+            options={contas.map((c) => ({
+              value: c.id,
+              label: `${c.codigo} — ${c.nome} (${BRL.format(c.saldo_atual)})`,
+            }))}
+            required
+          />
           <div className="grid gap-3 sm:grid-cols-2">
             <Input id="fb-data" name="data_baixa" label="Data *" type="date" required />
-            <Input id="fb-val" name="valor" label="Valor (R$) *" type="number" step="0.01" required />
+            <Input
+              id="fb-val"
+              name="valor"
+              label="Valor (R$) *"
+              type="number"
+              step="0.01"
+              required
+            />
           </div>
           <Input id="fb-obs" name="observacao" label="Observação" />
-          <div className="flex justify-end"><Button type="submit" disabled={pending}>Confirmar baixa</Button></div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Confirmar baixa
+            </Button>
+          </div>
         </form>
       </Dialog>
 
@@ -373,34 +510,82 @@ export default function FinanceiroPage() {
             <Input id="fc-bco" name="banco_codigo" label="Banco (Febraban)" placeholder="001" />
           </div>
           <Input id="fc-nome" name="nome" label="Nome da conta *" required />
-          <Input id="fc-sal" name="saldo_atual" label="Saldo inicial (R$)" type="number" step="0.01" defaultValue="0" />
-          <div className="flex justify-end"><Button type="submit" disabled={pending}>Salvar</Button></div>
+          <Input
+            id="fc-sal"
+            name="saldo_atual"
+            label="Saldo inicial (R$)"
+            type="number"
+            step="0.01"
+            defaultValue="0"
+          />
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Salvar
+            </Button>
+          </div>
         </form>
       </Dialog>
 
       <Dialog open={dialog === "plano"} onClose={() => setDialog(null)} title="Nova conta contábil">
         <form onSubmit={submitPlano} className="flex flex-col gap-3">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Select id="fp-pad" name="padrao" label="Padrão *" options={[{ value: "pcasp", label: "PCASP" }, { value: "cpc", label: "CPC / Societário" }]} />
+            <Select
+              id="fp-pad"
+              name="padrao"
+              label="Padrão *"
+              options={[
+                { value: "pcasp", label: "PCASP" },
+                { value: "cpc", label: "CPC / Societário" },
+              ]}
+            />
             <Input id="fp-cod" name="codigo" label="Código *" required />
           </div>
           <Input id="fp-nome" name="nome" label="Nome *" required />
           <div className="grid gap-3 sm:grid-cols-3">
-            <Select id="fp-tipo" name="tipo" label="Tipo *" options={[
-              { value: "ativo", label: "Ativo" },
-              { value: "passivo", label: "Passivo" },
-              { value: "patrimonio_liquido", label: "Patrimônio líquido" },
-              { value: "receita", label: "Receita" },
-              { value: "despesa", label: "Despesa" },
-            ]} />
-            <Select id="fp-nat" name="natureza" label="Natureza *" options={[{ value: "devedora", label: "Devedora" }, { value: "credora", label: "Credora" }]} />
-            <Select id="fp-ac" name="aceita_lancamento" label="Tipo conta" options={[{ value: "true", label: "Analítica" }, { value: "false", label: "Sintética" }]} />
+            <Select
+              id="fp-tipo"
+              name="tipo"
+              label="Tipo *"
+              options={[
+                { value: "ativo", label: "Ativo" },
+                { value: "passivo", label: "Passivo" },
+                { value: "patrimonio_liquido", label: "Patrimônio líquido" },
+                { value: "receita", label: "Receita" },
+                { value: "despesa", label: "Despesa" },
+              ]}
+            />
+            <Select
+              id="fp-nat"
+              name="natureza"
+              label="Natureza *"
+              options={[
+                { value: "devedora", label: "Devedora" },
+                { value: "credora", label: "Credora" },
+              ]}
+            />
+            <Select
+              id="fp-ac"
+              name="aceita_lancamento"
+              label="Tipo conta"
+              options={[
+                { value: "true", label: "Analítica" },
+                { value: "false", label: "Sintética" },
+              ]}
+            />
           </div>
-          <div className="flex justify-end"><Button type="submit" disabled={pending}>Salvar</Button></div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Salvar
+            </Button>
+          </div>
         </form>
       </Dialog>
 
-      <Dialog open={dialog === "lancamento"} onClose={() => setDialog(null)} title="Lançamento contábil (Partidas Dobradas)">
+      <Dialog
+        open={dialog === "lancamento"}
+        onClose={() => setDialog(null)}
+        title="Lançamento contábil (Partidas Dobradas)"
+      >
         <form onSubmit={submitLancamento} className="flex flex-col gap-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <Select id="fl-ent" name="entidade_id" label="Entidade *" options={entOpts} required />
@@ -408,11 +593,27 @@ export default function FinanceiroPage() {
           </div>
           <Input id="fl-hist" name="historico" label="Histórico *" required />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Select id="fl-deb" name="conta_debito" label="Conta Débito *" options={analiticasOpts} required />
-            <Select id="fl-cred" name="conta_credito" label="Conta Crédito *" options={analiticasOpts} required />
+            <Select
+              id="fl-deb"
+              name="conta_debito"
+              label="Conta Débito *"
+              options={analiticasOpts}
+              required
+            />
+            <Select
+              id="fl-cred"
+              name="conta_credito"
+              label="Conta Crédito *"
+              options={analiticasOpts}
+              required
+            />
           </div>
           <Input id="fl-val" name="valor" label="Valor (R$) *" type="number" step="0.01" required />
-          <div className="flex justify-end"><Button type="submit" disabled={pending}>Registrar</Button></div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Registrar
+            </Button>
+          </div>
         </form>
       </Dialog>
     </div>

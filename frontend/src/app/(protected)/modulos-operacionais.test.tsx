@@ -115,7 +115,9 @@ describe("Telas operacionais (Fases 1 e 4)", () => {
 
   it("renderiza Financeiro com ação Novo título", async () => {
     mockBackend({
-      ...identityRoutes({ permissions: ["financeiro:read", "financeiro:manage", "financeiro:pagar"] }),
+      ...identityRoutes({
+        permissions: ["financeiro:read", "financeiro:manage", "financeiro:pagar"],
+      }),
       "GET v1/financeiro/titulos": { data: [] },
       "GET v1/financeiro/contas": { data: [] },
       "GET v1/financeiro/plano-contas": { data: [] },

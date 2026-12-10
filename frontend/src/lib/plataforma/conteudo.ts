@@ -321,7 +321,8 @@ export const AREAS: Area[] = [
     nome: "Compras, licitações e contratos",
     fase: "Fase 5",
     estagio: "planejado",
-    descricao: "Contratações configuráveis por regime (Lei 14.133, Lei 13.303 ou compras privadas), do planejamento à fiscalização.",
+    descricao:
+      "Contratações configuráveis por regime (Lei 14.133, Lei 13.303 ou compras privadas), do planejamento à fiscalização.",
     modulos: [
       {
         nome: "Planejamento das contratações",
@@ -343,7 +344,11 @@ export const AREAS: Area[] = [
       {
         nome: "Contratos",
         resumo: "O contrato acompanhado até o fim.",
-        funcionalidades: ["Gestão, medições e fiscalização", "Aditivos e apostilamentos", "Envio ao PNCP (quando aplicável)"],
+        funcionalidades: [
+          "Gestão, medições e fiscalização",
+          "Aditivos e apostilamentos",
+          "Envio ao PNCP (quando aplicável)",
+        ],
       },
     ],
   },

@@ -73,8 +73,14 @@ export default function FrequenciaPage() {
   const espelhos = espelhosQ.data ?? [];
   const vinculos = vinculosQ.data ?? [];
   const vinculoOpts = [
-    { value: "", label: vinculos.length ? "Selecione um vínculo..." : "Cadastre um vínculo em /rh" },
-    ...vinculos.map((v) => ({ value: v.id, label: `Matrícula ${v.matricula} (${v.regime_trabalho.toUpperCase()})` })),
+    {
+      value: "",
+      label: vinculos.length ? "Selecione um vínculo..." : "Cadastre um vínculo em /rh",
+    },
+    ...vinculos.map((v) => ({
+      value: v.id,
+      label: `Matrícula ${v.matricula} (${v.regime_trabalho.toUpperCase()})`,
+    })),
   ];
 
   async function submitMarcacao(e: FormEvent<HTMLFormElement>) {
@@ -183,29 +189,50 @@ export default function FrequenciaPage() {
       />
 
       <div className="flex flex-wrap gap-2" role="tablist">
-        <Button size="sm" variant={aba === "marcacoes" ? "primary" : "secondary"} onClick={() => setAba("marcacoes")}>
+        <Button
+          size="sm"
+          variant={aba === "marcacoes" ? "primary" : "secondary"}
+          onClick={() => setAba("marcacoes")}
+        >
           <Clock className="h-4 w-4" />
           Marcações ({marcacoes.length})
         </Button>
-        <Button size="sm" variant={aba === "abonos" ? "primary" : "secondary"} onClick={() => setAba("abonos")}>
+        <Button
+          size="sm"
+          variant={aba === "abonos" ? "primary" : "secondary"}
+          onClick={() => setAba("abonos")}
+        >
           Abonos ({abonos.length})
         </Button>
-        <Button size="sm" variant={aba === "espelhos" ? "primary" : "secondary"} onClick={() => setAba("espelhos")}>
+        <Button
+          size="sm"
+          variant={aba === "espelhos" ? "primary" : "secondary"}
+          onClick={() => setAba("espelhos")}
+        >
           <FileCheck2 className="h-4 w-4" />
           Espelhos ({espelhos.length})
         </Button>
       </div>
 
       {aba === "marcacoes" && (
-        <DataState loading={marcQ.isLoading} error={marcQ.error} empty={marcacoes.length === 0} emptyTitle="Nenhuma marcação registrada">
+        <DataState
+          loading={marcQ.isLoading}
+          error={marcQ.error}
+          empty={marcacoes.length === 0}
+          emptyTitle="Nenhuma marcação registrada"
+        >
           <ul className="grid gap-3">
             {marcacoes.map((m) => (
               <li key={m.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div>
-                    <div className="font-medium">{m.tipo} · {new Date(m.data_hora).toLocaleString("pt-BR")}</div>
+                    <div className="font-medium">
+                      {m.tipo} · {new Date(m.data_hora).toLocaleString("pt-BR")}
+                    </div>
                     <div className="text-xs text-muted-foreground">
-                      Origem: {m.origem}{m.nsr ? ` · NSR ${m.nsr}` : ""}{m.justificativa ? ` · ${m.justificativa}` : ""}
+                      Origem: {m.origem}
+                      {m.nsr ? ` · NSR ${m.nsr}` : ""}
+                      {m.justificativa ? ` · ${m.justificativa}` : ""}
                     </div>
                   </div>
                   <Badge tone="neutral">{m.origem}</Badge>
@@ -217,21 +244,52 @@ export default function FrequenciaPage() {
       )}
 
       {aba === "abonos" && (
-        <DataState loading={abonosQ.isLoading} error={abonosQ.error} empty={abonos.length === 0} emptyTitle="Nenhum abono registrado">
+        <DataState
+          loading={abonosQ.isLoading}
+          error={abonosQ.error}
+          empty={abonos.length === 0}
+          emptyTitle="Nenhum abono registrado"
+        >
           <ul className="grid gap-3">
             {abonos.map((a) => (
               <li key={a.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div>
-                    <div className="font-medium">{a.data_referencia} · {a.minutos_abonados} min</div>
+                    <div className="font-medium">
+                      {a.data_referencia} · {a.minutos_abonados} min
+                    </div>
                     <div className="text-xs text-muted-foreground">{a.motivo}</div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge tone={a.status === "aprovado" ? "success" : a.status === "recusado" ? "danger" : "warning"}>{a.status}</Badge>
+                    <Badge
+                      tone={
+                        a.status === "aprovado"
+                          ? "success"
+                          : a.status === "recusado"
+                            ? "danger"
+                            : "warning"
+                      }
+                    >
+                      {a.status}
+                    </Badge>
                     {canManage && a.status === "solicitado" ? (
                       <>
-                        <Button size="sm" variant="secondary" disabled={pending} onClick={() => void decidirAbono(a.id, "aprovado")}><Check className="h-4 w-4" /></Button>
-                        <Button size="sm" variant="secondary" disabled={pending} onClick={() => void decidirAbono(a.id, "recusado")}><X className="h-4 w-4" /></Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={pending}
+                          onClick={() => void decidirAbono(a.id, "aprovado")}
+                        >
+                          <Check className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={pending}
+                          onClick={() => void decidirAbono(a.id, "recusado")}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
                       </>
                     ) : null}
                   </div>
@@ -243,7 +301,12 @@ export default function FrequenciaPage() {
       )}
 
       {aba === "espelhos" && (
-        <DataState loading={espelhosQ.isLoading} error={espelhosQ.error} empty={espelhos.length === 0} emptyTitle="Nenhum espelho aberto">
+        <DataState
+          loading={espelhosQ.isLoading}
+          error={espelhosQ.error}
+          empty={espelhos.length === 0}
+          emptyTitle="Nenhum espelho aberto"
+        >
           <ul className="grid gap-3">
             {espelhos.map((e) => (
               <li key={e.id}>
@@ -251,13 +314,23 @@ export default function FrequenciaPage() {
                   <div>
                     <div className="font-medium">Competência {e.competencia}</div>
                     <div className="text-xs text-muted-foreground">
-                      Previstas: {e.horas_previstas}h · Trabalhadas: {e.horas_trabalhadas}h · Extras: {e.horas_extras}h · Faltas: {e.horas_falta}h
+                      Previstas: {e.horas_previstas}h · Trabalhadas: {e.horas_trabalhadas}h ·
+                      Extras: {e.horas_extras}h · Faltas: {e.horas_falta}h
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge tone={e.status === "homologado" ? "success" : "warning"}>{e.status}</Badge>
+                    <Badge tone={e.status === "homologado" ? "success" : "warning"}>
+                      {e.status}
+                    </Badge>
                     {canManage && e.status === "aberto" ? (
-                      <Button size="sm" variant="secondary" disabled={pending} onClick={() => void homologar(e.id)}>Homologar</Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={pending}
+                        onClick={() => void homologar(e.id)}
+                      >
+                        Homologar
+                      </Button>
                     ) : null}
                   </div>
                 </Card>
@@ -272,23 +345,37 @@ export default function FrequenciaPage() {
           <Select id="m-vinc" name="vinculo_id" label="Vínculo *" options={vinculoOpts} required />
           <Input id="m-dh" name="data_hora" label="Data e hora *" type="datetime-local" required />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Select id="m-tipo" name="tipo" label="Tipo *" options={[
-              { value: "entrada", label: "Entrada" },
-              { value: "saida_intervalo", label: "Saída intervalo" },
-              { value: "retorno_intervalo", label: "Retorno intervalo" },
-              { value: "saida", label: "Saída" },
-            ]} />
-            <Select id="m-orig" name="origem" label="Origem" options={[
-              { value: "web", label: "Web" },
-              { value: "rep_p", label: "REP-P" },
-              { value: "rep_c", label: "REP-C" },
-              { value: "manual", label: "Manual" },
-              { value: "ajuste", label: "Ajuste" },
-            ]} />
+            <Select
+              id="m-tipo"
+              name="tipo"
+              label="Tipo *"
+              options={[
+                { value: "entrada", label: "Entrada" },
+                { value: "saida_intervalo", label: "Saída intervalo" },
+                { value: "retorno_intervalo", label: "Retorno intervalo" },
+                { value: "saida", label: "Saída" },
+              ]}
+            />
+            <Select
+              id="m-orig"
+              name="origem"
+              label="Origem"
+              options={[
+                { value: "web", label: "Web" },
+                { value: "rep_p", label: "REP-P" },
+                { value: "rep_c", label: "REP-C" },
+                { value: "manual", label: "Manual" },
+                { value: "ajuste", label: "Ajuste" },
+              ]}
+            />
           </div>
           <Input id="m-nsr" name="nsr" label="NSR" />
           <Input id="m-just" name="justificativa" label="Justificativa" />
-          <div className="flex justify-end"><Button type="submit" disabled={pending}>Salvar</Button></div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Salvar
+            </Button>
+          </div>
         </form>
       </Dialog>
 
@@ -297,24 +384,79 @@ export default function FrequenciaPage() {
           <Select id="a-vinc" name="vinculo_id" label="Vínculo *" options={vinculoOpts} required />
           <div className="grid gap-3 sm:grid-cols-2">
             <Input id="a-data" name="data_referencia" label="Data *" type="date" required />
-            <Input id="a-min" name="minutos_abonados" label="Minutos *" type="number" min="1" max="1440" defaultValue="60" required />
+            <Input
+              id="a-min"
+              name="minutos_abonados"
+              label="Minutos *"
+              type="number"
+              min="1"
+              max="1440"
+              defaultValue="60"
+              required
+            />
           </div>
           <Input id="a-mot" name="motivo" label="Motivo *" required />
-          <div className="flex justify-end"><Button type="submit" disabled={pending}>Salvar</Button></div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Salvar
+            </Button>
+          </div>
         </form>
       </Dialog>
 
-      <Dialog open={dialog === "espelho"} onClose={() => setDialog(null)} title="Abrir espelho mensal">
+      <Dialog
+        open={dialog === "espelho"}
+        onClose={() => setDialog(null)}
+        title="Abrir espelho mensal"
+      >
         <form onSubmit={submitEspelho} className="flex flex-col gap-3">
           <Select id="e-vinc" name="vinculo_id" label="Vínculo *" options={vinculoOpts} required />
-          <Input id="e-comp" name="competencia" label="Competência (AAAA-MM) *" placeholder="2026-12" required />
+          <Input
+            id="e-comp"
+            name="competencia"
+            label="Competência (AAAA-MM) *"
+            placeholder="2026-12"
+            required
+          />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input id="e-prev" name="horas_previstas" label="Horas previstas" type="number" step="0.5" defaultValue="176" />
-            <Input id="e-trab" name="horas_trabalhadas" label="Horas trabalhadas" type="number" step="0.5" defaultValue="176" />
-            <Input id="e-ext" name="horas_extras" label="Horas extras" type="number" step="0.5" defaultValue="0" />
-            <Input id="e-fal" name="horas_falta" label="Horas falta" type="number" step="0.5" defaultValue="0" />
+            <Input
+              id="e-prev"
+              name="horas_previstas"
+              label="Horas previstas"
+              type="number"
+              step="0.5"
+              defaultValue="176"
+            />
+            <Input
+              id="e-trab"
+              name="horas_trabalhadas"
+              label="Horas trabalhadas"
+              type="number"
+              step="0.5"
+              defaultValue="176"
+            />
+            <Input
+              id="e-ext"
+              name="horas_extras"
+              label="Horas extras"
+              type="number"
+              step="0.5"
+              defaultValue="0"
+            />
+            <Input
+              id="e-fal"
+              name="horas_falta"
+              label="Horas falta"
+              type="number"
+              step="0.5"
+              defaultValue="0"
+            />
           </div>
-          <div className="flex justify-end"><Button type="submit" disabled={pending}>Salvar</Button></div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Salvar
+            </Button>
+          </div>
         </form>
       </Dialog>
     </div>

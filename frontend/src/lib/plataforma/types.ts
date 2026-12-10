@@ -81,10 +81,7 @@ export interface Branding {
 // ------------------------------------------------------------------- IAM
 
 export type RegimeEntidade =
-  | "administracao_direta"
-  | "autarquia_fundacao"
-  | "empresa_estatal"
-  | "organizacao_privada";
+  "administracao_direta" | "autarquia_fundacao" | "empresa_estatal" | "organizacao_privada";
 
 export interface Entidade {
   id: UUID;
@@ -101,12 +98,7 @@ export interface Entidade {
 export type TipoPessoa = "fisica" | "juridica";
 export type TipoDocumentoPessoa = "cpf" | "cnpj" | "estrangeiro";
 export type PapelPessoa =
-  | "servidor"
-  | "fornecedor"
-  | "contribuinte"
-  | "cidadao"
-  | "dependente"
-  | "representante";
+  "servidor" | "fornecedor" | "contribuinte" | "cidadao" | "dependente" | "representante";
 
 export interface PessoaEndereco {
   cep: string;

@@ -110,7 +110,10 @@ export default function RelatoriosPage() {
         >
           <div className="grid gap-3">
             {catalogo.map((rel) => (
-              <Card key={rel.chave} className="flex flex-wrap items-center justify-between gap-4 p-4">
+              <Card
+                key={rel.chave}
+                className="flex flex-wrap items-center justify-between gap-4 p-4"
+              >
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold">{rel.titulo}</span>

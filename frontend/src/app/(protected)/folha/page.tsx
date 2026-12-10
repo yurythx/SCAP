@@ -111,11 +111,17 @@ export default function FolhaPage() {
   const eventosESocial = esQ.data ?? [];
 
   const entOpts = [
-    { value: "", label: entidades.length ? "Selecione uma entidade..." : "Cadastre em Organização" },
+    {
+      value: "",
+      label: entidades.length ? "Selecione uma entidade..." : "Cadastre em Organização",
+    },
     ...entidades.map((e) => ({ value: e.id, label: `${e.sigla} — ${e.nome}` })),
   ];
   const compOpts = [
-    { value: "", label: competencias.length ? "Selecione a competência..." : "Nenhuma competência" },
+    {
+      value: "",
+      label: competencias.length ? "Selecione a competência..." : "Nenhuma competência",
+    },
     ...competencias.map((c) => ({
       value: c.id,
       label: `${String(c.mes).padStart(2, "0")}/${c.ano} (${c.tipo}) — ${c.status}`,
@@ -301,9 +307,7 @@ export default function FolhaPage() {
                     <span className="font-semibold">
                       {String(c.mes).padStart(2, "0")}/{c.ano} — {c.tipo}
                     </span>
-                    <Badge tone={c.status === "fechada" ? "success" : "neutral"}>
-                      {c.status}
-                    </Badge>
+                    <Badge tone={c.status === "fechada" ? "success" : "neutral"}>{c.status}</Badge>
                   </div>
                   <p className="text-sm text-[var(--fg-muted)]">
                     Bruto: {BRL.format(c.total_bruto)} · Descontos: {BRL.format(c.total_descontos)}{" "}
@@ -424,7 +428,15 @@ export default function FolhaPage() {
           <Select label="Entidade" name="entidade_id" required options={entOpts} />
           <div className="grid grid-cols-2 gap-3">
             <Input label="Ano" name="ano" type="number" defaultValue="2026" required />
-            <Input label="Mês (1-13)" name="mes" type="number" min={1} max={13} defaultValue="12" required />
+            <Input
+              label="Mês (1-13)"
+              name="mes"
+              type="number"
+              min={1}
+              max={13}
+              defaultValue="12"
+              required
+            />
           </div>
           <Select
             label="Tipo"
@@ -496,7 +508,13 @@ export default function FolhaPage() {
           <Select label="Vínculo (RH)" name="vinculo_id" required options={vincOpts} />
           <Select label="Rubrica" name="rubrica_id" required options={rubManuaisOpts} />
           <div className="grid grid-cols-2 gap-3">
-            <Input label="Referência" name="referencia" type="number" step="0.01" defaultValue="1" />
+            <Input
+              label="Referência"
+              name="referencia"
+              type="number"
+              step="0.01"
+              defaultValue="1"
+            />
             <Input label="Valor (R$)" name="valor" type="number" step="0.01" min={0} required />
           </div>
           <div className="flex justify-end gap-2">

@@ -145,39 +145,72 @@ export default function FrotaPage() {
         actions={
           canManage ? (
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="secondary" onClick={() => setDialog("motorista")}><Plus className="h-4 w-4" />Motorista</Button>
-              <Button size="sm" variant="secondary" onClick={() => setDialog("abast")}><Plus className="h-4 w-4" />Abastecer</Button>
-              <Button size="sm" onClick={() => setDialog("veiculo")}><Plus className="h-4 w-4" />Novo veículo</Button>
+              <Button size="sm" variant="secondary" onClick={() => setDialog("motorista")}>
+                <Plus className="h-4 w-4" />
+                Motorista
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => setDialog("abast")}>
+                <Plus className="h-4 w-4" />
+                Abastecer
+              </Button>
+              <Button size="sm" onClick={() => setDialog("veiculo")}>
+                <Plus className="h-4 w-4" />
+                Novo veículo
+              </Button>
             </div>
           ) : null
         }
       />
 
       <div className="flex flex-wrap gap-2" role="tablist">
-        <Button size="sm" variant={aba === "veiculos" ? "primary" : "secondary"} onClick={() => setAba("veiculos")}>
-          <Truck className="h-4 w-4" />Veículos ({veiculos.length})
+        <Button
+          size="sm"
+          variant={aba === "veiculos" ? "primary" : "secondary"}
+          onClick={() => setAba("veiculos")}
+        >
+          <Truck className="h-4 w-4" />
+          Veículos ({veiculos.length})
         </Button>
-        <Button size="sm" variant={aba === "motoristas" ? "primary" : "secondary"} onClick={() => setAba("motoristas")}>
-          <Users className="h-4 w-4" />Motoristas ({motoristas.length})
+        <Button
+          size="sm"
+          variant={aba === "motoristas" ? "primary" : "secondary"}
+          onClick={() => setAba("motoristas")}
+        >
+          <Users className="h-4 w-4" />
+          Motoristas ({motoristas.length})
         </Button>
-        <Button size="sm" variant={aba === "abastecimentos" ? "primary" : "secondary"} onClick={() => setAba("abastecimentos")}>
-          <Fuel className="h-4 w-4" />Abastecimentos ({abastecimentos.length})
+        <Button
+          size="sm"
+          variant={aba === "abastecimentos" ? "primary" : "secondary"}
+          onClick={() => setAba("abastecimentos")}
+        >
+          <Fuel className="h-4 w-4" />
+          Abastecimentos ({abastecimentos.length})
         </Button>
       </div>
 
       {aba === "veiculos" && (
-        <DataState loading={veicQ.isLoading} error={veicQ.error} empty={veiculos.length === 0} emptyTitle="Nenhum veículo cadastrado">
+        <DataState
+          loading={veicQ.isLoading}
+          error={veicQ.error}
+          empty={veiculos.length === 0}
+          emptyTitle="Nenhum veículo cadastrado"
+        >
           <ul className="grid gap-3">
             {veiculos.map((v) => (
               <li key={v.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div>
-                    <div className="font-medium">{v.codigo_frota} — {v.marca_modelo} {v.placa ? `(${v.placa})` : ""}</div>
+                    <div className="font-medium">
+                      {v.codigo_frota} — {v.marca_modelo} {v.placa ? `(${v.placa})` : ""}
+                    </div>
                     <div className="text-xs text-muted-foreground">
                       {v.tipo} · Ano {v.ano_fabricacao} · {v.medidor_tipo}: {v.medidor_atual}
                     </div>
                   </div>
-                  <Badge tone={v.situacao === "disponivel" ? "success" : "warning"}>{v.situacao}</Badge>
+                  <Badge tone={v.situacao === "disponivel" ? "success" : "warning"}>
+                    {v.situacao}
+                  </Badge>
                 </Card>
               </li>
             ))}
@@ -186,16 +219,25 @@ export default function FrotaPage() {
       )}
 
       {aba === "motoristas" && (
-        <DataState loading={motQ.isLoading} error={motQ.error} empty={motoristas.length === 0} emptyTitle="Nenhum motorista cadastrado">
+        <DataState
+          loading={motQ.isLoading}
+          error={motQ.error}
+          empty={motoristas.length === 0}
+          emptyTitle="Nenhum motorista cadastrado"
+        >
           <ul className="grid gap-3">
             {motoristas.map((m) => (
               <li key={m.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div>
-                    <div className="font-medium">CNH {m.cnh_numero} · Cat. {m.cnh_categoria}</div>
+                    <div className="font-medium">
+                      CNH {m.cnh_numero} · Cat. {m.cnh_categoria}
+                    </div>
                     <div className="text-xs text-muted-foreground">Validade: {m.cnh_validade}</div>
                   </div>
-                  <Badge tone={m.ativo ? "success" : "neutral"}>{m.ativo ? "Ativo" : "Inativo"}</Badge>
+                  <Badge tone={m.ativo ? "success" : "neutral"}>
+                    {m.ativo ? "Ativo" : "Inativo"}
+                  </Badge>
                 </Card>
               </li>
             ))}
@@ -204,14 +246,23 @@ export default function FrotaPage() {
       )}
 
       {aba === "abastecimentos" && (
-        <DataState loading={abastQ.isLoading} error={abastQ.error} empty={abastecimentos.length === 0} emptyTitle="Nenhum abastecimento registrado">
+        <DataState
+          loading={abastQ.isLoading}
+          error={abastQ.error}
+          empty={abastecimentos.length === 0}
+          emptyTitle="Nenhum abastecimento registrado"
+        >
           <ul className="grid gap-3">
             {abastecimentos.map((a) => (
               <li key={a.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div>
-                    <div className="font-medium">{a.combustivel} · {a.litros} L · {BRL.format(a.valor_total)}</div>
-                    <div className="text-xs text-muted-foreground">Leitura: {a.medidor_leitura} · {new Date(a.data_hora).toLocaleString("pt-BR")}</div>
+                    <div className="font-medium">
+                      {a.combustivel} · {a.litros} L · {BRL.format(a.valor_total)}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      Leitura: {a.medidor_leitura} · {new Date(a.data_hora).toLocaleString("pt-BR")}
+                    </div>
                   </div>
                   <Badge tone="neutral">{a.litros} L</Badge>
                 </Card>
@@ -221,7 +272,11 @@ export default function FrotaPage() {
         </DataState>
       )}
 
-      <Dialog open={dialog === "veiculo"} onClose={() => setDialog(null)} title="Novo veículo / máquina">
+      <Dialog
+        open={dialog === "veiculo"}
+        onClose={() => setDialog(null)}
+        title="Novo veículo / máquina"
+      >
         <form onSubmit={submitVeiculo} className="flex flex-col gap-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <Select
@@ -229,7 +284,10 @@ export default function FrotaPage() {
               name="entidade_id"
               label="Entidade *"
               options={[
-                { value: "", label: entidades.length ? "Selecione uma entidade..." : "Cadastre em Organização" },
+                {
+                  value: "",
+                  label: entidades.length ? "Selecione uma entidade..." : "Cadastre em Organização",
+                },
                 ...entidades.map((e) => ({ value: e.id, label: `${e.sigla} — ${e.nome}` })),
               ]}
               required
@@ -241,32 +299,60 @@ export default function FrotaPage() {
             <Input id="v-pla" name="placa" label="Placa" />
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Select id="v-tipo" name="tipo" label="Tipo" options={[
-              { value: "leve", label: "Leve" },
-              { value: "caminhao", label: "Caminhão" },
-              { value: "maquina_pesada", label: "Máquina pesada" },
-              { value: "moto", label: "Moto" },
-              { value: "onibus", label: "Ônibus" },
-              { value: "outro", label: "Outro" },
-            ]} />
-            <Select id="v-med" name="medidor_tipo" label="Medidor" options={[
-              { value: "hodometro", label: "Hodômetro (km)" },
-              { value: "horimetro", label: "Horímetro (h)" },
-            ]} />
-            <Input id="v-atu" name="medidor_atual" label="Leitura atual" type="number" step="0.1" defaultValue="0" />
+            <Select
+              id="v-tipo"
+              name="tipo"
+              label="Tipo"
+              options={[
+                { value: "leve", label: "Leve" },
+                { value: "caminhao", label: "Caminhão" },
+                { value: "maquina_pesada", label: "Máquina pesada" },
+                { value: "moto", label: "Moto" },
+                { value: "onibus", label: "Ônibus" },
+                { value: "outro", label: "Outro" },
+              ]}
+            />
+            <Select
+              id="v-med"
+              name="medidor_tipo"
+              label="Medidor"
+              options={[
+                { value: "hodometro", label: "Hodômetro (km)" },
+                { value: "horimetro", label: "Horímetro (h)" },
+              ]}
+            />
+            <Input
+              id="v-atu"
+              name="medidor_atual"
+              label="Leitura atual"
+              type="number"
+              step="0.1"
+              defaultValue="0"
+            />
           </div>
-          <div className="flex justify-end"><Button type="submit" disabled={pending}>Salvar</Button></div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Salvar
+            </Button>
+          </div>
         </form>
       </Dialog>
 
-      <Dialog open={dialog === "motorista"} onClose={() => setDialog(null)} title="Cadastrar motorista">
+      <Dialog
+        open={dialog === "motorista"}
+        onClose={() => setDialog(null)}
+        title="Cadastrar motorista"
+      >
         <form onSubmit={submitMotorista} className="flex flex-col gap-3">
           <Select
             id="mt-pes"
             name="pessoa_id"
             label="Pessoa *"
             options={[
-              { value: "", label: pessoas.length ? "Selecione uma pessoa..." : "Cadastre em /pessoas" },
+              {
+                value: "",
+                label: pessoas.length ? "Selecione uma pessoa..." : "Cadastre em /pessoas",
+              },
               ...pessoas.map((p) => ({ value: p.id, label: `${p.nome} (${p.documento})` })),
             ]}
             required
@@ -276,23 +362,70 @@ export default function FrotaPage() {
             <Input id="mt-cat" name="cnh_categoria" label="Categoria *" placeholder="D" required />
             <Input id="mt-val" name="cnh_validade" label="Validade *" type="date" required />
           </div>
-          <div className="flex justify-end"><Button type="submit" disabled={pending}>Salvar</Button></div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Salvar
+            </Button>
+          </div>
         </form>
       </Dialog>
 
-      <Dialog open={dialog === "abast"} onClose={() => setDialog(null)} title="Registrar abastecimento">
+      <Dialog
+        open={dialog === "abast"}
+        onClose={() => setDialog(null)}
+        title="Registrar abastecimento"
+      >
         <form onSubmit={submitAbast} className="flex flex-col gap-3">
-          <Select id="ab-veic" name="veiculo_id" label="Veículo *" options={veiculos.map((v) => ({ value: v.id, label: `${v.codigo_frota} — ${v.marca_modelo}` }))} required />
+          <Select
+            id="ab-veic"
+            name="veiculo_id"
+            label="Veículo *"
+            options={veiculos.map((v) => ({
+              value: v.id,
+              label: `${v.codigo_frota} — ${v.marca_modelo}`,
+            }))}
+            required
+          />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input id="ab-dh" name="data_hora" label="Data e hora *" type="datetime-local" required />
-            <Input id="ab-comb" name="combustivel" label="Combustível *" defaultValue="diesel_s10" required />
+            <Input
+              id="ab-dh"
+              name="data_hora"
+              label="Data e hora *"
+              type="datetime-local"
+              required
+            />
+            <Input
+              id="ab-comb"
+              name="combustivel"
+              label="Combustível *"
+              defaultValue="diesel_s10"
+              required
+            />
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <Input id="ab-lit" name="litros" label="Litros *" type="number" step="0.01" required />
-            <Input id="ab-val" name="valor_total" label="Valor total (R$)" type="number" step="0.01" defaultValue="0" />
-            <Input id="ab-med" name="medidor_leitura" label="Medidor" type="number" step="0.1" defaultValue="0" />
+            <Input
+              id="ab-val"
+              name="valor_total"
+              label="Valor total (R$)"
+              type="number"
+              step="0.01"
+              defaultValue="0"
+            />
+            <Input
+              id="ab-med"
+              name="medidor_leitura"
+              label="Medidor"
+              type="number"
+              step="0.1"
+              defaultValue="0"
+            />
           </div>
-          <div className="flex justify-end"><Button type="submit" disabled={pending}>Salvar</Button></div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Salvar
+            </Button>
+          </div>
         </form>
       </Dialog>
     </div>

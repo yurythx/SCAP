@@ -10,7 +10,14 @@ vi.mock("next/navigation", async () => (await import("@/test/navigation")).navig
 import RHPage from "./page";
 
 const CARGOS = [
-  { id: "c1", codigo: "AUX-01", nome: "Auxiliar Operacional", cbo: "992225", salario_base: 2100.5, ativo: true },
+  {
+    id: "c1",
+    codigo: "AUX-01",
+    nome: "Auxiliar Operacional",
+    cbo: "992225",
+    salario_base: 2100.5,
+    ativo: true,
+  },
 ];
 
 const VINCULOS = [

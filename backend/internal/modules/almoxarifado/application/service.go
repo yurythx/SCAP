@@ -86,7 +86,7 @@ func (s *Service) RegistrarMovimentacao(ctx context.Context, m domain.Movimentac
 		if err != nil {
 			return err
 		}
-		novoSaldo := it.SaldoAtual
+		var novoSaldo float64
 		novoCusto := it.CustoMedio
 		switch m.Tipo {
 		case "entrada", "ajuste_entrada":
