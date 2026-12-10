@@ -51,6 +51,22 @@ func (s *Service) calcularMensal(ctx context.Context, tx pgx.Tx, comp domain.Com
 	if err != nil {
 		return tot, err
 	}
+	ferias, err := s.repo.ListFeriasAprovadas(ctx, tx, comp.EntidadeID, competencia, fimMes)
+	if err != nil {
+		return tot, err
+	}
+	rubFerias, err := s.repo.EnsureRubricaSistema(ctx, tx, "0002", "Férias", "provento", "1016", true, true, true)
+	if err != nil {
+		return tot, err
+	}
+	rubTerco, err := s.repo.EnsureRubricaSistema(ctx, tx, "0003", "1/3 Constitucional de Férias", "provento", "1017", true, true, true)
+	if err != nil {
+		return tot, err
+	}
+	rubIRRFFerias, err := s.repo.EnsureRubricaSistema(ctx, tx, "0903", "IRRF sobre Férias", "desconto", "9203", false, false, false)
+	if err != nil {
+		return tot, err
+	}
 	// Quem tem dois vínculos no órgão deduz os dependentes uma vez só (no
 	// primeiro vínculo pela matrícula); ver HANDOFF §6.7 sobre somar vínculos.
 	deduzidos := map[uuid.UUID]bool{}
@@ -59,12 +75,22 @@ func (s *Service) calcularMensal(ctx context.Context, tx pgx.Tx, comp domain.Com
 		// Mês comercial de 30 dias, proporcional à admissão e ao
 		// desligamento no mês (2ª auditoria, B2).
 		dias := domain.DiasNoMes(comp.Ano, comp.Mes, &v.DataAdmissao, v.DataDesligamento)
-		salarioMes := domain.Round2(v.SalarioMensal / 30 * float64(dias))
+		// Dias de férias aprovadas no RH saem do salário e são pagos como
+		// férias + 1/3 no mês de gozo (HANDOFF §6.7.3).
+		diasFerias := min(domain.DiasFeriasNoMes(comp.Ano, comp.Mes, ferias[v.VinculoID]), dias)
+		salarioMes := domain.Round2(v.SalarioMensal / 30 * float64(dias-diasFerias))
+		valFerias := domain.ValorFerias(v.SalarioMensal, diasFerias)
+		valTerco := domain.TercoFerias(valFerias)
 		proventos := salarioMes
 		descontos := 0.0
 		baseINSS := proventos
 		baseIRRFProv := proventos
-		baseFGTS := proventos
+		baseFGTS := domain.Round2(proventos + valFerias + valTerco)
+		// Base previdenciária das férias: o 1/3 fica fora no RPPS (Tema 163).
+		basePrevFerias := valFerias
+		if domain.TercoIncidePrevidencia(v.RegimePrevidencia) {
+			basePrevFerias = domain.Round2(valFerias + valTerco)
+		}
 
 		for _, m := range manuais[v.VinculoID] {
 			switch m.Natureza {
@@ -84,17 +110,24 @@ func (s *Service) calcularMensal(ctx context.Context, tx pgx.Tx, comp domain.Com
 			}
 		}
 
+		proventos = domain.Round2(proventos + valFerias + valTerco)
+		baseINSS = domain.Round2(baseINSS + basePrevFerias)
+		// Contribuição única sobre a base do mês (salário + férias); a parte
+		// das férias é separada só para deduzir no IRRF de férias.
 		valINSS := domain.CalcularPrevidenciaNaCompetencia(baseINSS, v.RegimePrevidencia, competencia)
+		inssMensal, inssFerias := domain.RatearPrevidencia(valINSS, baseINSS, basePrevFerias)
 		nDep := 0
 		if !deduzidos[v.PessoaID] {
 			nDep = domain.ContarDependentesIRRF(dependentes[v.PessoaID], comp.Ano)
 			deduzidos[v.PessoaID] = true
 		}
-		irrf := domain.CalcularIRRFNaCompetencia(baseIRRFProv, valINSS, nDep, competencia)
+		irrf := domain.CalcularIRRFNaCompetencia(baseIRRFProv, inssMensal, nDep, competencia)
 		baseIRRF, valIRRF := irrf.Base, irrf.Valor
+		// IRRF de férias em separado dos demais rendimentos do mês.
+		irrfFerias := domain.CalcularIRRFNaCompetencia(domain.Round2(valFerias+valTerco), inssFerias, nDep, competencia)
 		valFGTS := domain.CalcularFGTS(baseFGTS, v.RegimeTrabalho)
 
-		descontos = domain.Round2(descontos + valINSS + valIRRF)
+		descontos = domain.Round2(descontos + valINSS + valIRRF + irrfFerias.Valor)
 		liquido := domain.Round2(proventos - descontos)
 		if liquido < 0 {
 			// Descontos maiores que os proventos: não zerar em silêncio.
@@ -113,8 +146,8 @@ func (s *Service) calcularMensal(ctx context.Context, tx pgx.Tx, comp domain.Com
 			ValorLiquido:      liquido,
 			BaseINSS:          baseINSS,
 			ValorINSS:         valINSS,
-			BaseIRRF:          baseIRRF,
-			ValorIRRF:         valIRRF,
+			BaseIRRF:          domain.Round2(baseIRRF + irrfFerias.Base),
+			ValorIRRF:         domain.Round2(valIRRF + irrfFerias.Valor),
 			BaseFGTS:          baseFGTS,
 			ValorFGTS:         valFGTS,
 		})
@@ -127,6 +160,25 @@ func (s *Service) calcularMensal(ctx context.Context, tx pgx.Tx, comp domain.Com
 		if salarioMes > 0 {
 			if _, err := s.repo.InserirItem(ctx, tx, domain.ItemFolha{
 				ContrachequeID: cc.ID, RubricaID: rubs.sal, Referencia: float64(dias), Valor: salarioMes, Origem: "automatica",
+			}); err != nil {
+				return tot, err
+			}
+		}
+		if diasFerias > 0 {
+			if _, err := s.repo.InserirItem(ctx, tx, domain.ItemFolha{
+				ContrachequeID: cc.ID, RubricaID: rubFerias, Referencia: float64(diasFerias), Valor: valFerias, Origem: "automatica",
+			}); err != nil {
+				return tot, err
+			}
+			if _, err := s.repo.InserirItem(ctx, tx, domain.ItemFolha{
+				ContrachequeID: cc.ID, RubricaID: rubTerco, Referencia: valFerias, Valor: valTerco, Origem: "automatica",
+			}); err != nil {
+				return tot, err
+			}
+		}
+		if irrfFerias.Valor > 0 {
+			if _, err := s.repo.InserirItem(ctx, tx, domain.ItemFolha{
+				ContrachequeID: cc.ID, RubricaID: rubIRRFFerias, Referencia: irrfFerias.Base, Valor: irrfFerias.Valor, Origem: "automatica",
 			}); err != nil {
 				return tot, err
 			}

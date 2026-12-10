@@ -418,6 +418,33 @@ func (r *Repository) ListDependentesIRRF(ctx context.Context, tx database.DBTX, 
 	return out, rows.Err()
 }
 
+// ListFeriasAprovadas devolve, por vínculo da entidade, os afastamentos de
+// férias aprovados no RH que tocam algum dia do intervalo.
+func (r *Repository) ListFeriasAprovadas(ctx context.Context, tx database.DBTX, entidadeID uuid.UUID, inicio, fim time.Time) (map[uuid.UUID][]domain.PeriodoFerias, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT a.vinculo_id, a.inicio, a.fim
+		FROM rh_afastamentos a
+		JOIN rh_vinculos v ON v.id = a.vinculo_id
+		WHERE v.entidade_id = $1 AND a.tipo = 'ferias' AND a.status = 'aprovado'
+		  AND a.inicio <= $3 AND a.fim >= $2
+		ORDER BY a.inicio`,
+		entidadeID, inicio, fim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[uuid.UUID][]domain.PeriodoFerias{}
+	for rows.Next() {
+		var vinculo uuid.UUID
+		var p domain.PeriodoFerias
+		if err := rows.Scan(&vinculo, &p.Inicio, &p.Fim); err != nil {
+			return nil, err
+		}
+		out[vinculo] = append(out[vinculo], p)
+	}
+	return out, rows.Err()
+}
+
 // ListOutras13DoAno lista as outras competências de 13º da entidade no ano
 // (para impedir 1ª parcela ou parcela final em dobro).
 func (r *Repository) ListOutras13DoAno(ctx context.Context, tx database.DBTX, entidadeID uuid.UUID, ano int, exceto uuid.UUID) ([]domain.Competencia, error) {

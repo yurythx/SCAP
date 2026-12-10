@@ -122,6 +122,15 @@ func (fr *faultRepo) ListDependentesIRRF(ctx context.Context, db database.DBTX, 
 	return fr.inner.ListDependentesIRRF(ctx, db, entidadeID, inicio, fim)
 }
 
+func (fr *faultRepo) ListFeriasAprovadas(ctx context.Context, db database.DBTX, entidadeID uuid.UUID, inicio time.Time, fim time.Time) (map[uuid.UUID][]domain.PeriodoFerias, error) {
+	if err := fr.hook("ListFeriasAprovadas"); err != nil {
+		var z0 map[uuid.UUID][]domain.PeriodoFerias
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.ListFeriasAprovadas(ctx, db, entidadeID, inicio, fim)
+}
+
 func (fr *faultRepo) ListOutras13DoAno(ctx context.Context, db database.DBTX, entidadeID uuid.UUID, ano int, exceto uuid.UUID) ([]domain.Competencia, error) {
 	if err := fr.hook("ListOutras13DoAno"); err != nil {
 		var z0 []domain.Competencia

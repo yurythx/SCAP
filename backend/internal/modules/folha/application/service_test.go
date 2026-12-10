@@ -95,6 +95,11 @@ func TestFalhaDoRepositorioPropaga(t *testing.T) {
 			c, _ := e.cenario()
 			return func(s *application.Service) error { _, err := s.CalcularCompetencia(e.ctx, c.ID); return err }
 		},
+		"Calcular com férias": func() op {
+			c, v := e.cenario()
+			e.ferias(v.ID, "2025-06-11", "2025-07-10", "aprovado")
+			return func(s *application.Service) error { _, err := s.CalcularCompetencia(e.ctx, c.ID); return err }
+		},
 		"Fechar": func() op {
 			c, _ := e.cenario()
 			if _, err := e.real().CalcularCompetencia(e.ctx, c.ID); err != nil {
