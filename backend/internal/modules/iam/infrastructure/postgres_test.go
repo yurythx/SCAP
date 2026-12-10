@@ -22,9 +22,14 @@ func TestRepositoryPropagatesDatabaseErrors(t *testing.T) {
 	page := pagination.New(1, 10, 100)
 	dep, un, ent := uuid.New(), uuid.New(), uuid.New()
 	calls := map[string]func(db database.DBTX) error{
-		"ListEntidades":       func(db database.DBTX) error { _, err := r.ListEntidades(ctx, db); return err },
-		"GetEntidade":         func(db database.DBTX) error { _, err := r.GetEntidade(ctx, db, id); return err },
-		"UpsertEntidade":      func(db database.DBTX) error { _, err := r.UpsertEntidade(ctx, db, domain.Entidade{}); return err },
+		"ListEntidades":  func(db database.DBTX) error { _, err := r.ListEntidades(ctx, db); return err },
+		"GetEntidade":    func(db database.DBTX) error { _, err := r.GetEntidade(ctx, db, id); return err },
+		"UpsertEntidade": func(db database.DBTX) error { _, err := r.UpsertEntidade(ctx, db, domain.Entidade{}); return err },
+		"UpsertEntidadeComResponsavel": func(db database.DBTX) error {
+			e := domain.Entidade{DadosInstitucionais: domain.DadosInstitucionais{ResponsavelPessoaID: &id}}
+			_, err := r.UpsertEntidade(ctx, db, e)
+			return err
+		},
 		"DeleteEntidade":      func(db database.DBTX) error { return r.DeleteEntidade(ctx, db, id) },
 		"ListUnidades":        func(db database.DBTX) error { _, err := r.ListUnidades(ctx, db, nil); return err },
 		"GetUnidade":          func(db database.DBTX) error { _, err := r.GetUnidade(ctx, db, id); return err },
