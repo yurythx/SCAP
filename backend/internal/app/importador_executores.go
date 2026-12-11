@@ -153,39 +153,7 @@ func executoresImportador() map[string]importador.Executor {
 			return id.String(), err
 		},
 
-		"patrimonio_bens": func(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (string, error) {
-			entID, err := uuid.Parse(strField(m, "entidade_id"))
-			tomb := strField(m, "tombamento")
-			desc := strField(m, "descricao")
-			dtAq := strField(m, "data_aquisicao")
-			if err != nil || tomb == "" || desc == "" || len(dtAq) < 10 {
-				return "", fmt.Errorf("%w: bem exige entidade_id, tombamento, descricao e data_aquisicao", importador.ErrInvalido)
-			}
-			padrao := strField(m, "padrao_contabil")
-			if padrao == "" {
-				padrao = "mcasp"
-			}
-			valAq := numField(m, 0, "valor_aquisicao")
-			valAt := numField(m, valAq, "valor_atual")
-			if valAq <= 0 || valAt < 0 || valAt > valAq {
-				return "", fmt.Errorf("%w: bem exige valor_aquisicao > 0 e 0 <= valor_atual <= valor_aquisicao", importador.ErrInvalido)
-			}
-			var id uuid.UUID
-			err = tx.QueryRow(ctx, `
-			INSERT INTO public.patrimonio_bens (entidade_id, tombamento, descricao, padrao_contabil, data_aquisicao, valor_aquisicao, valor_atual)
-			VALUES ($1, $2, $3, $4, $5, $6, $7)
-			ON CONFLICT (cliente_id, entidade_id, tombamento) DO UPDATE SET
-				descricao = EXCLUDED.descricao,
-				valor_atual = EXCLUDED.valor_atual,
-				updated_at = now()
-			WHERE public.patrimonio_bens.situacao <> 'baixado'
-			RETURNING id`, entID, tomb, desc, padrao, dtAq[:10], valAq, valAt).Scan(&id)
-			if errors.Is(err, pgx.ErrNoRows) {
-				// Bem já baixado: a reimportação não pode "ressuscitar" seu valor.
-				return "", fmt.Errorf("%w: bem %s já está baixado e não pode ser alterado pela importação", importador.ErrInvalido, tomb)
-			}
-			return id.String(), err
-		},
+		"patrimonio_bens": importarBemPatrimonial,
 
 		"frota_veiculos": func(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (string, error) {
 			entID, err := uuid.Parse(strField(m, "entidade_id"))
@@ -346,6 +314,7 @@ func executoresImportador() map[string]importador.Executor {
 		"almox_movimentacoes":  importarMovimentacao,
 		"fin_contas_bancarias": importarContaBancaria,
 		"fin_titulos":          importarTitulo,
+		"frota_abastecimentos": importarAbastecimento,
 	}
 }
 
@@ -806,4 +775,163 @@ func baixasTitulo(m map[string]any, valor float64) ([]baixaImportada, float64, e
 		soma = valor
 	}
 	return out, soma, nil
+}
+
+// importarBemPatrimonial carrega um bem patrimonial com categoria, taxa de
+// depreciação e baixa histórica opcional. Um bem já baixado nunca é
+// "ressuscitado" por reimportação ativa; se a própria carga traz data_baixa,
+// a baixa é gravada e a movimentação de baixa é registrada de forma idempotente.
+func importarBemPatrimonial(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (string, error) {
+	entID, err := uuid.Parse(strField(m, "entidade_id"))
+	tomb := strField(m, "tombamento")
+	desc := strField(m, "descricao")
+	dtAq := strField(m, "data_aquisicao")
+	if err != nil || tomb == "" || desc == "" || len(dtAq) < 10 {
+		return "", fmt.Errorf("%w: bem exige entidade_id, tombamento, descricao e data_aquisicao", importador.ErrInvalido)
+	}
+	dtAq = dtAq[:10]
+	if _, err := time.Parse(time.DateOnly, dtAq); err != nil {
+		return "", fmt.Errorf("%w: data_aquisicao inválida (use AAAA-MM-DD)", importador.ErrInvalido)
+	}
+	padrao := strField(m, "padrao_contabil")
+	if padrao == "" {
+		padrao = "mcasp"
+	}
+	if padrao != "mcasp" && padrao != "cpc" {
+		return "", fmt.Errorf("%w: padrao_contabil deve ser mcasp ou cpc", importador.ErrInvalido)
+	}
+	cat := strField(m, "categoria")
+	if cat == "" {
+		cat = "moveis_equipamentos"
+	}
+	taxa := numField(m, 10, "taxa_depreciacao_anual")
+	if taxa < 0 || taxa > 100 {
+		return "", fmt.Errorf("%w: taxa_depreciacao_anual deve estar entre 0 e 100", importador.ErrInvalido)
+	}
+	valAq := numField(m, 0, "valor_aquisicao")
+	valAt := numField(m, valAq, "valor_atual")
+	if valAq <= 0 || valAt < 0 || valAt > valAq {
+		return "", fmt.Errorf("%w: bem exige valor_aquisicao > 0 e 0 <= valor_atual <= valor_aquisicao", importador.ErrInvalido)
+	}
+	dtBaixa := strField(m, "data_baixa")
+	if dtBaixa != "" {
+		if len(dtBaixa) > 10 {
+			dtBaixa = dtBaixa[:10]
+		}
+		if _, err := time.Parse(time.DateOnly, dtBaixa); err != nil || dtBaixa < dtAq {
+			return "", fmt.Errorf("%w: data_baixa inválida (AAAA-MM-DD a partir da aquisição)", importador.ErrInvalido)
+		}
+		valBaixa := numField(m, valAt, "valor_baixa")
+		if valBaixa < 0 {
+			return "", fmt.Errorf("%w: valor_baixa não pode ser negativo", importador.ErrInvalido)
+		}
+		motivo := strField(m, "motivo_baixa", "motivo")
+		if motivo == "" {
+			motivo = "Baixa importada do sistema anterior"
+		}
+		var id uuid.UUID
+		err = tx.QueryRow(ctx, `
+			INSERT INTO public.patrimonio_bens (entidade_id, tombamento, descricao, categoria, padrao_contabil, data_aquisicao, valor_aquisicao, valor_atual, taxa_depreciacao_anual, situacao)
+			VALUES ($1, $2, $3, $4, $5, $6::date, $7, 0, $8, 'baixado')
+			ON CONFLICT (cliente_id, entidade_id, tombamento) DO UPDATE SET
+				descricao = EXCLUDED.descricao,
+				categoria = EXCLUDED.categoria,
+				taxa_depreciacao_anual = EXCLUDED.taxa_depreciacao_anual,
+				valor_atual = 0,
+				situacao = 'baixado',
+				updated_at = now()
+			RETURNING id`, entID, tomb, desc, cat, padrao, dtAq, valAq, taxa).Scan(&id)
+		if err != nil {
+			return "", err
+		}
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO public.patrimonio_movimentacoes (bem_id, tipo, valor_ajuste, motivo, data_movimento)
+			SELECT $1, 'baixa', $2, $3, $4::date
+			WHERE NOT EXISTS (SELECT 1 FROM public.patrimonio_movimentacoes WHERE bem_id = $1 AND tipo = 'baixa')`,
+			id, valBaixa, motivo, dtBaixa); err != nil {
+			return "", err
+		}
+		return id.String(), nil
+	}
+	var id uuid.UUID
+	err = tx.QueryRow(ctx, `
+		INSERT INTO public.patrimonio_bens (entidade_id, tombamento, descricao, categoria, padrao_contabil, data_aquisicao, valor_aquisicao, valor_atual, taxa_depreciacao_anual)
+		VALUES ($1, $2, $3, $4, $5, $6::date, $7, $8, $9)
+		ON CONFLICT (cliente_id, entidade_id, tombamento) DO UPDATE SET
+			descricao = EXCLUDED.descricao,
+			categoria = EXCLUDED.categoria,
+			taxa_depreciacao_anual = EXCLUDED.taxa_depreciacao_anual,
+			valor_atual = EXCLUDED.valor_atual,
+			updated_at = now()
+		WHERE public.patrimonio_bens.situacao <> 'baixado'
+		RETURNING id`, entID, tomb, desc, cat, padrao, dtAq, valAq, valAt, taxa).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", fmt.Errorf("%w: bem %s já está baixado e não pode ser alterado pela importação", importador.ErrInvalido, tomb)
+	}
+	return id.String(), err
+}
+
+// importarAbastecimento carrega um abastecimento histórico de frota de forma
+// idempotente, associando o veículo pela placa ou código de frota, o motorista
+// opcionalmente pela CNH e atualizando o medidor_atual do veículo quando maior.
+func importarAbastecimento(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (string, error) {
+	placa := placaNormalizada(strField(m, "placa"))
+	codFrota := strField(m, "codigo_frota")
+	comb := strField(m, "combustivel")
+	litros := numField(m, 0, "litros")
+	valor := numField(m, 0, "valor_total")
+	medidor := numField(m, 0, "medidor_leitura")
+	if (placa == "" && codFrota == "") || comb == "" || litros <= 0 || valor < 0 || medidor < 0 {
+		return "", fmt.Errorf("%w: abastecimento exige placa ou codigo_frota, combustivel, litros > 0, valor_total >= 0 e medidor_leitura >= 0", importador.ErrInvalido)
+	}
+	dtHora, err := parseDataHoraImportacao(strField(m, "data_hora"))
+	if err != nil {
+		return "", fmt.Errorf("%w: data_hora inválida", importador.ErrInvalido)
+	}
+	var veiculoID uuid.UUID
+	err = tx.QueryRow(ctx, `SELECT id FROM public.frota_veiculos
+		WHERE ($1 <> '' AND upper(regexp_replace(placa, '[^A-Za-z0-9]', '', 'g')) = $1) OR ($2 <> '' AND codigo_frota = $2)
+		ORDER BY (upper(regexp_replace(placa, '[^A-Za-z0-9]', '', 'g')) = $1) DESC LIMIT 1`, placa, codFrota).Scan(&veiculoID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", fmt.Errorf("%w: veículo não encontrado pela placa ou código de frota", importador.ErrInvalido)
+	}
+	if err != nil {
+		return "", err
+	}
+	var existingID uuid.UUID
+	if err := tx.QueryRow(ctx, `SELECT id FROM public.frota_abastecimentos
+		WHERE veiculo_id = $1 AND data_hora = $2 AND combustivel = $3 AND litros = $4 AND valor_total = $5 LIMIT 1`,
+		veiculoID, dtHora, comb, litros, valor).Scan(&existingID); err == nil {
+		return existingID.String(), nil
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return "", err
+	}
+	var motoristaID any
+	if cnh := strField(m, "cnh_numero"); cnh != "" {
+		var mid uuid.UUID
+		if err := tx.QueryRow(ctx, `SELECT id FROM public.frota_motoristas WHERE cnh_numero = $1 LIMIT 1`, cnh).Scan(&mid); err == nil {
+			motoristaID = mid
+		}
+	}
+	var id uuid.UUID
+	if err := tx.QueryRow(ctx, `INSERT INTO public.frota_abastecimentos (veiculo_id, motorista_id, data_hora, combustivel, litros, valor_total, medidor_leitura)
+		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+		veiculoID, motoristaID, dtHora, comb, litros, valor, medidor).Scan(&id); err != nil {
+		return "", err
+	}
+	if medidor > 0 {
+		if _, err := tx.Exec(ctx, `UPDATE public.frota_veiculos SET medidor_atual = GREATEST(medidor_atual, $2), updated_at = now() WHERE id = $1`, veiculoID, medidor); err != nil {
+			return "", err
+		}
+	}
+	return id.String(), nil
+}
+
+func parseDataHoraImportacao(raw string) (time.Time, error) {
+	for _, layout := range []string{time.RFC3339, "2006-01-02 15:04:05", time.DateOnly} {
+		if t, err := time.Parse(layout, raw); err == nil {
+			return t.UTC(), nil
+		}
+	}
+	return time.Time{}, errors.New("data_hora inválida")
 }

@@ -439,3 +439,159 @@ func TestPlacaNormalizada(t *testing.T) {
 		t.Fatalf("placa: %s", got)
 	}
 }
+
+func TestImportadorPatrimonioEFrotaAbastecimentos(t *testing.T) {
+	pool := dbtest.Pool(t)
+	ctx := context.Background()
+	ex := executoresImportador()
+	sfx := uuid.NewString()[:8]
+	ent := dbtest.Entidade(t, pool)
+
+	emTx := func(t *testing.T, f func(tx pgx.Tx)) {
+		t.Helper()
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = tx.Rollback(ctx) }()
+		f(tx)
+	}
+
+	t.Run("patrimonio ativo, baixado, idempotente e bloqueio de ressurreicao", func(t *testing.T) {
+		emTx(t, func(tx pgx.Tx) {
+			bemBase := map[string]any{
+				"entidade_id":            ent.String(),
+				"tombamento":             "TOMB-" + sfx,
+				"descricao":              "Trator de esteira",
+				"categoria":              "maquinas_equipamentos",
+				"padrao_contabil":        "cpc",
+				"taxa_depreciacao_anual": 10.0,
+				"data_aquisicao":         "2020-05-10",
+				"valor_aquisicao":        100000.0,
+				"valor_atual":            60000.0,
+			}
+			id, err := ex["patrimonio_bens"](ctx, tx, "patrimonio_bens", bemBase)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Reimportar baixado grava situacao='baixado', valor_atual=0 e movimentacao 'baixa' idempotente.
+			bemBaixado := map[string]any{
+				"entidade_id":            ent.String(),
+				"tombamento":             "TOMB-" + sfx,
+				"descricao":              "Trator de esteira",
+				"categoria":              "maquinas_equipamentos",
+				"padrao_contabil":        "cpc",
+				"taxa_depreciacao_anual": 10.0,
+				"data_aquisicao":         "2020-05-10",
+				"valor_aquisicao":        100000.0,
+				"valor_atual":            60000.0,
+				"data_baixa":             "2025-03-20T00:00:00Z",
+				"valor_baixa":            50000.0,
+			}
+			id2, err := ex["patrimonio_bens"](ctx, tx, "patrimonio_bens", bemBaixado)
+			if err != nil || id2 != id {
+				t.Fatalf("baixa: id=%s id2=%s err=%v", id, id2, err)
+			}
+			// Reimportar a mesma baixa não duplica movimentação.
+			if _, err := ex["patrimonio_bens"](ctx, tx, "patrimonio_bens", bemBaixado); err != nil {
+				t.Fatal(err)
+			}
+			var sit string
+			var valAt float64
+			var movs int
+			if err := tx.QueryRow(ctx, `SELECT b.situacao, b.valor_atual,
+				(SELECT count(*) FROM patrimonio_movimentacoes m WHERE m.bem_id = b.id AND m.tipo = 'baixa')
+				FROM patrimonio_bens b WHERE b.id = $1`, id).Scan(&sit, &valAt, &movs); err != nil {
+				t.Fatal(err)
+			}
+			if sit != "baixado" || valAt != 0 || movs != 1 {
+				t.Fatalf("estado baixado: sit=%s valAt=%.2f movs=%d", sit, valAt, movs)
+			}
+			// Reimportar ativo sobre bem já baixado é rejeitado.
+			if _, err := ex["patrimonio_bens"](ctx, tx, "patrimonio_bens", bemBase); !errors.Is(err, importador.ErrInvalido) {
+				t.Fatalf("esperava ErrInvalido ao ressuscitar bem baixado, obteve %v", err)
+			}
+		})
+	})
+
+	t.Run("patrimonio validacoes", func(t *testing.T) {
+		casos := []map[string]any{
+			{"entidade_id": ent.String(), "tombamento": "T1", "descricao": "X", "data_aquisicao": "2020-99-99", "valor_aquisicao": 100.0},
+			{"entidade_id": ent.String(), "tombamento": "T1", "descricao": "X", "data_aquisicao": "2020-01-01", "padrao_contabil": "outro", "valor_aquisicao": 100.0},
+			{"entidade_id": ent.String(), "tombamento": "T1", "descricao": "X", "data_aquisicao": "2020-01-01", "taxa_depreciacao_anual": 150.0, "valor_aquisicao": 100.0},
+			{"entidade_id": ent.String(), "tombamento": "T1", "descricao": "X", "data_aquisicao": "2020-01-01", "valor_aquisicao": 100.0, "data_baixa": "2019-12-31"},
+			{"entidade_id": ent.String(), "tombamento": "T1", "descricao": "X", "data_aquisicao": "2020-01-01", "valor_aquisicao": 100.0, "data_baixa": "2021-01-01", "valor_baixa": -1.0},
+		}
+		for _, c := range casos {
+			emTx(t, func(tx pgx.Tx) {
+				if _, err := ex["patrimonio_bens"](ctx, tx, "patrimonio_bens", c); !errors.Is(err, importador.ErrInvalido) {
+					t.Fatalf("esperava ErrInvalido para %v, obteve %v", c, err)
+				}
+			})
+		}
+	})
+
+	t.Run("frota abastecimentos idempotente e atualiza medidor", func(t *testing.T) {
+		emTx(t, func(tx pgx.Tx) {
+			veicID, err := ex["frota_veiculos"](ctx, tx, "frota_veiculos", map[string]any{
+				"entidade_id":    ent.String(),
+				"codigo_frota":   "FR-" + sfx,
+				"placa":          "ABC-9Z99",
+				"marca_modelo":   "Caminhao Basculante",
+				"ano_fabricacao": 2022.0,
+				"medidor_atual":  1000.0,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			pesID, err := ex["pessoas"](ctx, tx, "pessoas", map[string]any{"nome": "Motorista Teste", "cpf": dbtest.CPF()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			cnh := "CNH" + sfx
+			if _, err := tx.Exec(ctx, `INSERT INTO frota_motoristas (pessoa_id, cnh_numero, cnh_categoria, cnh_validade) VALUES ($1, $2, 'D', '2030-01-01')`, pesID, cnh); err != nil {
+				t.Fatal(err)
+			}
+			abast := map[string]any{
+				"placa":           "abc9z99",
+				"cnh_numero":      cnh,
+				"data_hora":       "2025-06-15 14:30:00",
+				"combustivel":     "diesel_s10",
+				"litros":          120.5,
+				"valor_total":     723.0,
+				"medidor_leitura": 1540.0,
+			}
+			id1, err := ex["frota_abastecimentos"](ctx, tx, "frota_abastecimentos", abast)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Reimportação idempotente retorna o mesmo ID sem duplicar.
+			id2, err := ex["frota_abastecimentos"](ctx, tx, "frota_abastecimentos", abast)
+			if err != nil || id2 != id1 {
+				t.Fatalf("idempotencia abastecimento: %s vs %s err=%v", id1, id2, err)
+			}
+			var med float64
+			var qtd int
+			var motID *uuid.UUID
+			if err := tx.QueryRow(ctx, `SELECT v.medidor_atual,
+				(SELECT count(*) FROM frota_abastecimentos a WHERE a.veiculo_id = v.id),
+				(SELECT a.motorista_id FROM frota_abastecimentos a WHERE a.id = $2)
+				FROM frota_veiculos v WHERE v.id = $1`, veicID, id1).Scan(&med, &qtd, &motID); err != nil {
+				t.Fatal(err)
+			}
+			if med != 1540.0 || qtd != 1 || motID == nil {
+				t.Fatalf("abastecimento: med=%.1f qtd=%d mot=%v", med, qtd, motID)
+			}
+			// Validações de erro.
+			for _, inv := range []map[string]any{
+				{"placa": "", "combustivel": "diesel", "litros": 10.0, "data_hora": "2025-01-01"},
+				{"placa": "ABC9Z99", "combustivel": "diesel", "litros": 10.0, "data_hora": "invalida"},
+				{"placa": "ZZZ0000", "combustivel": "diesel", "litros": 10.0, "data_hora": "2025-01-01"},
+			} {
+				if _, err := ex["frota_abastecimentos"](ctx, tx, "frota_abastecimentos", inv); !errors.Is(err, importador.ErrInvalido) {
+					t.Fatalf("esperava ErrInvalido para %v, obteve %v", inv, err)
+				}
+			}
+		})
+	})
+}
