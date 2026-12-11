@@ -10853,6 +10853,7 @@ export interface components {
             vencedora?: boolean;
         };
         ComprasDecidirRequisicaoRequest: {
+            justificativa?: string;
             /** @enum {string} */
             status: "aprovada" | "recusada" | "cancelada";
         };

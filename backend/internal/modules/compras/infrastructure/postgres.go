@@ -75,6 +75,11 @@ func (r *Repository) ListRequisicoes(ctx context.Context, db database.DBTX) ([]d
 	return out, mapErr(rows.Err())
 }
 
+func (r *Repository) VincularFluxoRequisicao(ctx context.Context, db database.DBTX, id, instanciaID uuid.UUID) error {
+	_, err := db.Exec(ctx, `UPDATE compras_requisicoes SET fluxo_instancia_id = $2, updated_at = now() WHERE id = $1`, id, instanciaID)
+	return mapErr(err)
+}
+
 func (r *Repository) DecidirRequisicao(ctx context.Context, db database.DBTX, id uuid.UUID, status string, aprovadorID uuid.UUID) (domain.Requisicao, error) {
 	var req domain.Requisicao
 	err := db.QueryRow(ctx, `

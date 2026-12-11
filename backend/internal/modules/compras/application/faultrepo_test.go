@@ -76,6 +76,14 @@ func (fr *faultRepo) ListRequisicoes(ctx context.Context, db database.DBTX) ([]d
 	return fr.inner.ListRequisicoes(ctx, db)
 }
 
+func (fr *faultRepo) VincularFluxoRequisicao(ctx context.Context, db database.DBTX, id uuid.UUID, instanciaID uuid.UUID) error {
+	if err := fr.hook("VincularFluxoRequisicao"); err != nil {
+		return err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.VincularFluxoRequisicao(ctx, db, id, instanciaID)
+}
+
 func (fr *faultRepo) DecidirRequisicao(ctx context.Context, db database.DBTX, id uuid.UUID, status string, aprovadorID uuid.UUID) (domain.Requisicao, error) {
 	if err := fr.hook("DecidirRequisicao"); err != nil {
 		var z0 domain.Requisicao

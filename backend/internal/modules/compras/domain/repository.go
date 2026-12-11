@@ -15,6 +15,7 @@ type Repository interface {
 	CreateRequisicao(ctx context.Context, db database.DBTX, req Requisicao) (Requisicao, error)
 	GetRequisicaoForUpdate(ctx context.Context, db database.DBTX, id uuid.UUID) (Requisicao, error)
 	ListRequisicoes(ctx context.Context, db database.DBTX) ([]Requisicao, error)
+	VincularFluxoRequisicao(ctx context.Context, db database.DBTX, id, instanciaID uuid.UUID) error
 	DecidirRequisicao(ctx context.Context, db database.DBTX, id uuid.UUID, status string, aprovadorID uuid.UUID) (Requisicao, error)
 	CreateCotacao(ctx context.Context, db database.DBTX, c Cotacao) (Cotacao, error)
 	ListCotacoes(ctx context.Context, db database.DBTX, reqID *uuid.UUID) ([]Cotacao, error)

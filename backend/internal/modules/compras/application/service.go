@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -16,6 +17,7 @@ import (
 	"github.com/yurythx/scap/internal/platform/audit"
 	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/database"
+	"github.com/yurythx/scap/internal/platform/fluxo"
 	"github.com/yurythx/scap/internal/platform/numeracao"
 	"github.com/yurythx/scap/internal/platform/outbox"
 )
@@ -31,14 +33,28 @@ func init() {
 	})
 }
 
+// FluxoEngine é o recorte de platform/fluxo usado por Compras para abrir e
+// avançar alçadas de aprovação por valor na mesma transação da requisição.
+type FluxoEngine interface {
+	Iniciar(ctx context.Context, db database.DBTX, req fluxo.IniciarPedido) (fluxo.Instancia, error)
+	Decidir(ctx context.Context, db database.DBTX, instanciaID, atorID uuid.UUID, decisao, justificativa string) (fluxo.Instancia, error)
+}
+
 type Service struct {
 	pool   *pgxpool.Pool
 	repo   domain.Repository
 	outbox *outbox.Writer
+	fluxo  FluxoEngine
 }
 
 func NewService(pool *pgxpool.Pool, repo domain.Repository, ob *outbox.Writer) *Service {
 	return &Service{pool: pool, repo: repo, outbox: ob}
+}
+
+// WithFluxo conecta o motor genérico de fluxo/alçadas (platform/fluxo).
+func (s *Service) WithFluxo(f FluxoEngine) *Service {
+	s.fluxo = f
+	return s
 }
 
 func MapError(err error) error {
@@ -86,6 +102,24 @@ func (s *Service) CriarRequisicao(ctx context.Context, req domain.Requisicao) (d
 		if err != nil {
 			return err
 		}
+		if s.fluxo != nil {
+			val := out.ValorEstimado
+			inst, err := s.fluxo.Iniciar(ctx, tx, fluxo.IniciarPedido{
+				Tipo:          domain.TipoFluxoRequisicao,
+				ReferenciaID:  out.ID.String(),
+				SolicitanteID: out.SolicitanteID,
+				UnidadeID:     out.UnidadeID,
+				Valor:         &val,
+			})
+			if err == nil {
+				if err := s.repo.VincularFluxoRequisicao(ctx, tx, out.ID, inst.ID); err != nil {
+					return err
+				}
+				out.FluxoInstanciaID = &inst.ID
+			} else if !errors.Is(err, fluxo.ErrNaoEncontrado) && !errors.Is(err, fluxo.ErrInvalido) {
+				return err
+			}
+		}
 		if err := audit.NewWriter(tx).Record(ctx, audit.Meta(ctx, "compras.requisicao.criada", "compras_requisicao", out.ID.String(), nil, map[string]any{"perfil": out.PerfilContratacao, "valor": out.ValorEstimado})); err != nil {
 			return err
 		}
@@ -94,7 +128,7 @@ func (s *Service) CriarRequisicao(ctx context.Context, req domain.Requisicao) (d
 	return out, err
 }
 
-func (s *Service) DecidirRequisicao(ctx context.Context, id uuid.UUID, status string) (domain.Requisicao, error) {
+func (s *Service) DecidirRequisicao(ctx context.Context, id uuid.UUID, status string, justificativa ...string) (domain.Requisicao, error) {
 	if status != "aprovada" && status != "recusada" && status != "cancelada" {
 		return domain.Requisicao{}, domain.ErrInvalid
 	}
@@ -112,6 +146,35 @@ func (s *Service) DecidirRequisicao(ctx context.Context, id uuid.UUID, status st
 		// requisição (pode cancelar). Sem ator identificado, falha fechado.
 		if status == "aprovada" && (ator == uuid.Nil || atual.SolicitanteID == ator) {
 			return domain.ErrForbidden
+		}
+		// Alçada por valor via platform/fluxo (quando há definição ativa).
+		if atual.FluxoInstanciaID != nil && s.fluxo != nil && (status == "aprovada" || status == "recusada") {
+			dec := fluxo.DecisaoAprovado
+			just := ""
+			if len(justificativa) > 0 {
+				just = strings.TrimSpace(justificativa[0])
+			}
+			if status == "recusada" {
+				dec = fluxo.DecisaoRecusado
+				if just == "" {
+					just = "Recusada em Compras"
+				}
+			}
+			inst, err := s.fluxo.Decidir(ctx, tx, *atual.FluxoInstanciaID, ator, dec, just)
+			if err != nil {
+				switch {
+				case errors.Is(err, fluxo.ErrNaoAutorizado):
+					return domain.ErrForbidden
+				case errors.Is(err, fluxo.ErrEncerrado):
+					return domain.ErrConflict
+				default:
+					return err
+				}
+			}
+			if inst.Status == fluxo.StatusEmAndamento {
+				out = atual
+				return audit.NewWriter(tx).Record(ctx, audit.Meta(ctx, "compras.requisicao.etapa_aprovada", "compras_requisicao", out.ID.String(), nil, map[string]any{"etapa_atual": inst.EtapaAtual}))
+			}
 		}
 		out, err = s.repo.DecidirRequisicao(ctx, tx, id, status, ator)
 		if err != nil {

@@ -43,6 +43,7 @@ func TestFalhasDoBanco(t *testing.T) {
 		_, erros["SomaOrdensAtivas"] = r.SomaOrdensAtivas(ctx, db, id)
 		if nome == "fail" {
 			erros["MarcarVencedora"] = r.MarcarVencedora(ctx, db, id)
+			erros["VincularFluxoRequisicao"] = r.VincularFluxoRequisicao(ctx, db, id, id)
 		}
 		for op, err := range erros {
 			if err == nil {

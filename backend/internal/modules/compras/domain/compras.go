@@ -11,6 +11,10 @@ import (
 // Lei 14.133/2021) acima do qual perfis públicos exigem pesquisa com ≥ 3 cotações.
 const LimiteDispensaPesquisa = 59906.02
 
+// TipoFluxoRequisicao é o tipo de definição em platform/fluxo consumido pelas
+// requisições de compra quando há alçadas configuradas para o cliente.
+const TipoFluxoRequisicao = "compras.requisicao"
+
 var (
 	ErrNotFound  = errors.New("registro de compras não encontrado")
 	ErrConflict  = errors.New("transição de estado inválida ou conflito em compras")

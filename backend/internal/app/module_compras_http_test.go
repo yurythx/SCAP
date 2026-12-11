@@ -72,6 +72,24 @@ func TestComprasHTTP(t *testing.T) {
 	h.expect(http.StatusConflict, http.MethodPost, "/api/v1/compras/medicoes", solicitante,
 		`{"ordem_id":"`+ord.ID+`","data_medicao":"2026-12-09","valor_medido":1,"nota_fiscal":"NF-EXTRA"}`)
 
+	// Alçada de valor via platform/fluxo (HANDOFF §6.6.2 item 3): 2 etapas acima de R$ 10.000.
+	h.expect(http.StatusOK, http.MethodPut, "/api/v1/fluxos/definicoes/compras.requisicao", solicitante,
+		`{"nome":"Alçada Compras","ativo":true,"etapas":[{"nome":"Gestor","aprovador_tipo":"perfil_unidade","aprovador_ref":"compras:aprovar"},{"nome":"Diretoria","aprovador_tipo":"perfil_unidade","aprovador_ref":"compras:aprovar","alcada_valor_min":10000}]}`)
+	t.Cleanup(func() {
+		h.expect(http.StatusOK, http.MethodPut, "/api/v1/fluxos/definicoes/compras.requisicao", solicitante,
+			`{"nome":"Alçada Compras","ativo":false,"etapas":[{"nome":"Gestor","aprovador_tipo":"perfil_unidade","aprovador_ref":"compras:aprovar"}]}`)
+	})
+	reqAlcada := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/compras/requisicoes", solicitante,
+		`{"entidade_id":"`+ent.ID+`","perfil_contratacao":"privado","objeto":"Equipamento acima da alçada","valor_estimado":25000}`))
+	et1 := h.expect(http.StatusOK, http.MethodPost, "/api/v1/compras/requisicoes/"+reqAlcada.ID+"/decidir", aprovador, `{"status":"aprovada"}`).Body.String()
+	if !strings.Contains(et1, `"status":"em_aprovacao"`) {
+		t.Fatalf("1ª etapa da alçada deveria manter em_aprovacao: %s", et1)
+	}
+	et2 := h.expect(http.StatusOK, http.MethodPost, "/api/v1/compras/requisicoes/"+reqAlcada.ID+"/decidir", aprovador, `{"status":"aprovada"}`).Body.String()
+	if !strings.Contains(et2, `"status":"aprovada"`) {
+		t.Fatalf("2ª etapa da alçada deveria concluir aprovação: %s", et2)
+	}
+
 	// Microkernel: desligar compras -> 404 MODULE_DISABLED.
 	h.setModule(solicitante, "compras", false)
 	h.expect(http.StatusNotFound, http.MethodGet, "/api/v1/compras/requisicoes", solicitante, "")

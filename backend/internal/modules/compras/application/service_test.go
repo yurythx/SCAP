@@ -13,7 +13,9 @@ import (
 	"github.com/yurythx/scap/internal/modules/compras/domain"
 	"github.com/yurythx/scap/internal/modules/compras/infrastructure"
 	"github.com/yurythx/scap/internal/platform/auth"
+	"github.com/yurythx/scap/internal/platform/database"
 	"github.com/yurythx/scap/internal/platform/database/dbtest"
+	"github.com/yurythx/scap/internal/platform/fluxo"
 	"github.com/yurythx/scap/internal/platform/outbox"
 )
 
@@ -355,5 +357,126 @@ func TestMapError(t *testing.T) {
 	boom := errors.New("x")
 	if application.MapError(boom) != boom {
 		t.Fatal("desconhecido passa adiante")
+	}
+}
+
+type fluxoStub struct {
+	iniciarFn func(context.Context, database.DBTX, fluxo.IniciarPedido) (fluxo.Instancia, error)
+	decidirFn func(context.Context, database.DBTX, uuid.UUID, uuid.UUID, string, string) (fluxo.Instancia, error)
+}
+
+func (f fluxoStub) Iniciar(ctx context.Context, db database.DBTX, req fluxo.IniciarPedido) (fluxo.Instancia, error) {
+	return f.iniciarFn(ctx, db, req)
+}
+func (f fluxoStub) Decidir(ctx context.Context, db database.DBTX, id, ator uuid.UUID, dec, just string) (fluxo.Instancia, error) {
+	return f.decidirFn(ctx, db, id, ator, dec, just)
+}
+
+func TestAlcadaDeValorViaFluxo(t *testing.T) {
+	e := novoEnv(t)
+	fl := fluxo.NewStore(e.pool)
+	s := e.real().WithFluxo(fl)
+
+	// Sem definição ativa: cria normalmente sem fluxo_instancia_id.
+	if _, err := e.pool.Exec(context.Background(), `UPDATE public.fluxo_definicoes SET ativo = false WHERE tipo = $1`, domain.TipoFluxoRequisicao); err != nil {
+		t.Fatal(err)
+	}
+	semFluxo, err := s.CriarRequisicao(e.solicitante, domain.Requisicao{EntidadeID: e.ent, PerfilContratacao: "privado", Objeto: "sem fluxo", ValorEstimado: 100})
+	if err != nil || semFluxo.FluxoInstanciaID != nil {
+		t.Fatalf("sem definição: %+v %v", semFluxo, err)
+	}
+
+	// Configura definição com 2 etapas: etapa 1 geral, etapa 2 acima de R$ 10.000 para diretor.
+	solCtx := auth.WithIdentity(context.Background(), auth.Identity{Subject: "sol", UserID: dbtest.User(t, e.pool)})
+	chefeCtx := auth.WithIdentity(context.Background(), auth.Identity{Subject: "chf", UserID: dbtest.User(t, e.pool)})
+	diretorID := dbtest.User(t, e.pool)
+	diretor := auth.WithIdentity(context.Background(), auth.Identity{Subject: "dir", UserID: diretorID})
+	minAlcada := 10000.0
+	if _, err := fl.SalvarDefinicao(context.Background(), fluxo.Definicao{
+		Tipo:  domain.TipoFluxoRequisicao,
+		Nome:  "Alçada de Compras",
+		Ativo: true,
+		Etapas: []fluxo.Etapa{
+			{Nome: "Gestor", AprovadorTipo: fluxo.AprovadorPerfilUnidade, AprovadorRef: "compras:aprovar"},
+			{Nome: "Diretoria", AprovadorTipo: fluxo.AprovadorUsuario, AprovadorRef: diretorID.String(), AlcadaValorMin: &minAlcada},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = e.pool.Exec(context.Background(), `UPDATE public.fluxo_definicoes SET ativo = false WHERE tipo = $1`, domain.TipoFluxoRequisicao)
+	})
+
+	// Valor abaixo da alçada (5.000): 1 aprovação conclui.
+	baixa, err := s.CriarRequisicao(solCtx, domain.Requisicao{EntidadeID: e.ent, PerfilContratacao: "privado", Objeto: "baixa", ValorEstimado: 5000})
+	if err != nil || baixa.FluxoInstanciaID == nil {
+		t.Fatalf("baixa com fluxo: %+v %v", baixa, err)
+	}
+	if ap, err := s.DecidirRequisicao(chefeCtx, baixa.ID, "aprovada"); err != nil || ap.Status != "aprovada" {
+		t.Fatalf("baixa aprovada em 1 etapa: %+v %v", ap, err)
+	}
+
+	// Valor acima da alçada (25.000): exige etapa 1 (chefe) e etapa 2 (diretor).
+	alta, err := s.CriarRequisicao(solCtx, domain.Requisicao{EntidadeID: e.ent, PerfilContratacao: "privado", Objeto: "alta", ValorEstimado: 25000})
+	if err != nil || alta.FluxoInstanciaID == nil {
+		t.Fatalf("alta com fluxo: %+v %v", alta, err)
+	}
+	etapa1, err := s.DecidirRequisicao(chefeCtx, alta.ID, "aprovada")
+	if err != nil || etapa1.Status != "em_aprovacao" {
+		t.Fatalf("etapa 1 deveria manter em_aprovacao: %+v %v", etapa1, err)
+	}
+	if _, err := s.DecidirRequisicao(chefeCtx, alta.ID, "aprovada"); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("chefe não autorizado na etapa 2: %v", err)
+	}
+	etapa2, err := s.DecidirRequisicao(diretor, alta.ID, "aprovada")
+	if err != nil || etapa2.Status != "aprovada" {
+		t.Fatalf("etapa 2 pelo diretor deveria aprovar: %+v %v", etapa2, err)
+	}
+
+	// Recusa em fluxo sem justificativa usa texto padrão e recusa a requisição.
+	recReq, err := s.CriarRequisicao(solCtx, domain.Requisicao{EntidadeID: e.ent, PerfilContratacao: "privado", Objeto: "rec", ValorEstimado: 25000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec, err := s.DecidirRequisicao(chefeCtx, recReq.ID, "recusada", ""); err != nil || rec.Status != "recusada" {
+		t.Fatalf("recusa com fluxo: %+v %v", rec, err)
+	}
+
+	// Erros de banco e fluxo encerrado propagam corretamente.
+	boom := errors.New("falha fluxo")
+	sErr := e.real().WithFluxo(fluxoStub{
+		iniciarFn: func(context.Context, database.DBTX, fluxo.IniciarPedido) (fluxo.Instancia, error) {
+			return fluxo.Instancia{}, boom
+		},
+	})
+	if _, err := sErr.CriarRequisicao(solCtx, domain.Requisicao{EntidadeID: e.ent, PerfilContratacao: "privado", Objeto: "err", ValorEstimado: 100}); !errors.Is(err, boom) {
+		t.Fatalf("erro em Iniciar deveria propagar: %v", err)
+	}
+	// Falha em VincularFluxoRequisicao propaga.
+	fr := &faultRepo{inner: infrastructure.NewRepository(), failAt: 2}
+	sLinkErr := e.svc(fr).WithFluxo(fl)
+	if _, err := sLinkErr.CriarRequisicao(solCtx, domain.Requisicao{EntidadeID: e.ent, PerfilContratacao: "privado", Objeto: "link", ValorEstimado: 100}); err == nil {
+		t.Fatal("falha ao vincular fluxo deveria propagar")
+	}
+	// ErrEncerrado -> ErrConflict; outro erro -> propaga.
+	pend, err := s.CriarRequisicao(solCtx, domain.Requisicao{EntidadeID: e.ent, PerfilContratacao: "privado", Objeto: "enc", ValorEstimado: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sEnc := e.real().WithFluxo(fluxoStub{
+		decidirFn: func(context.Context, database.DBTX, uuid.UUID, uuid.UUID, string, string) (fluxo.Instancia, error) {
+			return fluxo.Instancia{}, fluxo.ErrEncerrado
+		},
+	})
+	if _, err := sEnc.DecidirRequisicao(chefeCtx, pend.ID, "aprovada"); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("ErrEncerrado deveria virar ErrConflict: %v", err)
+	}
+	sBoom := e.real().WithFluxo(fluxoStub{
+		decidirFn: func(context.Context, database.DBTX, uuid.UUID, uuid.UUID, string, string) (fluxo.Instancia, error) {
+			return fluxo.Instancia{}, boom
+		},
+	})
+	if _, err := sBoom.DecidirRequisicao(chefeCtx, pend.ID, "aprovada"); !errors.Is(err, boom) {
+		t.Fatalf("erro inesperado em Decidir deveria propagar: %v", err)
 	}
 }

@@ -60,7 +60,8 @@ type RequisicaoRequest struct {
 }
 
 type DecidirRequisicaoRequest struct {
-	Status string `json:"status" validate:"required,oneof=aprovada recusada cancelada"`
+	Status        string `json:"status" validate:"required,oneof=aprovada recusada cancelada"`
+	Justificativa string `json:"justificativa" validate:"max=500"`
 }
 
 type CotacaoRequest struct {
@@ -127,7 +128,7 @@ func (h *Handlers) DecidirRequisicao(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	out, err := h.svc.DecidirRequisicao(r.Context(), id, req.Status)
+	out, err := h.svc.DecidirRequisicao(r.Context(), id, req.Status, req.Justificativa)
 	if err != nil {
 		h.fail(w, r, err)
 		return

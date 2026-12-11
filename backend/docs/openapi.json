@@ -5882,6 +5882,10 @@
       },
       "ComprasDecidirRequisicaoRequest": {
         "properties": {
+          "justificativa": {
+            "maxLength": 500,
+            "type": "string"
+          },
           "status": {
             "enum": [
               "aprovada",

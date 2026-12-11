@@ -4276,6 +4276,9 @@ components:
             x-projeto-nova-generated: true
         ComprasDecidirRequisicaoRequest:
             properties:
+                justificativa:
+                    maxLength: 500
+                    type: string
                 status:
                     enum:
                         - aprovada

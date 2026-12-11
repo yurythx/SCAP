@@ -7,6 +7,7 @@ import (
 	"github.com/yurythx/scap/internal/modules/compras/application"
 	"github.com/yurythx/scap/internal/modules/compras/infrastructure"
 	"github.com/yurythx/scap/internal/modules/compras/transport"
+	"github.com/yurythx/scap/internal/platform/fluxo"
 	"github.com/yurythx/scap/internal/platform/kernel"
 	"github.com/yurythx/scap/internal/platform/modkit"
 )
@@ -20,7 +21,8 @@ type Module struct {
 }
 
 func New(deps modkit.Deps) *Module {
-	svc := application.NewService(deps.Pool, infrastructure.NewRepository(), deps.Outbox)
+	svc := application.NewService(deps.Pool, infrastructure.NewRepository(), deps.Outbox).
+		WithFluxo(fluxo.NewStore(deps.Pool))
 	return &Module{deps: deps, service: svc, handlers: transport.NewHandlers(svc, deps.Logger)}
 }
 
