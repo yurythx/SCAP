@@ -173,3 +173,12 @@ func (fr *faultRepo) LookupOrdemEntidade(ctx context.Context, db database.DBTX, 
 	defer fr.post(ctx, db)
 	return fr.inner.LookupOrdemEntidade(ctx, db, ordemID)
 }
+
+func (fr *faultRepo) LookupEntidadeRegime(ctx context.Context, db database.DBTX, entidadeID uuid.UUID) (string, error) {
+	if err := fr.hook("LookupEntidadeRegime"); err != nil {
+		var z0 string
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.LookupEntidadeRegime(ctx, db, entidadeID)
+}

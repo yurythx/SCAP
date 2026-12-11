@@ -139,13 +139,31 @@ func (fr *faultRepo) NextNumeroMedicao(ctx context.Context, db database.DBTX, or
 	return fr.inner.NextNumeroMedicao(ctx, db, ordemID)
 }
 
-func (fr *faultRepo) CreateMedicao(ctx context.Context, db database.DBTX, m domain.Medicao, novoStatusOrdem string, novoValorMedido float64) (domain.Medicao, error) {
+func (fr *faultRepo) CreateMedicao(ctx context.Context, db database.DBTX, m domain.Medicao) (domain.Medicao, error) {
 	if err := fr.hook("CreateMedicao"); err != nil {
 		var z0 domain.Medicao
 		return z0, err
 	}
 	defer fr.post(ctx, db)
-	return fr.inner.CreateMedicao(ctx, db, m, novoStatusOrdem, novoValorMedido)
+	return fr.inner.CreateMedicao(ctx, db, m)
+}
+
+func (fr *faultRepo) GetMedicaoForUpdate(ctx context.Context, db database.DBTX, id uuid.UUID) (domain.Medicao, error) {
+	if err := fr.hook("GetMedicaoForUpdate"); err != nil {
+		var z0 domain.Medicao
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.GetMedicaoForUpdate(ctx, db, id)
+}
+
+func (fr *faultRepo) AtestarMedicao(ctx context.Context, db database.DBTX, id uuid.UUID, status string, atestadorID uuid.UUID, ordemID uuid.UUID, novoStatusOrdem string, novoValorMedido float64) (domain.Medicao, error) {
+	if err := fr.hook("AtestarMedicao"); err != nil {
+		var z0 domain.Medicao
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.AtestarMedicao(ctx, db, id, status, atestadorID, ordemID, novoStatusOrdem, novoValorMedido)
 }
 
 func (fr *faultRepo) ListMedicoes(ctx context.Context, db database.DBTX, ordemID *uuid.UUID) ([]domain.Medicao, error) {
@@ -155,6 +173,15 @@ func (fr *faultRepo) ListMedicoes(ctx context.Context, db database.DBTX, ordemID
 	}
 	defer fr.post(ctx, db)
 	return fr.inner.ListMedicoes(ctx, db, ordemID)
+}
+
+func (fr *faultRepo) CountCotacoes(ctx context.Context, db database.DBTX, reqID uuid.UUID) (int, error) {
+	if err := fr.hook("CountCotacoes"); err != nil {
+		var z0 int
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.CountCotacoes(ctx, db, reqID)
 }
 
 func (fr *faultRepo) CotacaoDoFornecedor(ctx context.Context, db database.DBTX, reqID uuid.UUID, fornID uuid.UUID) (uuid.UUID, float64, error) {

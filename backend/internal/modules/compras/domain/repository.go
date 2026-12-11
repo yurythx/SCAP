@@ -22,8 +22,11 @@ type Repository interface {
 	GetOrdemForUpdate(ctx context.Context, db database.DBTX, id uuid.UUID) (OrdemFornecimento, error)
 	ListOrdens(ctx context.Context, db database.DBTX) ([]OrdemFornecimento, error)
 	NextNumeroMedicao(ctx context.Context, db database.DBTX, ordemID uuid.UUID) (int, error)
-	CreateMedicao(ctx context.Context, db database.DBTX, m Medicao, novoStatusOrdem string, novoValorMedido float64) (Medicao, error)
+	CreateMedicao(ctx context.Context, db database.DBTX, m Medicao) (Medicao, error)
+	GetMedicaoForUpdate(ctx context.Context, db database.DBTX, id uuid.UUID) (Medicao, error)
+	AtestarMedicao(ctx context.Context, db database.DBTX, id uuid.UUID, status string, atestadorID uuid.UUID, ordemID uuid.UUID, novoStatusOrdem string, novoValorMedido float64) (Medicao, error)
 	ListMedicoes(ctx context.Context, db database.DBTX, ordemID *uuid.UUID) ([]Medicao, error)
+	CountCotacoes(ctx context.Context, db database.DBTX, reqID uuid.UUID) (int, error)
 	CotacaoDoFornecedor(ctx context.Context, db database.DBTX, reqID, fornID uuid.UUID) (uuid.UUID, float64, error)
 	OutraVencedora(ctx context.Context, db database.DBTX, reqID, fornID uuid.UUID) (bool, error)
 	MarcarVencedora(ctx context.Context, db database.DBTX, cotacaoID uuid.UUID) error

@@ -7,10 +7,14 @@ import (
 	"github.com/google/uuid"
 )
 
+// LimiteDispensaPesquisa é o limite de dispensa por valor (art. 75, II da
+// Lei 14.133/2021) acima do qual perfis públicos exigem pesquisa com ≥ 3 cotações.
+const LimiteDispensaPesquisa = 59906.02
+
 var (
 	ErrNotFound  = errors.New("registro de compras não encontrado")
 	ErrConflict  = errors.New("transição de estado inválida ou conflito em compras")
-	ErrForbidden = errors.New("segregação de funções: solicitante não pode aprovar a própria requisição")
+	ErrForbidden = errors.New("segregação de funções: solicitante não pode aprovar a própria requisição ou atestar a própria medição")
 	ErrInvalid   = errors.New("dados de compras inválidos")
 )
 
@@ -56,12 +60,16 @@ type OrdemFornecimento struct {
 }
 
 type Medicao struct {
-	ID            uuid.UUID `json:"id"`
-	OrdemID       uuid.UUID `json:"ordem_id"`
-	NumeroMedicao int       `json:"numero_medicao"`
-	DataMedicao   string    `json:"data_medicao"`
-	ValorMedido   float64   `json:"valor_medido"`
-	NotaFiscal    string    `json:"nota_fiscal,omitempty"`
-	Observacao    string    `json:"observacao,omitempty"`
-	CreatedAt     time.Time `json:"created_at"`
+	ID            uuid.UUID  `json:"id"`
+	OrdemID       uuid.UUID  `json:"ordem_id"`
+	NumeroMedicao int        `json:"numero_medicao"`
+	DataMedicao   string     `json:"data_medicao"`
+	ValorMedido   float64    `json:"valor_medido"`
+	NotaFiscal    string     `json:"nota_fiscal,omitempty"`
+	Observacao    string     `json:"observacao,omitempty"`
+	Status        string     `json:"status"`
+	RegistradorID *uuid.UUID `json:"registrador_id,omitempty"`
+	AtestadorID   *uuid.UUID `json:"atestador_id,omitempty"`
+	AtestadaEm    *time.Time `json:"atestada_em,omitempty"`
+	CreatedAt     time.Time  `json:"created_at"`
 }

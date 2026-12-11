@@ -50,7 +50,11 @@ func (e *env) conta(saldo float64) domain.ContaBancaria {
 func (e *env) titulo(tipo string, valor float64) domain.Titulo {
 	e.t.Helper()
 	p := dbtest.Pessoa(e.t, e.pool)
-	tt, err := e.real().CriarTitulo(e.ctx, domain.Titulo{EntidadeID: e.ent, PessoaID: &p, Origem: "manual", Tipo: tipo, Descricao: "x", ValorOriginal: valor, DataEmissao: "2026-01-10", DataVencimento: "2026-02-10"})
+	empenho := ""
+	if tipo == "pagar" {
+		empenho = "NE-2026-0001"
+	}
+	tt, err := e.real().CriarTitulo(e.ctx, domain.Titulo{EntidadeID: e.ent, PessoaID: &p, Origem: "manual", Tipo: tipo, NumeroEmpenho: empenho, Descricao: "x", ValorOriginal: valor, DataEmissao: "2026-01-10", DataVencimento: "2026-02-10"})
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -188,6 +192,22 @@ func TestBaixas(t *testing.T) {
 	}
 	if err := baixar(pagar.ID, conta.ID, 10); err != nil {
 		t.Fatalf("saldo 15 após receber paga 10: %v", err)
+	}
+	// B5 (Lei 4.320/64 arts. 60-64): entidade sob administracao_direta exige numero_empenho.
+	p := dbtest.Pessoa(t, e.pool)
+	semEmpenho, err := s.CriarTitulo(e.ctx, domain.Titulo{EntidadeID: e.ent, PessoaID: &p, Origem: "manual", Tipo: "pagar", Descricao: "sem ne", ValorOriginal: 2, DataEmissao: "2026-01-10", DataVencimento: "2026-02-10"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := baixar(semEmpenho.ID, conta.ID, 2); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatalf("administracao_direta sem empenho deveria falhar: %v", err)
+	}
+	// Sob regime empresa_estatal, pagamento societário dispensa empenho prévio.
+	if _, err := e.pool.Exec(e.ctx, `UPDATE entidades SET regime = 'empresa_estatal' WHERE id = $1`, e.ent); err != nil {
+		t.Fatal(err)
+	}
+	if err := baixar(semEmpenho.ID, conta.ID, 2); err != nil {
+		t.Fatalf("empresa_estatal sem empenho deveria baixar: %v", err)
 	}
 }
 

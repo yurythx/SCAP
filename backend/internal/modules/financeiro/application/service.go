@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -129,6 +130,17 @@ func (s *Service) BaixarTitulo(ctx context.Context, b domain.Baixa) (domain.Baix
 		}
 		var novoSaldo float64
 		if tit.Tipo == "pagar" {
+			// Efeito real de entidades.regime (B5, Lei 4.320/64 arts. 60-64):
+			// administração direta e autarquia/fundação exigem número de empenho
+			// prévio antes do pagamento; empresas estatais e organizações privadas
+			// operam em regime societário sem empenho obrigatório.
+			regime, err := s.repo.LookupEntidadeRegime(ctx, tx, tit.EntidadeID)
+			if err != nil {
+				return err
+			}
+			if (regime == "administracao_direta" || regime == "autarquia_fundacao") && strings.TrimSpace(tit.NumeroEmpenho) == "" {
+				return fmt.Errorf("%w: entidade sob regime %s exige número de empenho prévio para pagamento", domain.ErrInvalid, regime)
+			}
 			if conta.SaldoAtual < b.Valor {
 				return domain.ErrInvalid
 			}

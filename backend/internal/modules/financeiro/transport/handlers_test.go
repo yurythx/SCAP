@@ -102,7 +102,7 @@ func TestRotas(t *testing.T) {
 	dup := `{"codigo":"U-` + uuid.NewString()[:8] + `","nome":"x","tipo":"ativo","natureza":"devedora"}`
 	pedir(r, "POST", "/financeiro/plano-contas", dup)
 	espera(409, pedir(r, "POST", "/financeiro/plano-contas", dup), "plano duplicado")
-	tit := pedir(r, "POST", "/financeiro/titulos", `{"entidade_id":"`+ent+`","pessoa_id":"`+pes+`","tipo":"pagar","descricao":"x","valor_original":10,"data_emissao":"2026-01-10","data_vencimento":"2026-02-10"}`)
+	tit := pedir(r, "POST", "/financeiro/titulos", `{"entidade_id":"`+ent+`","pessoa_id":"`+pes+`","tipo":"pagar","numero_empenho":"NE-2026-01","descricao":"x","valor_original":10,"data_emissao":"2026-01-10","data_vencimento":"2026-02-10"}`)
 	espera(201, tit, "título")
 	espera(422, pedir(r, "POST", "/financeiro/titulos", `{"entidade_id":"`+ent+`","pessoa_id":"`+uuid.NewString()+`","tipo":"pagar","descricao":"x","valor_original":10,"data_emissao":"2026-01-10","data_vencimento":"2026-02-10"}`), "título sem pessoa")
 	espera(422, pedir(r, "POST", "/financeiro/titulos/x/baixar", `{}`), "baixar id")

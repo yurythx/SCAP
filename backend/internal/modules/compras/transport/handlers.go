@@ -42,6 +42,7 @@ func RegisterRoutes(r chi.Router, h *Handlers, logger *slog.Logger) {
 		r.With(gerir).Post("/ordens", h.EmitirOrdem)
 		r.With(ler).Get("/medicoes", h.ListMedicoes)
 		r.With(gerir).Post("/medicoes", h.RegistrarMedicao)
+		r.With(aprovar).Post("/medicoes/{id}/atestar", h.AtestarMedicao)
 	})
 }
 
@@ -83,6 +84,10 @@ type MedicaoRequest struct {
 	ValorMedido float64   `json:"valor_medido" validate:"required,gt=0"`
 	NotaFiscal  string    `json:"nota_fiscal" validate:"max=60"`
 	Observacao  string    `json:"observacao" validate:"max=500"`
+}
+
+type AtestarMedicaoRequest struct {
+	Status string `json:"status" validate:"required,oneof=aprovada recusada"`
 }
 
 func (h *Handlers) ListRequisicoes(w http.ResponseWriter, r *http.Request) {
@@ -224,4 +229,23 @@ func (h *Handlers) RegistrarMedicao(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httputil.WriteCreated(w, out)
+}
+
+func (h *Handlers) AtestarMedicao(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		h.fail(w, r, domain.ErrInvalid)
+		return
+	}
+	var req AtestarMedicaoRequest
+	if err := httputil.Bind(w, r, &req); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	out, err := h.svc.AtestarMedicao(r.Context(), id, req.Status)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteOK(w, out)
 }

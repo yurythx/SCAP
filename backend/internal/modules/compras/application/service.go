@@ -168,6 +168,18 @@ func (s *Service) EmitirOrdem(ctx context.Context, o domain.OrdemFornecimento) (
 		if req.Status != "aprovada" {
 			return domain.ErrConflict
 		}
+		// Efeito real de perfil_contratacao (B5): regimes públicos acima do
+		// limite de dispensa (art. 75, II da Lei 14.133) exigem pesquisa de
+		// preços com no mínimo 3 cotações registradas.
+		if (req.PerfilContratacao == "lei_14133" || req.PerfilContratacao == "lei_13303") && req.ValorEstimado > domain.LimiteDispensaPesquisa {
+			n, err := s.repo.CountCotacoes(ctx, tx, req.ID)
+			if err != nil {
+				return err
+			}
+			if n < 3 {
+				return fmt.Errorf("%w: perfil %s acima de R$ %.2f exige pesquisa com no mínimo 3 cotações", domain.ErrInvalid, req.PerfilContratacao, domain.LimiteDispensaPesquisa)
+			}
+		}
 		// 2ª auditoria, A3: a ordem nasce da cotação vencedora e não passa
 		// do valor aprovado. Fornecedor sem cotação, valor acima da cotação
 		// ou soma acima do aprovado são recusados; acréscimo exige nova
@@ -222,6 +234,11 @@ func (s *Service) RegistrarMedicao(ctx context.Context, m domain.Medicao) (domai
 	if m.ValorMedido <= 0 {
 		return domain.Medicao{}, domain.ErrInvalid
 	}
+	ator := actorIDFrom(ctx)
+	if ator == uuid.Nil {
+		return domain.Medicao{}, domain.ErrForbidden
+	}
+	m.RegistradorID = &ator
 	var out domain.Medicao
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
 		ord, err := s.repo.GetOrdemForUpdate(ctx, tx, m.OrdemID)
@@ -240,16 +257,72 @@ func (s *Service) RegistrarMedicao(ctx context.Context, m domain.Medicao) (domai
 			return err
 		}
 		m.NumeroMedicao = num
-		novoStatus := "em_execucao"
-		if novoAcumulado == ord.ValorTotal {
-			novoStatus = "concluida"
-		}
-		out, err = s.repo.CreateMedicao(ctx, tx, m, novoStatus, novoAcumulado)
+		out, err = s.repo.CreateMedicao(ctx, tx, m)
 		if err != nil {
 			return err
 		}
-		if err := audit.NewWriter(tx).Record(ctx, audit.Meta(ctx, "compras.medicao.registrada", "compras_medicao", out.ID.String(), nil, map[string]any{"valor": out.ValorMedido, "nf": out.NotaFiscal})); err != nil {
+		return audit.NewWriter(tx).Record(ctx, audit.Meta(ctx, "compras.medicao.registrada", "compras_medicao", out.ID.String(), nil, map[string]any{"valor": out.ValorMedido, "nf": out.NotaFiscal, "status": out.Status}))
+	})
+	return out, err
+}
+
+// AtestarMedicao implementa o atesto do fiscal do contrato (art. 117 da
+// Lei 14.133/2021): quem registrou a medição não pode atestá-la. Somente
+// após o atesto aprovado o saldo da ordem é consumido e o evento
+// compras.medicao.aprovada é publicado para o Financeiro gerar o título.
+func (s *Service) AtestarMedicao(ctx context.Context, id uuid.UUID, status string) (domain.Medicao, error) {
+	if status != "aprovada" && status != "recusada" {
+		return domain.Medicao{}, domain.ErrInvalid
+	}
+	ator := actorIDFrom(ctx)
+	if ator == uuid.Nil {
+		return domain.Medicao{}, domain.ErrForbidden
+	}
+	var out domain.Medicao
+	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		med, err := s.repo.GetMedicaoForUpdate(ctx, tx, id)
+		if err != nil {
 			return err
+		}
+		if med.Status != "aguardando_atesto" {
+			return domain.ErrConflict
+		}
+		if med.RegistradorID != nil && *med.RegistradorID == ator {
+			return domain.ErrForbidden
+		}
+		var ord domain.OrdemFornecimento
+		var novoStatusOrdem string
+		var novoAcumulado float64
+		if status == "aprovada" {
+			ord, err = s.repo.GetOrdemForUpdate(ctx, tx, med.OrdemID)
+			if err != nil {
+				return err
+			}
+			if ord.Status == "concluida" || ord.Status == "cancelada" {
+				return domain.ErrConflict
+			}
+			novoAcumulado = math.Round((ord.ValorMedido+med.ValorMedido)*100) / 100
+			if novoAcumulado > ord.ValorTotal {
+				return domain.ErrInvalid
+			}
+			novoStatusOrdem = "em_execucao"
+			if novoAcumulado == ord.ValorTotal {
+				novoStatusOrdem = "concluida"
+			}
+		}
+		out, err = s.repo.AtestarMedicao(ctx, tx, id, status, ator, med.OrdemID, novoStatusOrdem, novoAcumulado)
+		if err != nil {
+			return err
+		}
+		acao := "compras.medicao.recusada"
+		if status == "aprovada" {
+			acao = "compras.medicao.atestada"
+		}
+		if err := audit.NewWriter(tx).Record(ctx, audit.Meta(ctx, acao, "compras_medicao", out.ID.String(), nil, map[string]any{"status": out.Status, "valor": out.ValorMedido})); err != nil {
+			return err
+		}
+		if status != "aprovada" {
+			return nil
 		}
 		return s.outbox.Write(ctx, tx, "compras.medicao.aprovada", "compras_medicao", out.ID.String(), uuid.Nil, map[string]any{
 			"medicao_id":           out.ID.String(),

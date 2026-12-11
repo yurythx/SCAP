@@ -165,27 +165,53 @@ func (r *Repository) NextNumeroMedicao(ctx context.Context, db database.DBTX, or
 	return n, mapErr(err)
 }
 
-func (r *Repository) CreateMedicao(ctx context.Context, db database.DBTX, m domain.Medicao, novoStatusOrdem string, novoValorMedido float64) (domain.Medicao, error) {
+func (r *Repository) CreateMedicao(ctx context.Context, db database.DBTX, m domain.Medicao) (domain.Medicao, error) {
 	err := db.QueryRow(ctx, `
-		INSERT INTO compras_medicoes (ordem_id, numero_medicao, data_medicao, valor_medido, nota_fiscal, observacao)
-		VALUES ($1, $2, $3::date, $4, $5, $6)
-		RETURNING id, ordem_id, numero_medicao, to_char(data_medicao, 'YYYY-MM-DD'), valor_medido, nota_fiscal, observacao, created_at`,
-		m.OrdemID, m.NumeroMedicao, m.DataMedicao, m.ValorMedido, m.NotaFiscal, m.Observacao,
-	).Scan(&m.ID, &m.OrdemID, &m.NumeroMedicao, &m.DataMedicao, &m.ValorMedido, &m.NotaFiscal, &m.Observacao, &m.CreatedAt)
+		INSERT INTO compras_medicoes (ordem_id, numero_medicao, data_medicao, valor_medido, nota_fiscal, observacao, status, registrador_id)
+		VALUES ($1, $2, $3::date, $4, $5, $6, 'aguardando_atesto', $7)
+		RETURNING id, ordem_id, numero_medicao, to_char(data_medicao, 'YYYY-MM-DD'), valor_medido, nota_fiscal, observacao, status, registrador_id, atestador_id, atestada_em, created_at`,
+		m.OrdemID, m.NumeroMedicao, m.DataMedicao, m.ValorMedido, m.NotaFiscal, m.Observacao, m.RegistradorID,
+	).Scan(&m.ID, &m.OrdemID, &m.NumeroMedicao, &m.DataMedicao, &m.ValorMedido, &m.NotaFiscal, &m.Observacao, &m.Status, &m.RegistradorID, &m.AtestadorID, &m.AtestadaEm, &m.CreatedAt)
+	return m, mapErr(err)
+}
+
+func (r *Repository) GetMedicaoForUpdate(ctx context.Context, db database.DBTX, id uuid.UUID) (domain.Medicao, error) {
+	var m domain.Medicao
+	err := db.QueryRow(ctx, `
+		SELECT id, ordem_id, numero_medicao, to_char(data_medicao, 'YYYY-MM-DD'), valor_medido, nota_fiscal, observacao, status, registrador_id, atestador_id, atestada_em, created_at
+		FROM compras_medicoes WHERE id = $1 FOR UPDATE`, id,
+	).Scan(&m.ID, &m.OrdemID, &m.NumeroMedicao, &m.DataMedicao, &m.ValorMedido, &m.NotaFiscal, &m.Observacao, &m.Status, &m.RegistradorID, &m.AtestadorID, &m.AtestadaEm, &m.CreatedAt)
+	return m, mapErr(err)
+}
+
+func (r *Repository) AtestarMedicao(ctx context.Context, db database.DBTX, id uuid.UUID, status string, atestadorID uuid.UUID, ordemID uuid.UUID, novoStatusOrdem string, novoValorMedido float64) (domain.Medicao, error) {
+	var m domain.Medicao
+	err := db.QueryRow(ctx, `
+		UPDATE compras_medicoes
+		SET status = $2, atestador_id = $3, atestada_em = now()
+		WHERE id = $1 AND status = 'aguardando_atesto'
+		RETURNING id, ordem_id, numero_medicao, to_char(data_medicao, 'YYYY-MM-DD'), valor_medido, nota_fiscal, observacao, status, registrador_id, atestador_id, atestada_em, created_at`,
+		id, status, atestadorID,
+	).Scan(&m.ID, &m.OrdemID, &m.NumeroMedicao, &m.DataMedicao, &m.ValorMedido, &m.NotaFiscal, &m.Observacao, &m.Status, &m.RegistradorID, &m.AtestadorID, &m.AtestadaEm, &m.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Medicao{}, domain.ErrConflict
+	}
 	if err != nil {
 		return m, mapErr(err)
 	}
-	if novoStatusOrdem == "concluida" {
-		_, err = db.Exec(ctx, `UPDATE compras_ordens SET valor_medido = $2, status = 'concluida', concluida_em = now(), updated_at = now() WHERE id = $1`, m.OrdemID, novoValorMedido)
-	} else {
-		_, err = db.Exec(ctx, `UPDATE compras_ordens SET valor_medido = $2, status = 'em_execucao', updated_at = now() WHERE id = $1`, m.OrdemID, novoValorMedido)
+	if status == "aprovada" {
+		if novoStatusOrdem == "concluida" {
+			_, err = db.Exec(ctx, `UPDATE compras_ordens SET valor_medido = $2, status = 'concluida', concluida_em = now(), updated_at = now() WHERE id = $1`, ordemID, novoValorMedido)
+		} else {
+			_, err = db.Exec(ctx, `UPDATE compras_ordens SET valor_medido = $2, status = 'em_execucao', updated_at = now() WHERE id = $1`, ordemID, novoValorMedido)
+		}
 	}
 	return m, mapErr(err)
 }
 
 func (r *Repository) ListMedicoes(ctx context.Context, db database.DBTX, ordemID *uuid.UUID) ([]domain.Medicao, error) {
 	rows, err := db.Query(ctx, `
-		SELECT id, ordem_id, numero_medicao, to_char(data_medicao, 'YYYY-MM-DD'), valor_medido, nota_fiscal, observacao, created_at
+		SELECT id, ordem_id, numero_medicao, to_char(data_medicao, 'YYYY-MM-DD'), valor_medido, nota_fiscal, observacao, status, registrador_id, atestador_id, atestada_em, created_at
 		FROM compras_medicoes
 		WHERE ($1::uuid IS NULL OR ordem_id = $1)
 		ORDER BY created_at DESC LIMIT 200`, ordemID)
@@ -196,12 +222,19 @@ func (r *Repository) ListMedicoes(ctx context.Context, db database.DBTX, ordemID
 	out := []domain.Medicao{}
 	for rows.Next() {
 		var m domain.Medicao
-		if err := rows.Scan(&m.ID, &m.OrdemID, &m.NumeroMedicao, &m.DataMedicao, &m.ValorMedido, &m.NotaFiscal, &m.Observacao, &m.CreatedAt); err != nil {
+		if err := rows.Scan(&m.ID, &m.OrdemID, &m.NumeroMedicao, &m.DataMedicao, &m.ValorMedido, &m.NotaFiscal, &m.Observacao, &m.Status, &m.RegistradorID, &m.AtestadorID, &m.AtestadaEm, &m.CreatedAt); err != nil {
 			return nil, mapErr(err)
 		}
 		out = append(out, m)
 	}
 	return out, mapErr(rows.Err())
+}
+
+// CountCotacoes conta as cotações registradas para a requisição (pesquisa de preços).
+func (r *Repository) CountCotacoes(ctx context.Context, db database.DBTX, reqID uuid.UUID) (int, error) {
+	var n int
+	err := db.QueryRow(ctx, `SELECT COUNT(*) FROM compras_cotacoes WHERE requisicao_id = $1`, reqID).Scan(&n)
+	return n, mapErr(err)
 }
 
 // CotacaoDoFornecedor devolve a menor cotação do fornecedor na requisição

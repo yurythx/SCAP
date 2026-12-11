@@ -2678,6 +2678,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/compras/medicoes/{id}/atestar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compras e Licitações — Executar ação /compras/medicoes/{id}/atestar
+         * @description Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+         */
+        post: operations["postComprasMedicoesIdAtestar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/compras/ordens": {
         parameters: {
             query?: never;
@@ -10780,6 +10800,10 @@ export interface components {
             unidade_id?: string | null;
             usuario?: string;
         };
+        ComprasAtestarMedicaoRequest: {
+            /** @enum {string} */
+            status: "aprovada" | "recusada";
+        };
         ComprasCotacao: {
             /** Format: date-time */
             created_at: string;
@@ -10810,6 +10834,10 @@ export interface components {
         };
         ComprasMedicao: {
             /** Format: date-time */
+            atestada_em?: string;
+            /** Format: uuid */
+            atestador_id?: string;
+            /** Format: date-time */
             created_at: string;
             data_medicao: string;
             /** Format: uuid */
@@ -10819,6 +10847,9 @@ export interface components {
             observacao?: string;
             /** Format: uuid */
             ordem_id: string;
+            /** Format: uuid */
+            registrador_id?: string;
+            status: string;
             valor_medido: number;
         };
         ComprasMedicaoRequest: {
@@ -11688,6 +11719,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             numero_documento?: string;
+            numero_empenho?: string;
             origem: string;
             /** Format: uuid */
             pessoa_id: string | null;
@@ -11707,6 +11739,7 @@ export interface components {
             /** Format: uuid */
             entidade_id: string;
             numero_documento?: string;
+            numero_empenho?: string;
             /** Format: uuid */
             pessoa_id: string;
             /** @enum {string} */
@@ -20854,6 +20887,45 @@ export interface operations {
         responses: {
             /** @description Sucesso — payload em `data`. */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["ComprasMedicao"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ModuleDisabledOrNotFound"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    postComprasMedicoesIdAtestar: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Chave única por operação lógica (recomenda-se um UUID gerado no cliente), escopada ao usuário autenticado. Reenviar a mesma requisição com a mesma chave reproduz a resposta original em vez de reexecutar a operação — ver a nota de Idempotência na descrição geral da API.
+                 * @example 3f2b9e0a-6d34-4e77-9c3e-2b6f8e6b6a3d
+                 */
+                "X-Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComprasAtestarMedicaoRequest"];
+            };
+        };
+        responses: {
+            /** @description Sucesso — payload em `data`. */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

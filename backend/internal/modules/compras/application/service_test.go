@@ -112,6 +112,17 @@ func TestFalhaDoRepositorioPropaga(t *testing.T) {
 				return err
 			}
 		},
+		"EmitirPublicoPesquisa": func() op {
+			r := e.req(70000, true)
+			f1, f2, f3 := dbtest.Pessoa(t, e.pool), dbtest.Pessoa(t, e.pool), dbtest.Pessoa(t, e.pool)
+			e.cot(r.ID, f1, 70000)
+			e.cot(r.ID, f2, 68000)
+			e.cot(r.ID, f3, 65000)
+			return func(s *application.Service) error {
+				_, err := s.EmitirOrdem(e.chefe, domain.OrdemFornecimento{RequisicaoID: r.ID, FornecedorPessoaID: f3, ValorTotal: 65000})
+				return err
+			}
+		},
 		"ListMedicoes": func() op {
 			return func(s *application.Service) error { _, err := s.ListMedicoes(e.chefe, nil); return err }
 		},
@@ -119,6 +130,28 @@ func TestFalhaDoRepositorioPropaga(t *testing.T) {
 			o := e.ordem(10)
 			return func(s *application.Service) error {
 				_, err := s.RegistrarMedicao(e.chefe, domain.Medicao{OrdemID: o.ID, DataMedicao: "2026-01-10", ValorMedido: 4})
+				return err
+			}
+		},
+		"AtestarMedicao": func() op {
+			o := e.ordem(10)
+			m, err := e.real().RegistrarMedicao(e.solicitante, domain.Medicao{OrdemID: o.ID, DataMedicao: "2026-01-10", ValorMedido: 4})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return func(s *application.Service) error {
+				_, err := s.AtestarMedicao(e.chefe, m.ID, "aprovada")
+				return err
+			}
+		},
+		"RecusarMedicao": func() op {
+			o := e.ordem(10)
+			m, err := e.real().RegistrarMedicao(e.solicitante, domain.Medicao{OrdemID: o.ID, DataMedicao: "2026-01-10", ValorMedido: 4})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return func(s *application.Service) error {
+				_, err := s.AtestarMedicao(e.chefe, m.ID, "recusada")
 				return err
 			}
 		},
@@ -216,33 +249,95 @@ func TestOrdemNasceDaCotacaoVencedora(t *testing.T) {
 	if err := emitir(r.ID, f2, 50); !errors.Is(err, domain.ErrInvalid) {
 		t.Fatal("soma acima do aprovado")
 	}
+	// B5: perfil público acima do limite de dispensa (59.906,02) exige >= 3 cotações.
+	rPub := e.req(70000, true)
+	fp1, fp2, fp3 := dbtest.Pessoa(t, e.pool), dbtest.Pessoa(t, e.pool), dbtest.Pessoa(t, e.pool)
+	e.cot(rPub.ID, fp1, 69000)
+	e.cot(rPub.ID, fp2, 68000)
+	if err := emitir(rPub.ID, fp2, 68000); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatalf("perfil público com 2 cotações acima do limite deveria falhar: %v", err)
+	}
+	e.cot(rPub.ID, fp3, 67000)
+	if err := emitir(rPub.ID, fp3, 67000); err != nil {
+		t.Fatalf("perfil público com 3 cotações deveria emitir: %v", err)
+	}
+	// Perfil privado acima do limite aceita 1 cotação.
+	rPriv, err := s.CriarRequisicao(e.solicitante, domain.Requisicao{EntidadeID: e.ent, PerfilContratacao: "privado", Objeto: "priv", ValorEstimado: 70000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DecidirRequisicao(e.chefe, rPriv.ID, "aprovada"); err != nil {
+		t.Fatal(err)
+	}
+	fPriv := dbtest.Pessoa(t, e.pool)
+	e.cot(rPriv.ID, fPriv, 70000)
+	if err := emitir(rPriv.ID, fPriv, 70000); err != nil {
+		t.Fatalf("perfil privado com 1 cotação deveria emitir: %v", err)
+	}
 }
 
 func TestMedicoes(t *testing.T) {
 	e := novoEnv(t)
 	s := e.real()
 	o := e.ordem(10)
-	med := func(v float64) error {
-		_, err := s.RegistrarMedicao(e.chefe, domain.Medicao{OrdemID: o.ID, DataMedicao: "2026-01-10", ValorMedido: v})
-		return err
-	}
-	if err := med(0); !errors.Is(err, domain.ErrInvalid) {
+	if _, err := s.RegistrarMedicao(e.solicitante, domain.Medicao{OrdemID: o.ID, DataMedicao: "2026-01-10", ValorMedido: 0}); !errors.Is(err, domain.ErrInvalid) {
 		t.Fatal("valor zero")
 	}
-	if err := med(11); !errors.Is(err, domain.ErrInvalid) {
+	if _, err := s.RegistrarMedicao(context.Background(), domain.Medicao{OrdemID: o.ID, DataMedicao: "2026-01-10", ValorMedido: 1}); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatal("medição sem ator")
+	}
+	if _, err := s.RegistrarMedicao(e.solicitante, domain.Medicao{OrdemID: o.ID, DataMedicao: "2026-01-10", ValorMedido: 11}); !errors.Is(err, domain.ErrInvalid) {
 		t.Fatal("acima do total da ordem")
 	}
-	if err := med(4); err != nil {
+	m1, err := s.RegistrarMedicao(e.solicitante, domain.Medicao{OrdemID: o.ID, DataMedicao: "2026-01-10", ValorMedido: 4})
+	if err != nil || m1.Status != "aguardando_atesto" {
+		t.Fatalf("m1: %+v %v", m1, err)
+	}
+	m2, err := s.RegistrarMedicao(e.solicitante, domain.Medicao{OrdemID: o.ID, DataMedicao: "2026-01-11", ValorMedido: 6})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := med(6); err != nil {
+	m3, err := s.RegistrarMedicao(e.solicitante, domain.Medicao{OrdemID: o.ID, DataMedicao: "2026-01-12", ValorMedido: 8})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := med(1); !errors.Is(err, domain.ErrConflict) {
-		t.Fatal("ordem concluída")
+	// Validações do atesto do fiscal (art. 117, Lei 14.133).
+	if _, err := s.AtestarMedicao(e.chefe, m1.ID, "x"); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatal("status inválido no atesto")
+	}
+	if _, err := s.AtestarMedicao(context.Background(), m1.ID, "aprovada"); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatal("atesto sem ator")
+	}
+	if _, err := s.AtestarMedicao(e.solicitante, m1.ID, "aprovada"); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatal("registrador atestando a própria medição")
+	}
+	if m1At, err := s.AtestarMedicao(e.chefe, m1.ID, "aprovada"); err != nil || m1At.Status != "aprovada" {
+		t.Fatalf("atesto m1: %+v %v", m1At, err)
+	}
+	if _, err := s.AtestarMedicao(e.chefe, m1.ID, "aprovada"); !errors.Is(err, domain.ErrConflict) {
+		t.Fatal("re-atestar medição já aprovada")
+	}
+	// m3 (valor 8) excede o saldo restante da ordem (6) ao tentar atestar.
+	if _, err := s.AtestarMedicao(e.chefe, m3.ID, "aprovada"); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatalf("atesto acima do saldo restante: %v", err)
+	}
+	// Aprova m2 (4 + 6 = 10 -> ordem concluída).
+	if m2At, err := s.AtestarMedicao(e.chefe, m2.ID, "aprovada"); err != nil || m2At.Status != "aprovada" {
+		t.Fatalf("atesto m2: %+v %v", m2At, err)
+	}
+	// Atestar m3 com ordem já concluída devolve conflito.
+	if _, err := s.AtestarMedicao(e.chefe, m3.ID, "aprovada"); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("atesto em ordem concluída: %v", err)
+	}
+	// Recusar m3 é permitido mesmo com ordem concluída.
+	if m3Rec, err := s.AtestarMedicao(e.chefe, m3.ID, "recusada"); err != nil || m3Rec.Status != "recusada" {
+		t.Fatalf("recusa m3: %+v %v", m3Rec, err)
+	}
+	if _, err := s.RegistrarMedicao(e.solicitante, domain.Medicao{OrdemID: o.ID, DataMedicao: "2026-01-13", ValorMedido: 1}); !errors.Is(err, domain.ErrConflict) {
+		t.Fatal("registrar medição em ordem concluída")
 	}
 	l, err := s.ListMedicoes(e.chefe, &o.ID)
-	if err != nil || len(l) != 2 {
+	if err != nil || len(l) != 3 {
 		t.Fatalf("%+v %v", l, err)
 	}
 }

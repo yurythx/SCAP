@@ -74,6 +74,7 @@ type TituloRequest struct {
 	PessoaID        uuid.UUID `json:"pessoa_id" validate:"required"`
 	Tipo            string    `json:"tipo" validate:"required,oneof=pagar receber"`
 	NumeroDocumento string    `json:"numero_documento" validate:"max=60"`
+	NumeroEmpenho   string    `json:"numero_empenho" validate:"max=60"`
 	Descricao       string    `json:"descricao" validate:"required,max=300"`
 	ValorOriginal   float64   `json:"valor_original" validate:"required,gt=0"`
 	DataEmissao     string    `json:"data_emissao" validate:"required,len=10"`
@@ -178,7 +179,7 @@ func (h *Handlers) CriarTitulo(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := h.svc.CriarTitulo(r.Context(), domain.Titulo{
 		EntidadeID: req.EntidadeID, PessoaID: &req.PessoaID, Origem: "manual", Tipo: req.Tipo,
-		NumeroDocumento: req.NumeroDocumento, Descricao: req.Descricao,
+		NumeroDocumento: req.NumeroDocumento, NumeroEmpenho: req.NumeroEmpenho, Descricao: req.Descricao,
 		ValorOriginal: req.ValorOriginal, DataEmissao: req.DataEmissao, DataVencimento: req.DataVencimento,
 	})
 	if err != nil {

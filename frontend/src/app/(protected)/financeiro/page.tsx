@@ -40,6 +40,7 @@ interface Titulo {
   id: string;
   tipo: string;
   numero_documento?: string;
+  numero_empenho?: string;
   descricao: string;
   valor_original: number;
   valor_pago: number;
@@ -119,6 +120,7 @@ export default function FinanceiroPage() {
           pessoa_id: s("pessoa_id"),
           tipo: s("tipo"),
           numero_documento: s("numero_documento"),
+          numero_empenho: s("numero_empenho"),
           descricao: s("descricao"),
           valor_original: Number(s("valor_original") || "0"),
           data_emissao: s("data_emissao"),
@@ -304,6 +306,7 @@ export default function FinanceiroPage() {
                       Venc.: {t.data_vencimento} · Original: {BRL.format(t.valor_original)} · Pago:{" "}
                       {BRL.format(t.valor_pago)}
                       {t.numero_documento ? ` · Doc. ${t.numero_documento}` : ""}
+                      {t.numero_empenho ? ` · NE ${t.numero_empenho}` : ""}
                       {t.origem && ORIGEM_TITULO[t.origem]
                         ? ` · Origem: ${ORIGEM_TITULO[t.origem]}`
                         : ""}
@@ -434,7 +437,7 @@ export default function FinanceiroPage() {
               required
             />
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <Select
               id="ft-tipo"
               name="tipo"
@@ -444,7 +447,6 @@ export default function FinanceiroPage() {
                 { value: "receber", label: "A receber" },
               ]}
             />
-            <Input id="ft-doc" name="numero_documento" label="Documento / NF" />
             <Input
               id="ft-val"
               name="valor_original"
@@ -452,6 +454,15 @@ export default function FinanceiroPage() {
               type="number"
               step="0.01"
               required
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input id="ft-doc" name="numero_documento" label="Documento / NF" />
+            <Input
+              id="ft-ne"
+              name="numero_empenho"
+              label="Nº Empenho (órgão público)"
+              placeholder="2026NE00001"
             />
           </div>
           <Input id="ft-desc" name="descricao" label="Descrição *" required />

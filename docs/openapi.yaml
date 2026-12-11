@@ -4208,6 +4208,17 @@ components:
                 - tipo
             type: object
             x-projeto-nova-generated: true
+        ComprasAtestarMedicaoRequest:
+            properties:
+                status:
+                    enum:
+                        - aprovada
+                        - recusada
+                    type: string
+            required:
+                - status
+            type: object
+            x-projeto-nova-generated: true
         ComprasCotacao:
             properties:
                 created_at:
@@ -4277,6 +4288,12 @@ components:
             x-projeto-nova-generated: true
         ComprasMedicao:
             properties:
+                atestada_em:
+                    format: date-time
+                    type: string
+                atestador_id:
+                    format: uuid
+                    type: string
                 created_at:
                     format: date-time
                     type: string
@@ -4294,6 +4311,11 @@ components:
                 ordem_id:
                     format: uuid
                     type: string
+                registrador_id:
+                    format: uuid
+                    type: string
+                status:
+                    type: string
                 valor_medido:
                     type: number
             required:
@@ -4302,6 +4324,7 @@ components:
                 - id
                 - numero_medicao
                 - ordem_id
+                - status
                 - valor_medido
             type: object
             x-projeto-nova-generated: true
@@ -6429,6 +6452,8 @@ components:
                     type: string
                 numero_documento:
                     type: string
+                numero_empenho:
+                    type: string
                 origem:
                     type: string
                 pessoa_id:
@@ -6482,6 +6507,9 @@ components:
                     format: uuid
                     type: string
                 numero_documento:
+                    maxLength: 60
+                    type: string
+                numero_empenho:
                     maxLength: 60
                     type: string
                 pessoa_id:
@@ -21763,6 +21791,52 @@ paths:
             security:
                 - bearerAuth: []
             summary: Compras e Licitações — Criar /compras/medicoes
+            tags:
+                - compras
+    /api/v1/compras/medicoes/{id}/atestar:
+        post:
+            description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+            operationId: postComprasMedicoesIdAtestar
+            parameters:
+                - in: path
+                  name: id
+                  required: true
+                  schema:
+                    type: string
+                - $ref: '#/components/parameters/IdempotencyKey'
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ComprasAtestarMedicaoRequest'
+                required: true
+                x-projeto-nova-generated: true
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Envelope'
+                                    - properties:
+                                        data:
+                                            $ref: '#/components/schemas/ComprasMedicao'
+                                      type: object
+                    description: Sucesso — payload em `data`.
+                    x-projeto-nova-generated: true
+                "401":
+                    $ref: '#/components/responses/Unauthorized'
+                "403":
+                    $ref: '#/components/responses/Forbidden'
+                "404":
+                    $ref: '#/components/responses/ModuleDisabledOrNotFound'
+                "422":
+                    $ref: '#/components/responses/ValidationError'
+                "429":
+                    $ref: '#/components/responses/TooManyRequests'
+            security:
+                - bearerAuth: []
+            summary: Compras e Licitações — Executar ação /compras/medicoes/{id}/atestar
             tags:
                 - compras
     /api/v1/compras/ordens:

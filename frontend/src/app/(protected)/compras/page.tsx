@@ -60,6 +60,7 @@ interface Medicao {
   data_medicao: string;
   valor_medido: number;
   nota_fiscal?: string;
+  status: string;
 }
 
 const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -185,12 +186,23 @@ export default function ComprasPage() {
           valor_medido: Number(s("valor_medido") || "0"),
           nota_fiscal: s("nota_fiscal"),
         }),
-      "Medição registrada",
+      "Medição registrada (aguardando atesto do fiscal)",
     );
     if (ok) {
       setDialog(null);
       void ordQ.mutate();
       void medQ.mutate();
+    }
+  }
+
+  async function atestarMed(id: string, status: "aprovada" | "recusada") {
+    const ok = await run(
+      () => apiClient.post(`v1/compras/medicoes/${id}/atestar`, { status }),
+      status === "aprovada" ? "Medição atestada pelo fiscal" : "Medição recusada",
+    );
+    if (ok) {
+      void medQ.mutate();
+      void ordQ.mutate();
     }
   }
 
@@ -392,7 +404,41 @@ export default function ComprasPage() {
                       {m.nota_fiscal ? ` · NF ${m.nota_fiscal}` : ""}
                     </div>
                   </div>
-                  <Badge tone="success">Medida</Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge
+                      tone={
+                        m.status === "aprovada"
+                          ? "success"
+                          : m.status === "recusada"
+                            ? "danger"
+                            : "warning"
+                      }
+                    >
+                      {m.status === "aguardando_atesto" ? "Aguardando atesto" : m.status}
+                    </Badge>
+                    {canAprovar && m.status === "aguardando_atesto" ? (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={pending}
+                          aria-label="Atestar medição"
+                          onClick={() => void atestarMed(m.id, "aprovada")}
+                        >
+                          <Check className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={pending}
+                          aria-label="Recusar medição"
+                          onClick={() => void atestarMed(m.id, "recusada")}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </>
+                    ) : null}
+                  </div>
                 </Card>
               </li>
             ))}

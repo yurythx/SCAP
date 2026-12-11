@@ -26,4 +26,5 @@ type Repository interface {
 	CreateLancamento(ctx context.Context, db database.DBTX, l Lancamento) (Lancamento, error)
 	ListLancamentos(ctx context.Context, db database.DBTX) ([]Lancamento, error)
 	LookupOrdemEntidade(ctx context.Context, db database.DBTX, ordemID uuid.UUID) (uuid.UUID, error)
+	LookupEntidadeRegime(ctx context.Context, db database.DBTX, entidadeID uuid.UUID) (string, error)
 }

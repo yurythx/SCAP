@@ -45,6 +45,7 @@ type Titulo struct {
 	Origem              string     `json:"origem"`
 	Tipo                string     `json:"tipo"`
 	NumeroDocumento     string     `json:"numero_documento,omitempty"`
+	NumeroEmpenho       string     `json:"numero_empenho,omitempty"`
 	Descricao           string     `json:"descricao"`
 	ValorOriginal       float64    `json:"valor_original"`
 	ValorPago           float64    `json:"valor_pago"`

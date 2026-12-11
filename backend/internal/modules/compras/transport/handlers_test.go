@@ -118,8 +118,20 @@ func TestRotas(t *testing.T) {
 	ord := pedir(r, "POST", "/compras/ordens", `{"requisicao_id":"`+req.ID.String()+`","fornecedor_pessoa_id":"`+forn+`","valor_total":100}`)
 	espera(201, ord, "ordem")
 	espera(404, pedir(r, "POST", "/compras/ordens", `{"requisicao_id":"`+uuid.NewString()+`","fornecedor_pessoa_id":"`+forn+`","valor_total":1}`), "ordem sem requisição")
-	espera(201, pedir(r, "POST", "/compras/medicoes", `{"ordem_id":"`+idDe(t, ord)+`","data_medicao":"2026-01-10","valor_medido":100}`), "medição")
-	espera(409, pedir(r, "POST", "/compras/medicoes", `{"ordem_id":"`+idDe(t, ord)+`","data_medicao":"2026-01-10","valor_medido":1}`), "medição em ordem concluída")
+	ordID := idDe(t, ord)
+	med := pedir(r, "POST", "/compras/medicoes", `{"ordem_id":"`+ordID+`","data_medicao":"2026-01-10","valor_medido":100}`)
+	espera(201, med, "medição")
+	medID := idDe(t, med)
+	espera(422, pedir(r, "POST", "/compras/medicoes/x/atestar", `{"status":"aprovada"}`), "atestar id inválido")
+	espera(400, pedir(r, "POST", "/compras/medicoes/"+medID+"/atestar", "{"), "atestar json")
+	espera(403, pedir(r, "POST", "/compras/medicoes/"+medID+"/atestar", `{"status":"aprovada"}`), "atestar própria medição")
+	// Outro usuário registra uma medição; o usuário padrão (fiscal) atesta e conclui a ordem.
+	medOutro, err := svc.RegistrarMedicao(outro, domain.Medicao{OrdemID: uuid.MustParse(ordID), DataMedicao: "2026-01-10", ValorMedido: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	espera(200, pedir(r, "POST", "/compras/medicoes/"+medOutro.ID.String()+"/atestar", `{"status":"aprovada"}`), "atestar medição")
+	espera(409, pedir(r, "POST", "/compras/medicoes", `{"ordem_id":"`+ordID+`","data_medicao":"2026-01-10","valor_medido":1}`), "medição em ordem concluída")
 }
 
 func TestModulo(t *testing.T) {

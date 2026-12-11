@@ -36,6 +36,7 @@ func TestFalhasDoBanco(t *testing.T) {
 		_, erros["CreateLancamento"] = r.CreateLancamento(ctx, db, domain.Lancamento{})
 		_, erros["ListLancamentos"] = r.ListLancamentos(ctx, db)
 		_, erros["LookupOrdemEntidade"] = r.LookupOrdemEntidade(ctx, db, id)
+		_, erros["LookupEntidadeRegime"] = r.LookupEntidadeRegime(ctx, db, id)
 		if nome == "fail" {
 			erros["UpdateSaldoConta"] = r.UpdateSaldoConta(ctx, db, id, 1)
 		}
@@ -59,6 +60,9 @@ func TestErrosTraduzidos(t *testing.T) {
 	}
 	if _, err := r.LookupOrdemEntidade(ctx, pool, uuid.New()); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("ordem inexistente: %v", err)
+	}
+	if _, err := r.LookupEntidadeRegime(ctx, pool, uuid.New()); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("entidade inexistente: %v", err)
 	}
 	ent := dbtest.Entidade(t, pool)
 	c := domain.ContaBancaria{EntidadeID: ent, Codigo: "CB-" + uuid.NewString()[:8], Nome: "x"}

@@ -67,6 +67,18 @@ func TestFinanceiroHTTP(t *testing.T) {
 	h.expect(http.StatusCreated, http.MethodPost, "/api/v1/financeiro/lancamentos", admin,
 		`{"entidade_id":"`+ent.ID+`","data_lancamento":"2026-12-09","historico":"Pagamento manutenção","itens":[{"conta_id":"`+cDesp.ID+`","tipo":"debito","valor":400},{"conta_id":"`+cBanco.ID+`","tipo":"credito","valor":400}]}`)
 
+	// B5 (Lei 4.320/64 arts. 60-64): entidade pública (administracao_direta) exige empenho prévio no pagamento.
+	entPub := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/iam/entidades", admin,
+		`{"nome":"Orgao Fin Pub `+sfx+`","sigla":"P`+sfx+`","regime":"administracao_direta"}`))
+	titSemNE := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/financeiro/titulos", admin,
+		`{"entidade_id":"`+entPub.ID+`","pessoa_id":"`+pes.ID+`","tipo":"pagar","numero_documento":"NF-PUB-1","descricao":"Despesa sem empenho","valor_original":100,"data_emissao":"2026-12-01","data_vencimento":"2026-12-30"}`))
+	h.expect(http.StatusUnprocessableEntity, http.MethodPost, "/api/v1/financeiro/titulos/"+titSemNE.ID+"/baixar", admin,
+		`{"conta_bancaria_id":"`+conta.ID+`","data_baixa":"2026-12-09","valor":100}`)
+	titComNE := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/financeiro/titulos", admin,
+		`{"entidade_id":"`+entPub.ID+`","pessoa_id":"`+pes.ID+`","tipo":"pagar","numero_documento":"NF-PUB-2","numero_empenho":"2026NE00001","descricao":"Despesa empenhada","valor_original":100,"data_emissao":"2026-12-01","data_vencimento":"2026-12-30"}`))
+	h.expect(http.StatusCreated, http.MethodPost, "/api/v1/financeiro/titulos/"+titComNE.ID+"/baixar", admin,
+		`{"conta_bancaria_id":"`+conta.ID+`","data_baixa":"2026-12-09","valor":100}`)
+
 	// Microkernel: desligar financeiro -> 404 MODULE_DISABLED.
 	h.setModule(admin, "financeiro", false)
 	h.expect(http.StatusNotFound, http.MethodGet, "/api/v1/financeiro/titulos", admin, "")

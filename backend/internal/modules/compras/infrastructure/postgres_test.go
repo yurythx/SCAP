@@ -33,8 +33,11 @@ func TestFalhasDoBanco(t *testing.T) {
 		_, erros["GetOrdemForUpdate"] = r.GetOrdemForUpdate(ctx, db, id)
 		_, erros["ListOrdens"] = r.ListOrdens(ctx, db)
 		_, erros["NextNumeroMedicao"] = r.NextNumeroMedicao(ctx, db, id)
-		_, erros["CreateMedicao"] = r.CreateMedicao(ctx, db, domain.Medicao{}, "em_execucao", 1)
+		_, erros["CreateMedicao"] = r.CreateMedicao(ctx, db, domain.Medicao{})
+		_, erros["GetMedicaoForUpdate"] = r.GetMedicaoForUpdate(ctx, db, id)
+		_, erros["AtestarMedicao"] = r.AtestarMedicao(ctx, db, id, "aprovada", id, id, "em_execucao", 1)
 		_, erros["ListMedicoes"] = r.ListMedicoes(ctx, db, nil)
+		_, erros["CountCotacoes"] = r.CountCotacoes(ctx, db, id)
 		_, _, erros["CotacaoDoFornecedor"] = r.CotacaoDoFornecedor(ctx, db, id, id)
 		_, erros["OutraVencedora"] = r.OutraVencedora(ctx, db, id, id)
 		_, erros["SomaOrdensAtivas"] = r.SomaOrdensAtivas(ctx, db, id)
@@ -48,7 +51,7 @@ func TestFalhasDoBanco(t *testing.T) {
 		}
 	}
 	for _, st := range []string{"concluida", "em_execucao"} {
-		if _, err := r.CreateMedicao(ctx, &dbtest.Seq{Row: linhaOK{}}, domain.Medicao{}, st, 1); err == nil {
+		if _, err := r.AtestarMedicao(ctx, &dbtest.Seq{Row: linhaOK{}}, id, "aprovada", id, id, st, 1); err == nil {
 			t.Errorf("%s: falha ao atualizar a ordem foi engolida", st)
 		}
 	}
@@ -63,6 +66,9 @@ func TestErrosTraduzidos(t *testing.T) {
 	}
 	if _, err := r.DecidirRequisicao(ctx, pool, uuid.New(), "aprovada", uuid.New()); !errors.Is(err, domain.ErrConflict) {
 		t.Fatalf("requisição não pendente: %v", err)
+	}
+	if _, err := r.AtestarMedicao(ctx, pool, uuid.New(), "aprovada", uuid.New(), uuid.New(), "em_execucao", 1); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("medição não pendente: %v", err)
 	}
 	if _, err := r.CreateRequisicao(ctx, pool, domain.Requisicao{EntidadeID: uuid.New(), PerfilContratacao: "privado", Objeto: "x", ValorEstimado: 1, SolicitanteID: uuid.New()}); !errors.Is(err, domain.ErrInvalid) {
 		t.Fatalf("FK: %v", err)

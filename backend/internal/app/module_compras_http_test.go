@@ -56,13 +56,19 @@ func TestComprasHTTP(t *testing.T) {
 	}
 	ord := data[idResp](t, ordRec)
 
-	// Medição parcial (2000), tentativa acima do saldo (3000 -> 422), medição final (2800 -> conclui ordem) e tentativa pós-conclusão (409).
-	h.expect(http.StatusCreated, http.MethodPost, "/api/v1/compras/medicoes", solicitante,
-		`{"ordem_id":"`+ord.ID+`","data_medicao":"2026-12-09","valor_medido":2000,"nota_fiscal":"NF-101"}`)
+	// Medição parcial (2000) aguarda atesto do fiscal (art. 117, Lei 14.133);
+	// registrador não pode atestar a própria medição (403); fiscal atesta (200);
+	// tentativa acima do saldo (3000 -> 422); medição final (2800) + atesto conclui ordem;
+	// tentativa pós-conclusão -> 409.
+	med1 := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/compras/medicoes", solicitante,
+		`{"ordem_id":"`+ord.ID+`","data_medicao":"2026-12-09","valor_medido":2000,"nota_fiscal":"NF-101"}`))
+	h.expect(http.StatusForbidden, http.MethodPost, "/api/v1/compras/medicoes/"+med1.ID+"/atestar", solicitante, `{"status":"aprovada"}`)
+	h.expect(http.StatusOK, http.MethodPost, "/api/v1/compras/medicoes/"+med1.ID+"/atestar", aprovador, `{"status":"aprovada"}`)
 	h.expect(http.StatusUnprocessableEntity, http.MethodPost, "/api/v1/compras/medicoes", solicitante,
 		`{"ordem_id":"`+ord.ID+`","data_medicao":"2026-12-09","valor_medido":3000,"nota_fiscal":"NF-ERR"}`)
-	h.expect(http.StatusCreated, http.MethodPost, "/api/v1/compras/medicoes", solicitante,
-		`{"ordem_id":"`+ord.ID+`","data_medicao":"2026-12-09","valor_medido":2800,"nota_fiscal":"NF-102"}`)
+	med2 := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/compras/medicoes", solicitante,
+		`{"ordem_id":"`+ord.ID+`","data_medicao":"2026-12-09","valor_medido":2800,"nota_fiscal":"NF-102"}`))
+	h.expect(http.StatusOK, http.MethodPost, "/api/v1/compras/medicoes/"+med2.ID+"/atestar", aprovador, `{"status":"aprovada"}`)
 	h.expect(http.StatusConflict, http.MethodPost, "/api/v1/compras/medicoes", solicitante,
 		`{"ordem_id":"`+ord.ID+`","data_medicao":"2026-12-09","valor_medido":1,"nota_fiscal":"NF-EXTRA"}`)
 
