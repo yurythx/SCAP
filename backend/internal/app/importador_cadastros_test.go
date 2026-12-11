@@ -592,6 +592,45 @@ func TestImportadorPatrimonioEFrotaAbastecimentos(t *testing.T) {
 					t.Fatalf("esperava ErrInvalido para %v, obteve %v", inv, err)
 				}
 			}
+
+			// Oficina pneus: cria, enriquece com veículo/posição/recapagens e valida erros.
+			pneu := map[string]any{
+				"numero_fogo":  "FG-" + sfx,
+				"marca_modelo": "Pirelli FR01",
+				"medida":       "275/80R22.5",
+				"placa":        "ABC-9Z99",
+				"posicao":      "DD",
+				"sulco_mm":     12.5,
+				"recapagens":   2.0,
+				"situacao":     "montado",
+			}
+			pid1, err := ex["oficina_pneus"](ctx, tx, "oficina_pneus", pneu)
+			if err != nil {
+				t.Fatal(err)
+			}
+			pid2, err := ex["oficina_pneus"](ctx, tx, "oficina_pneus", pneu)
+			if err != nil || pid2 != pid1 {
+				t.Fatalf("idempotencia pneu: %s vs %s err=%v", pid1, pid2, err)
+			}
+			var sit, pos string
+			var recap int
+			var vid *uuid.UUID
+			if err := tx.QueryRow(ctx, `SELECT situacao, posicao, recapagens, veiculo_id FROM oficina_pneus WHERE id = $1`, pid1).Scan(&sit, &pos, &recap, &vid); err != nil {
+				t.Fatal(err)
+			}
+			if sit != "montado" || pos != "DD" || recap != 2 || vid == nil {
+				t.Fatalf("pneu: sit=%s pos=%s recap=%d vid=%v", sit, pos, recap, vid)
+			}
+			for _, inv := range []map[string]any{
+				{"numero_fogo": "", "marca_modelo": "X", "medida": "Y"},
+				{"numero_fogo": "F1", "marca_modelo": "X", "medida": "Y", "situacao": "invalida"},
+				{"numero_fogo": "F1", "marca_modelo": "X", "medida": "Y", "recapagens": -1.0},
+				{"numero_fogo": "F1", "marca_modelo": "X", "medida": "Y", "placa": "ZZZ0000"},
+			} {
+				if _, err := ex["oficina_pneus"](ctx, tx, "oficina_pneus", inv); !errors.Is(err, importador.ErrInvalido) {
+					t.Fatalf("esperava ErrInvalido para pneu %v, obteve %v", inv, err)
+				}
+			}
 		})
 	})
 }

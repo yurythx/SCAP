@@ -315,6 +315,7 @@ func executoresImportador() map[string]importador.Executor {
 		"fin_contas_bancarias": importarContaBancaria,
 		"fin_titulos":          importarTitulo,
 		"frota_abastecimentos": importarAbastecimento,
+		"oficina_pneus":        importarPneu,
 	}
 }
 
@@ -934,4 +935,59 @@ func parseDataHoraImportacao(raw string) (time.Time, error) {
 		}
 	}
 	return time.Time{}, errors.New("data_hora inválida")
+}
+
+// importarPneu carrega ou enriquece um pneu da oficina pelo número de fogo,
+// vinculando veículo (por placa ou código de frota), posição, recapagens e situação.
+func importarPneu(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (string, error) {
+	fogo := strField(m, "numero_fogo")
+	marca := strField(m, "marca_modelo")
+	medida := strField(m, "medida")
+	if fogo == "" || marca == "" || medida == "" {
+		return "", fmt.Errorf("%w: pneu exige numero_fogo, marca_modelo e medida", importador.ErrInvalido)
+	}
+	sit := strField(m, "situacao")
+	if sit == "" {
+		sit = "estoque"
+	}
+	if sit != "estoque" && sit != "montado" && sit != "recapagem" && sit != "sucateado" {
+		return "", fmt.Errorf("%w: situacao de pneu inválida", importador.ErrInvalido)
+	}
+	sulco := numField(m, 0, "sulco_mm")
+	recap := int(numField(m, 0, "recapagens"))
+	if sulco < 0 || recap < 0 {
+		return "", fmt.Errorf("%w: sulco_mm e recapagens não podem ser negativos", importador.ErrInvalido)
+	}
+	var veiculoID any
+	placa := placaNormalizada(strField(m, "placa"))
+	codFrota := strField(m, "codigo_frota")
+	if placa != "" || codFrota != "" {
+		var vid uuid.UUID
+		err := tx.QueryRow(ctx, `SELECT id FROM public.frota_veiculos
+			WHERE ($1 <> '' AND upper(regexp_replace(placa, '[^A-Za-z0-9]', '', 'g')) = $1) OR ($2 <> '' AND codigo_frota = $2)
+			ORDER BY (upper(regexp_replace(placa, '[^A-Za-z0-9]', '', 'g')) = $1) DESC LIMIT 1`, placa, codFrota).Scan(&vid)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", fmt.Errorf("%w: veículo não encontrado pela placa ou código de frota", importador.ErrInvalido)
+		}
+		if err != nil {
+			return "", err
+		}
+		veiculoID = vid
+	}
+	var id uuid.UUID
+	err := tx.QueryRow(ctx, `
+		INSERT INTO public.oficina_pneus (numero_fogo, marca_modelo, medida, dot, veiculo_id, posicao, sulco_mm, recapagens, situacao)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		ON CONFLICT (cliente_id, numero_fogo) DO UPDATE SET
+			marca_modelo = COALESCE(NULLIF(EXCLUDED.marca_modelo, ''), public.oficina_pneus.marca_modelo),
+			medida = COALESCE(NULLIF(EXCLUDED.medida, ''), public.oficina_pneus.medida),
+			dot = COALESCE(NULLIF(EXCLUDED.dot, ''), public.oficina_pneus.dot),
+			veiculo_id = EXCLUDED.veiculo_id,
+			posicao = EXCLUDED.posicao,
+			sulco_mm = GREATEST(public.oficina_pneus.sulco_mm, EXCLUDED.sulco_mm),
+			recapagens = GREATEST(public.oficina_pneus.recapagens, EXCLUDED.recapagens),
+			situacao = EXCLUDED.situacao,
+			updated_at = now()
+		RETURNING id`, fogo, marca, medida, strField(m, "dot"), veiculoID, strField(m, "posicao"), sulco, recap, sit).Scan(&id)
+	return id.String(), err
 }
