@@ -20,6 +20,8 @@ type Repository interface {
 	ListRiscos(ctx context.Context, db database.DBTX) ([]AmbienteRisco, error)
 	CreateEPIEntrega(ctx context.Context, db database.DBTX, e EPIEntrega) (EPIEntrega, error)
 	ListEPIEntregas(ctx context.Context, db database.DBTX, vinculoID *uuid.UUID) ([]EPIEntrega, error)
+	CreateTreinamento(ctx context.Context, db database.DBTX, t Treinamento) (Treinamento, error)
+	ListTreinamentos(ctx context.Context, db database.DBTX, vinculoID *uuid.UUID) ([]Treinamento, error)
 	FindVinculoAtivoByPessoa(ctx context.Context, db database.DBTX, pessoaID uuid.UUID) (uuid.UUID, error)
 	ExistsEPIByReferencia(ctx context.Context, db database.DBTX, refID uuid.UUID) (bool, error)
 }

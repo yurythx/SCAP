@@ -61,3 +61,16 @@ type EPIEntrega struct {
 	ReferenciaAlmoxarifadoID *uuid.UUID `json:"referencia_almoxarifado_id,omitempty"`
 	CreatedAt                time.Time  `json:"created_at"`
 }
+
+type Treinamento struct {
+	ID                uuid.UUID `json:"id"`
+	VinculoID         uuid.UUID `json:"vinculo_id"`
+	NRCodigo          string    `json:"nr_codigo"`
+	Titulo            string    `json:"titulo"`
+	CargaHoraria      int       `json:"carga_horaria"`
+	DataRealizacao    string    `json:"data_realizacao"`
+	Validade          *string   `json:"validade,omitempty"`
+	Ministrante       string    `json:"ministrante,omitempty"`
+	CertificadoNumero string    `json:"certificado_numero,omitempty"`
+	CreatedAt         time.Time `json:"created_at"`
+}

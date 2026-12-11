@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, HardHat, Plus, Shield, Stethoscope } from "lucide-react";
+import { AlertTriangle, GraduationCap, HardHat, Plus, Shield, Stethoscope } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { DataState } from "@/components/plataforma/DataState";
@@ -54,13 +54,25 @@ interface EPIEntrega {
   data_entrega: string;
 }
 
+interface Treinamento {
+  id: string;
+  vinculo_id: string;
+  nr_codigo: string;
+  titulo: string;
+  carga_horaria: number;
+  data_realizacao: string;
+  validade?: string;
+  ministrante?: string;
+  certificado_numero?: string;
+}
+
 interface VinculoOpt {
   id: string;
   matricula: string;
   regime_trabalho: string;
 }
 
-type Aba = "asos" | "cats" | "riscos" | "epis";
+type Aba = "asos" | "cats" | "riscos" | "epis" | "treinamentos";
 
 export default function SESMTPage() {
   const { can } = usePlataforma();
@@ -68,18 +80,20 @@ export default function SESMTPage() {
   const { run, pending } = useAction();
 
   const [aba, setAba] = useState<Aba>("asos");
-  const [dialog, setDialog] = useState<"aso" | "cat" | "risco" | null>(null);
+  const [dialog, setDialog] = useState<"aso" | "cat" | "risco" | "treinamento" | null>(null);
 
   const asosQ = useApiQuery<ASO[]>("v1/sesmt/asos");
   const catsQ = useApiQuery<CAT[]>("v1/sesmt/cats");
   const riscosQ = useApiQuery<Risco[]>("v1/sesmt/riscos");
   const episQ = useApiQuery<EPIEntrega[]>("v1/sesmt/epis-entregas");
+  const treinamentosQ = useApiQuery<Treinamento[]>("v1/sesmt/treinamentos");
   const vinculosQ = useApiQuery<VinculoOpt[]>("v1/rh/vinculos");
 
   const asos = asosQ.data ?? [];
   const cats = catsQ.data ?? [];
   const riscos = riscosQ.data ?? [];
   const epis = episQ.data ?? [];
+  const treinamentos = treinamentosQ.data ?? [];
   const vinculos = vinculosQ.data ?? [];
   const vinculoOpts = [
     {
@@ -159,11 +173,35 @@ export default function SESMTPage() {
     }
   }
 
+  async function submitTreinamento(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const s = (k: string) => String(fd.get(k) ?? "").trim();
+    const ok = await run(
+      () =>
+        apiClient.post("v1/sesmt/treinamentos", {
+          vinculo_id: s("vinculo_id"),
+          nr_codigo: s("nr_codigo"),
+          titulo: s("titulo"),
+          carga_horaria: Number(s("carga_horaria") || "0"),
+          data_realizacao: s("data_realizacao"),
+          validade: s("validade") || null,
+          ministrante: s("ministrante"),
+          certificado_numero: s("certificado_numero"),
+        }),
+      "Treinamento NR registrado",
+    );
+    if (ok) {
+      setDialog(null);
+      void treinamentosQ.mutate();
+    }
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="SESMT"
-        description="Saúde e segurança do trabalho: ASO (S-2220), CAT (S-2210), agentes nocivos (S-2240) e prontuário de EPIs."
+        description="Saúde e segurança do trabalho: ASO (S-2220), CAT (S-2210), agentes nocivos (S-2240), EPIs e treinamentos NR."
         actions={
           canManage ? (
             <div className="flex flex-wrap gap-2">
@@ -174,6 +212,10 @@ export default function SESMTPage() {
               <Button size="sm" variant="secondary" onClick={() => setDialog("cat")}>
                 <Plus className="h-4 w-4" />
                 Nova CAT
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => setDialog("treinamento")}>
+                <Plus className="h-4 w-4" />
+                Novo treinamento NR
               </Button>
               <Button size="sm" onClick={() => setDialog("risco")}>
                 <Plus className="h-4 w-4" />
@@ -216,6 +258,14 @@ export default function SESMTPage() {
         >
           <HardHat className="h-4 w-4" />
           Prontuário EPIs ({epis.length})
+        </Button>
+        <Button
+          size="sm"
+          variant={aba === "treinamentos" ? "primary" : "secondary"}
+          onClick={() => setAba("treinamentos")}
+        >
+          <GraduationCap className="h-4 w-4" />
+          Treinamentos NR ({treinamentos.length})
         </Button>
       </div>
 
@@ -337,6 +387,36 @@ export default function SESMTPage() {
         </DataState>
       )}
 
+      {aba === "treinamentos" && (
+        <DataState
+          loading={treinamentosQ.isLoading}
+          error={treinamentosQ.error}
+          empty={treinamentos.length === 0}
+          emptyTitle="Nenhum treinamento NR registrado"
+        >
+          <ul className="grid gap-3">
+            {treinamentos.map((tr) => (
+              <li key={tr.id}>
+                <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+                  <div>
+                    <div className="font-medium">
+                      {tr.nr_codigo} · {tr.titulo}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      Realizado em {tr.data_realizacao} · {tr.carga_horaria}h
+                      {tr.validade ? ` · Validade: ${tr.validade}` : ""}
+                      {tr.ministrante ? ` · ${tr.ministrante}` : ""}
+                      {tr.certificado_numero ? ` · Cert. ${tr.certificado_numero}` : ""}
+                    </div>
+                  </div>
+                  <Badge tone="neutral">{tr.nr_codigo}</Badge>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        </DataState>
+      )}
+
       <Dialog open={dialog === "aso"} onClose={() => setDialog(null)} title="Registrar ASO">
         <form onSubmit={submitASO} className="flex flex-col gap-3">
           <Select
@@ -448,6 +528,53 @@ export default function SESMTPage() {
           </div>
           <Input id="r-desc" name="agente_descricao" label="Descrição *" required />
           <Input id="r-int" name="intensidade" label="Intensidade" placeholder="Ex.: 87 dB(A)" />
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Salvar
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      <Dialog
+        open={dialog === "treinamento"}
+        onClose={() => setDialog(null)}
+        title="Registrar treinamento NR"
+      >
+        <form onSubmit={submitTreinamento} className="flex flex-col gap-3">
+          <Select
+            id="tr-vinc"
+            name="vinculo_id"
+            label="Vínculo *"
+            options={vinculoOpts}
+            required
+          />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input
+              id="tr-nr"
+              name="nr_codigo"
+              label="Norma (NR) *"
+              placeholder="NR-35"
+              required
+            />
+            <Input
+              id="tr-ch"
+              name="carga_horaria"
+              label="Carga horária (h) *"
+              type="number"
+              min={1}
+              required
+            />
+          </div>
+          <Input id="tr-tit" name="titulo" label="Título *" placeholder="Trabalho em Altura" required />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input id="tr-dt" name="data_realizacao" label="Data de realização *" type="date" required />
+            <Input id="tr-val" name="validade" label="Validade" type="date" />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input id="tr-min" name="ministrante" label="Instrutor / Entidade" />
+            <Input id="tr-cert" name="certificado_numero" label="Nº Certificado" />
+          </div>
           <div className="flex justify-end">
             <Button type="submit" disabled={pending}>
               Salvar

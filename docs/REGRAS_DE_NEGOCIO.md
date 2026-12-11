@@ -1174,7 +1174,7 @@ Todos os módulos abaixo nascem desligados por padrão (`DefaultEnabled: false`)
 - **Competência homologada:** após a homologação do espelho, novas marcações, abonos ou re-homologações naquela competência são recusados (`409`). Abonos já decididos não podem ser redecididos.
 
 ### Saúde e Segurança do Trabalho — SESMT (`sesmt`, `DependsOn: ["rh"]`)
-- Registra ASO (S-2220), CAT (S-2210), ambientes/agentes nocivos (S-2240) e prontuário de entregas de EPIs.
+- Registra ASO (S-2220), CAT (S-2210), ambientes/agentes nocivos (S-2240), prontuário de entregas de EPIs e **treinamentos/capacitações NR** (`sesmt_treinamentos`: código NR, título, carga horária > 0, data de realização, validade opcional >= data de realização, ministrante e certificado).
 - Consome de forma assíncrona e idempotente o evento `almoxarifado.epi.entregue` (`nova.sesmt.almoxarifado`), espelhando entregas do almoxarifado por `referencia_almoxarifado_id` sem acoplamento direto entre pacotes.
 
 ### Almoxarifado e EPIs (`almoxarifado`)

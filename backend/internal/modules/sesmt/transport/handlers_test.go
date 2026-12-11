@@ -42,6 +42,9 @@ func (quebrado) ListRiscos(context.Context, database.DBTX) ([]domain.AmbienteRis
 func (quebrado) ListEPIEntregas(context.Context, database.DBTX, *uuid.UUID) ([]domain.EPIEntrega, error) {
 	return nil, errFora
 }
+func (quebrado) ListTreinamentos(context.Context, database.DBTX, *uuid.UUID) ([]domain.Treinamento, error) {
+	return nil, errFora
+}
 
 func roteador(svc *application.Service) http.Handler {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -71,13 +74,13 @@ func TestRotas(t *testing.T) {
 			t.Errorf("%s: %d (esperado %d) %s", caso, w.Code, want, w.Body.String())
 		}
 	}
-	for _, p := range []string{"/sesmt/asos", "/sesmt/cats", "/sesmt/riscos", "/sesmt/epis-entregas"} {
+	for _, p := range []string{"/sesmt/asos", "/sesmt/cats", "/sesmt/riscos", "/sesmt/epis-entregas", "/sesmt/treinamentos"} {
 		espera(200, pedir(r, "GET", p, ""), p)
 		espera(200, pedir(r, "GET", p+"?vinculo_id="+v, ""), p+" filtro")
 		espera(500, pedir(fora, "GET", p, ""), p+" fora")
 		espera(400, pedir(r, "POST", p, "{"), p+" json")
 	}
-	for _, p := range []string{"/sesmt/asos", "/sesmt/cats", "/sesmt/epis-entregas"} {
+	for _, p := range []string{"/sesmt/asos", "/sesmt/cats", "/sesmt/epis-entregas", "/sesmt/treinamentos"} {
 		espera(422, pedir(r, "GET", p+"?vinculo_id=x", ""), p+" filtro inválido")
 	}
 	espera(201, pedir(r, "POST", "/sesmt/asos", `{"vinculo_id":"`+v+`","tipo":"periodico","data_exame":"2026-01-10","resultado":"apto"}`), "ASO")
@@ -88,6 +91,8 @@ func TestRotas(t *testing.T) {
 	espera(422, pedir(r, "POST", "/sesmt/riscos", `{"cargo_id":"`+uuid.NewString()+`","agente_codigo":"01","agente_descricao":"x","vigencia_inicio":"2026-01-01"}`), "risco cargo inexistente")
 	espera(201, pedir(r, "POST", "/sesmt/epis-entregas", `{"vinculo_id":"`+v+`","ca_numero":"1","descricao_epi":"Luva","data_entrega":"2026-01-10"}`), "EPI")
 	espera(422, pedir(r, "POST", "/sesmt/epis-entregas", `{"vinculo_id":"`+uuid.NewString()+`","ca_numero":"1","descricao_epi":"Luva","data_entrega":"2026-01-10"}`), "EPI sem vínculo")
+	espera(201, pedir(r, "POST", "/sesmt/treinamentos", `{"vinculo_id":"`+v+`","nr_codigo":"NR-35","titulo":"Trabalho em Altura","carga_horaria":8,"data_realizacao":"2026-01-10","validade":"2028-01-10","ministrante":"SENAI","certificado_numero":"CERT-35"}`), "Treinamento")
+	espera(422, pedir(r, "POST", "/sesmt/treinamentos", `{"vinculo_id":"`+uuid.NewString()+`","nr_codigo":"NR-35","titulo":"Trabalho em Altura","carga_horaria":8,"data_realizacao":"2026-01-10"}`), "Treinamento sem vínculo")
 }
 
 func TestModulo(t *testing.T) {

@@ -121,6 +121,24 @@ func (fr *faultRepo) ListEPIEntregas(ctx context.Context, db database.DBTX, vinc
 	return fr.inner.ListEPIEntregas(ctx, db, vinculoID)
 }
 
+func (fr *faultRepo) CreateTreinamento(ctx context.Context, db database.DBTX, t domain.Treinamento) (domain.Treinamento, error) {
+	if err := fr.hook("CreateTreinamento"); err != nil {
+		var z0 domain.Treinamento
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.CreateTreinamento(ctx, db, t)
+}
+
+func (fr *faultRepo) ListTreinamentos(ctx context.Context, db database.DBTX, vinculoID *uuid.UUID) ([]domain.Treinamento, error) {
+	if err := fr.hook("ListTreinamentos"); err != nil {
+		var z0 []domain.Treinamento
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.ListTreinamentos(ctx, db, vinculoID)
+}
+
 func (fr *faultRepo) FindVinculoAtivoByPessoa(ctx context.Context, db database.DBTX, pessoaID uuid.UUID) (uuid.UUID, error) {
 	if err := fr.hook("FindVinculoAtivoByPessoa"); err != nil {
 		var z0 uuid.UUID

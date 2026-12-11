@@ -40,6 +40,8 @@ func RegisterRoutes(r chi.Router, h *Handlers, logger *slog.Logger) {
 		r.With(gerir).Post("/riscos", h.RegistrarRisco)
 		r.With(ler).Get("/epis-entregas", h.ListEPIEntregas)
 		r.With(gerir).Post("/epis-entregas", h.RegistrarEPIEntrega)
+		r.With(ler).Get("/treinamentos", h.ListTreinamentos)
+		r.With(gerir).Post("/treinamentos", h.RegistrarTreinamento)
 	})
 }
 
@@ -98,6 +100,17 @@ type EPIEntregaRequest struct {
 	DataEntrega              string     `json:"data_entrega" validate:"required,len=10"`
 	ValidadeCA               *string    `json:"validade_ca" validate:"omitempty,len=10"`
 	ReferenciaAlmoxarifadoID *uuid.UUID `json:"referencia_almoxarifado_id"`
+}
+
+type TreinamentoRequest struct {
+	VinculoID         uuid.UUID `json:"vinculo_id" validate:"required"`
+	NRCodigo          string    `json:"nr_codigo" validate:"required,max=20"`
+	Titulo            string    `json:"titulo" validate:"required,max=200"`
+	CargaHoraria      int       `json:"carga_horaria" validate:"required,min=1"`
+	DataRealizacao    string    `json:"data_realizacao" validate:"required,len=10"`
+	Validade          *string   `json:"validade" validate:"omitempty,len=10"`
+	Ministrante       string    `json:"ministrante" validate:"max=160"`
+	CertificadoNumero string    `json:"certificado_numero" validate:"max=60"`
 }
 
 func (h *Handlers) ListASOs(w http.ResponseWriter, r *http.Request) {
@@ -213,6 +226,38 @@ func (h *Handlers) RegistrarEPIEntrega(w http.ResponseWriter, r *http.Request) {
 		VinculoID: req.VinculoID, CANumero: req.CANumero, DescricaoEPI: req.DescricaoEPI,
 		Quantidade: req.Quantidade, DataEntrega: req.DataEntrega, ValidadeCA: req.ValidadeCA,
 		ReferenciaAlmoxarifadoID: req.ReferenciaAlmoxarifadoID,
+	})
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteCreated(w, out)
+}
+
+func (h *Handlers) ListTreinamentos(w http.ResponseWriter, r *http.Request) {
+	vid, err := parseOptionalUUID(r.URL.Query().Get("vinculo_id"))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	out, err := h.svc.ListTreinamentos(r.Context(), vid)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteOK(w, out)
+}
+
+func (h *Handlers) RegistrarTreinamento(w http.ResponseWriter, r *http.Request) {
+	var req TreinamentoRequest
+	if err := httputil.Bind(w, r, &req); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	out, err := h.svc.RegistrarTreinamento(r.Context(), domain.Treinamento{
+		VinculoID: req.VinculoID, NRCodigo: req.NRCodigo, Titulo: req.Titulo,
+		CargaHoraria: req.CargaHoraria, DataRealizacao: req.DataRealizacao,
+		Validade: req.Validade, Ministrante: req.Ministrante, CertificadoNumero: req.CertificadoNumero,
 	})
 	if err != nil {
 		h.fail(w, r, err)

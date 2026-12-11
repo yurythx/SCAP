@@ -118,6 +118,26 @@ func (s *Service) RegistrarEPIEntrega(ctx context.Context, e domain.EPIEntrega) 
 	return out, err
 }
 
+func (s *Service) ListTreinamentos(ctx context.Context, vinculoID *uuid.UUID) ([]domain.Treinamento, error) {
+	return s.repo.ListTreinamentos(ctx, s.pool, vinculoID)
+}
+
+func (s *Service) RegistrarTreinamento(ctx context.Context, t domain.Treinamento) (domain.Treinamento, error) {
+	if t.NRCodigo == "" || t.Titulo == "" || t.CargaHoraria <= 0 || t.DataRealizacao == "" {
+		return domain.Treinamento{}, domain.ErrInvalid
+	}
+	var out domain.Treinamento
+	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		out, err = s.repo.CreateTreinamento(ctx, tx, t)
+		if err != nil {
+			return err
+		}
+		return audit.NewWriter(tx).Record(ctx, audit.Meta(ctx, "sesmt.treinamento.registrado", "sesmt_treinamento", out.ID.String(), nil, map[string]any{"nr": out.NRCodigo, "carga_horaria": out.CargaHoraria}))
+	})
+	return out, err
+}
+
 type almoxEPIEvent struct {
 	EntregaID    string  `json:"entrega_id"`
 	PessoaID     string  `json:"pessoa_id"`

@@ -172,3 +172,34 @@ func (r *Repository) ExistsEPIByReferencia(ctx context.Context, db database.DBTX
 	err := db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM sesmt_epis_entregas WHERE referencia_almoxarifado_id = $1)`, refID).Scan(&ok)
 	return ok, mapErr(err)
 }
+
+func (r *Repository) CreateTreinamento(ctx context.Context, db database.DBTX, t domain.Treinamento) (domain.Treinamento, error) {
+	err := db.QueryRow(ctx, `
+		INSERT INTO sesmt_treinamentos (vinculo_id, nr_codigo, titulo, carga_horaria, data_realizacao, validade, ministrante, certificado_numero)
+		VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, $8)
+		RETURNING id, vinculo_id, nr_codigo, titulo, carga_horaria, to_char(data_realizacao, 'YYYY-MM-DD'), to_char(validade, 'YYYY-MM-DD'), ministrante, certificado_numero, created_at`,
+		t.VinculoID, t.NRCodigo, t.Titulo, t.CargaHoraria, t.DataRealizacao, t.Validade, t.Ministrante, t.CertificadoNumero,
+	).Scan(&t.ID, &t.VinculoID, &t.NRCodigo, &t.Titulo, &t.CargaHoraria, &t.DataRealizacao, &t.Validade, &t.Ministrante, &t.CertificadoNumero, &t.CreatedAt)
+	return t, mapErr(err)
+}
+
+func (r *Repository) ListTreinamentos(ctx context.Context, db database.DBTX, vinculoID *uuid.UUID) ([]domain.Treinamento, error) {
+	rows, err := db.Query(ctx, `
+		SELECT id, vinculo_id, nr_codigo, titulo, carga_horaria, to_char(data_realizacao, 'YYYY-MM-DD'), to_char(validade, 'YYYY-MM-DD'), ministrante, certificado_numero, created_at
+		FROM sesmt_treinamentos
+		WHERE ($1::uuid IS NULL OR vinculo_id = $1)
+		ORDER BY data_realizacao DESC LIMIT 200`, vinculoID)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	defer rows.Close()
+	out := []domain.Treinamento{}
+	for rows.Next() {
+		var t domain.Treinamento
+		if err := rows.Scan(&t.ID, &t.VinculoID, &t.NRCodigo, &t.Titulo, &t.CargaHoraria, &t.DataRealizacao, &t.Validade, &t.Ministrante, &t.CertificadoNumero, &t.CreatedAt); err != nil {
+			return nil, mapErr(err)
+		}
+		out = append(out, t)
+	}
+	return out, mapErr(rows.Err())
+}

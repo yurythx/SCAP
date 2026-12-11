@@ -67,6 +67,15 @@ func TestFalhaDoRepositorioPropaga(t *testing.T) {
 		"ListEPI": func() func(*application.Service) error {
 			return func(s *application.Service) error { _, err := s.ListEPIEntregas(ctx, nil); return err }
 		},
+		"ListTreinamentos": func() func(*application.Service) error {
+			return func(s *application.Service) error { _, err := s.ListTreinamentos(ctx, &v.ID); return err }
+		},
+		"Treinamento": func() func(*application.Service) error {
+			return func(s *application.Service) error {
+				_, err := s.RegistrarTreinamento(ctx, domain.Treinamento{VinculoID: v.ID, NRCodigo: "NR-35", Titulo: "Trabalho em Altura", CargaHoraria: 8, DataRealizacao: "2026-01-10"})
+				return err
+			}
+		},
 		"Evento": func() func(*application.Service) error {
 			ev := evento(t, map[string]any{"entrega_id": uuid.NewString(), "pessoa_id": v.PessoaID.String(), "ca_numero": "123", "data_entrega": "2026-01-10", "quantidade": 2})
 			return func(s *application.Service) error { return s.HandleAlmoxarifadoEPIEvent(ctx, ev) }
@@ -122,6 +131,16 @@ func TestEventoDoAlmoxarifado(t *testing.T) {
 	}
 	if e, err := s.RegistrarEPIEntrega(ctx, domain.EPIEntrega{VinculoID: v.ID, CANumero: "1", DescricaoEPI: "Luva", Quantidade: 3, DataEntrega: "2026-01-11"}); err != nil || e.Quantidade != 3 {
 		t.Fatalf("quantidade informada: %+v %v", e, err)
+	}
+	if _, err := s.RegistrarTreinamento(ctx, domain.Treinamento{VinculoID: v.ID, NRCodigo: "", Titulo: "NR-10", CargaHoraria: 40, DataRealizacao: "2026-01-11"}); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatalf("treinamento inválido deveria falhar: %v", err)
+	}
+	val := "2028-01-11"
+	if tr, err := s.RegistrarTreinamento(ctx, domain.Treinamento{VinculoID: v.ID, NRCodigo: "NR-10", Titulo: "Segurança em Eletricidade", CargaHoraria: 40, DataRealizacao: "2026-01-11", Validade: &val, Ministrante: "SENAI", CertificadoNumero: "CERT-10"}); err != nil || tr.NRCodigo != "NR-10" {
+		t.Fatalf("treinamento ok: %+v %v", tr, err)
+	}
+	if lista, err := s.ListTreinamentos(ctx, &v.ID); err != nil || len(lista) != 1 {
+		t.Fatalf("list treinamentos: %+v %v", lista, err)
 	}
 }
 

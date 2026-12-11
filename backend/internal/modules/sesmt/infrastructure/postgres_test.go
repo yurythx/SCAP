@@ -28,6 +28,8 @@ func TestFalhasDoBanco(t *testing.T) {
 		_, erros["ListRiscos"] = r.ListRiscos(ctx, db)
 		_, erros["CreateEPIEntrega"] = r.CreateEPIEntrega(ctx, db, domain.EPIEntrega{})
 		_, erros["ListEPIEntregas"] = r.ListEPIEntregas(ctx, db, nil)
+		_, erros["CreateTreinamento"] = r.CreateTreinamento(ctx, db, domain.Treinamento{})
+		_, erros["ListTreinamentos"] = r.ListTreinamentos(ctx, db, nil)
 		_, erros["FindVinculoAtivoByPessoa"] = r.FindVinculoAtivoByPessoa(ctx, db, id)
 		_, erros["ExistsEPIByReferencia"] = r.ExistsEPIByReferencia(ctx, db, id)
 		for op, err := range erros {
