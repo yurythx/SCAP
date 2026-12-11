@@ -99,7 +99,8 @@ func TestAuditoria2FolhaFinanceiroHTTP(t *testing.T) {
 		somaFGTS += c.ValorFGTS
 	}
 	ctx := context.Background()
-	if err := h.d.DB.QueryRow(ctx, `SELECT total_liquido FROM folha_competencias WHERE id = $1`, comp.ID).Scan(&somaLiq); err != nil {
+	var somaINSSPat, somaRPPSPat float64
+	if err := h.d.DB.QueryRow(ctx, `SELECT total_liquido, total_inss_patronal::float8, total_rpps_patronal::float8 FROM folha_competencias WHERE id = $1`, comp.ID).Scan(&somaLiq, &somaINSSPat, &somaRPPSPat); err != nil {
 		t.Fatal(err)
 	}
 	rows, err := h.d.DB.Query(ctx, `SELECT origem, pessoa_id IS NULL, valor_original::float8, data_vencimento::text
@@ -130,11 +131,13 @@ func TestAuditoria2FolhaFinanceiroHTTP(t *testing.T) {
 	confere("título INSS retido", titulos["folha_prev_rgps"], math.Round(somaRGPS*100)/100)
 	confere("título RPPS retido", titulos["folha_prev_rpps"], somaRPPS)
 	confere("título FGTS", titulos["folha_fgts"], math.Round(somaFGTS*100)/100)
+	confere("título INSS patronal", titulos["folha_inss_patronal"], somaINSSPat)
+	confere("título RPPS patronal", titulos["folha_rpps_patronal"], somaRPPSPat)
 	if somaIRRF > 0 {
 		confere("título IRRF", titulos["folha_irrf"], math.Round(somaIRRF*100)/100)
 	}
-	if len(titulos) != 5 {
-		t.Errorf("esperados 5 títulos (líquido, INSS, RPPS, IRRF, FGTS): %v", titulos)
+	if len(titulos) != 7 {
+		t.Errorf("esperados 7 títulos (líquido, INSS, RPPS, IRRF, FGTS, INSS patronal, RPPS patronal): %v", titulos)
 	}
 	// Recolhimentos vencem no dia 20 do mês seguinte (nunca antes da emissão).
 	if v := vencs["folha_fgts"]; v != "2027-01-20" && v < hoje.Format("2006-01-02") {

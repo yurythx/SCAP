@@ -58,6 +58,8 @@ const ORIGEM_TITULO: Record<string, string> = {
   folha_prev_rpps: "Folha — RPPS retido",
   folha_irrf: "Folha — IRRF retido",
   folha_fgts: "Folha — FGTS",
+  folha_inss_patronal: "Folha — INSS patronal",
+  folha_rpps_patronal: "Folha — RPPS patronal",
   importacao: "Sistema anterior (histórico)",
 };
 

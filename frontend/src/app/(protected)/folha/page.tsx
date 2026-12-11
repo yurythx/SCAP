@@ -1,6 +1,14 @@
 "use client";
 
-import { Banknote, Calculator, FileCheck2, ListChecks, Lock, Plus } from "lucide-react";
+import {
+  Banknote,
+  Calculator,
+  FileCheck2,
+  ListChecks,
+  Lock,
+  Plus,
+  Sliders,
+} from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { DataState } from "@/components/plataforma/DataState";
@@ -47,6 +55,8 @@ interface Competencia {
   total_descontos: number;
   total_liquido: number;
   total_fgts: number;
+  total_inss_patronal?: number;
+  total_rpps_patronal?: number;
 }
 
 interface Contracheque {
@@ -91,7 +101,10 @@ export default function FolhaPage() {
     "competencias",
   );
   const [compSelecionada, setCompSelecionada] = useState<string>("");
-  const [dialog, setDialog] = useState<"competencia" | "rubrica" | "lancamento" | null>(null);
+  const [dialog, setDialog] = useState<
+    "competencia" | "rubrica" | "lancamento" | "parametros" | null
+  >(null);
+  const [paramEntId, setParamEntId] = useState<string>("");
 
   const compQ = useApiQuery<Competencia[]>("v1/folha/competencias");
   const rubQ = useApiQuery<Rubrica[]>("v1/folha/rubricas");
@@ -230,6 +243,27 @@ export default function FolhaPage() {
     }
   }
 
+  async function submitParametros(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const entId = paramEntId || String(fd.get("entidade_id") ?? "");
+    if (!entId) return;
+    const pct = (k: string, def: number) => Number(fd.get(k) ?? def) / 100;
+    const ok = await run(
+      () =>
+        apiClient.put(`v1/folha/parametros/${entId}`, {
+          aliquota_rpps_servidor: pct("aliquota_rpps_servidor", 14),
+          aliquota_rpps_patronal: pct("aliquota_rpps_patronal", 14),
+          aliquota_inss_patronal: pct("aliquota_inss_patronal", 20),
+          aliquota_rat: pct("aliquota_rat", 2),
+          fap: Number(fd.get("fap") ?? 1),
+          aliquota_terceiros: pct("aliquota_terceiros", 5.8),
+        }),
+      "Parâmetros previdenciários e patronais salvos.",
+    );
+    if (ok) setDialog(null);
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -238,6 +272,9 @@ export default function FolhaPage() {
         actions={
           canManage ? (
             <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="secondary" onClick={() => setDialog("parametros")}>
+                <Sliders className="mr-1 h-4 w-4" /> Alíquotas
+              </Button>
               <Button size="sm" variant="secondary" onClick={() => setDialog("rubrica")}>
                 <Plus className="mr-1 h-4 w-4" /> Nova rubrica
               </Button>
@@ -318,6 +355,12 @@ export default function FolhaPage() {
                   <p className="text-sm text-[var(--fg-muted)]">
                     Bruto: {BRL.format(c.total_bruto)} · Descontos: {BRL.format(c.total_descontos)}{" "}
                     · Líquido: {BRL.format(c.total_liquido)} · FGTS: {BRL.format(c.total_fgts)}
+                    {(c.total_inss_patronal ?? 0) > 0
+                      ? ` · INSS Pat.: ${BRL.format(c.total_inss_patronal ?? 0)}`
+                      : ""}
+                    {(c.total_rpps_patronal ?? 0) > 0
+                      ? ` · RPPS Pat.: ${BRL.format(c.total_rpps_patronal ?? 0)}`
+                      : ""}
                   </p>
                 </div>
                 <div className="flex gap-2">
@@ -532,6 +575,97 @@ export default function FolhaPage() {
             </Button>
             <Button type="submit" disabled={pending}>
               Lançar
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      <Dialog
+        open={dialog === "parametros"}
+        onClose={() => setDialog(null)}
+        title="Parâmetros previdenciários e patronais por entidade"
+      >
+        <form onSubmit={submitParametros} className="space-y-4">
+          <Select
+            label="Entidade"
+            name="entidade_id"
+            required
+            value={paramEntId}
+            onChange={(e) => setParamEntId(e.target.value)}
+            options={entOpts}
+          />
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              label="RPPS Servidor (%)"
+              name="aliquota_rpps_servidor"
+              type="number"
+              step="0.01"
+              min={0}
+              max={50}
+              defaultValue="14"
+              required
+            />
+            <Input
+              label="RPPS Patronal (%)"
+              name="aliquota_rpps_patronal"
+              type="number"
+              step="0.01"
+              min={0}
+              max={50}
+              defaultValue="14"
+              required
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              label="INSS Patronal CPP (%)"
+              name="aliquota_inss_patronal"
+              type="number"
+              step="0.01"
+              min={0}
+              max={50}
+              defaultValue="20"
+              required
+            />
+            <Input
+              label="RAT / GIIL-RAT (%)"
+              name="aliquota_rat"
+              type="number"
+              step="0.01"
+              min={0}
+              max={10}
+              defaultValue="2"
+              required
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              label="FAP (0,50 a 2,00)"
+              name="fap"
+              type="number"
+              step="0.0001"
+              min={0.5}
+              max={2}
+              defaultValue="1"
+              required
+            />
+            <Input
+              label="Terceiros / Sistema S (%)"
+              name="aliquota_terceiros"
+              type="number"
+              step="0.01"
+              min={0}
+              max={20}
+              defaultValue="5.8"
+              required
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => setDialog(null)}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={pending}>
+              Salvar alíquotas
             </Button>
           </div>
         </form>

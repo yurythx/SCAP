@@ -265,25 +265,25 @@ func (s *Service) HandleComprasMedicaoEvent(ctx context.Context, ev events.Event
 }
 
 type folhaFechadaEvent struct {
-	CompetenciaID string  `json:"competencia_id"`
-	EntidadeID    string  `json:"entidade_id"`
-	Ano           int     `json:"ano"`
-	Mes           int     `json:"mes"`
-	Tipo          string  `json:"tipo"`
-	TotalLiquido  float64 `json:"total_liquido"`
-	TotalFGTS     float64 `json:"total_fgts"`
-	TotalPrevRGPS float64 `json:"total_prev_rgps"`
-	TotalPrevRPPS float64 `json:"total_prev_rpps"`
-	TotalIRRF     float64 `json:"total_irrf"`
+	CompetenciaID     string  `json:"competencia_id"`
+	EntidadeID        string  `json:"entidade_id"`
+	Ano               int     `json:"ano"`
+	Mes               int     `json:"mes"`
+	Tipo              string  `json:"tipo"`
+	TotalLiquido      float64 `json:"total_liquido"`
+	TotalFGTS         float64 `json:"total_fgts"`
+	TotalPrevRGPS     float64 `json:"total_prev_rgps"`
+	TotalPrevRPPS     float64 `json:"total_prev_rpps"`
+	TotalIRRF         float64 `json:"total_irrf"`
+	TotalINSSPatronal float64 `json:"total_inss_patronal"`
+	TotalRPPSPatronal float64 `json:"total_rpps_patronal"`
 }
 
 // HandleFolhaFechadaEvent consome folha.competencia.fechada e gera, de forma
 // idempotente (referência = competência, uma por origem), os títulos a
-// pagar da folha: líquido dos servidores e os recolhimentos retidos
-// (previdência RGPS/RPPS, IRRF) e o FGTS. Sem "pessoa" fictícia: o credor
-// fica nulo e a descrição diz a quem se paga (2ª auditoria, B3/B4).
-// TODO(auditoria-2): contribuição patronal (INSS/RAT/terceiros e RPPS
-// patronal) ainda não é calculada pela folha.
+// pagar da folha: líquido dos servidores, recolhimentos retidos (RGPS/RPPS,
+// IRRF), FGTS e encargos patronais (INSS CPP/RAT/Terceiros e RPPS patronal).
+// Sem "pessoa" fictícia: o credor fica nulo e a descrição diz a quem se paga.
 func (s *Service) HandleFolhaFechadaEvent(ctx context.Context, ev events.Event) error {
 	var p folhaFechadaEvent
 	if err := json.Unmarshal(ev.Payload, &p); err != nil {
@@ -328,6 +328,8 @@ func (s *Service) HandleFolhaFechadaEvent(ctx context.Context, ev events.Event) 
 		{"folha_prev_rpps", "RPPS-" + ref, "Contribuição previdenciária retida (RPPS) " + ref + " — unidade gestora do RPPS", recolhe.Format("2006-01-02"), p.TotalPrevRPPS},
 		{"folha_irrf", "IRRF-" + ref, "IRRF retido na folha " + ref + " — Receita Federal", recolhe.Format("2006-01-02"), p.TotalIRRF},
 		{"folha_fgts", "FGTS-" + ref, "FGTS mensal " + ref + " — FGTS Digital", recolhe.Format("2006-01-02"), p.TotalFGTS},
+		{"folha_inss_patronal", "INSS-PAT-" + ref, "INSS patronal (CPP/RAT/Terceiros) " + ref + " — Receita Federal (DCTFWeb)", recolheINSS.Format("2006-01-02"), p.TotalINSSPatronal},
+		{"folha_rpps_patronal", "RPPS-PAT-" + ref, "Contribuição patronal RPPS " + ref + " — unidade gestora do RPPS", recolhe.Format("2006-01-02"), p.TotalRPPSPatronal},
 	}
 	for _, t := range titulos {
 		if t.valor <= 0 {

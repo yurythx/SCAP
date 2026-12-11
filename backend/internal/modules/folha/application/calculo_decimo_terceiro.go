@@ -12,7 +12,7 @@ import (
 
 // calcularDecimoTerceiro calcula a 1ª parcela (mês 1 a 11) ou a parcela final
 // (mês 12 ou 13) do 13º salário. Regras em domain/decimo_terceiro.go.
-func (s *Service) calcularDecimoTerceiro(ctx context.Context, tx pgx.Tx, comp domain.Competencia, rubs rubricasSistema) (totaisFolha, error) {
+func (s *Service) calcularDecimoTerceiro(ctx context.Context, tx pgx.Tx, comp domain.Competencia, rubs rubricasSistema, params domain.ParametrosEntidade) (totaisFolha, error) {
 	var tot totaisFolha
 	adiant := domain.Adiantamento13(comp.Mes)
 
@@ -134,7 +134,8 @@ func (s *Service) calcularDecimoTerceiro(ctx context.Context, tx pgx.Tx, comp do
 					descontos = domain.Round2(descontos + m.Valor)
 				}
 			}
-			inss := domain.CalcularPrevidenciaNaCompetencia(baseINSS, v.RegimePrevidencia, dezembro)
+			inss := domain.CalcularPrevidenciaServidor(baseINSS, v.RegimePrevidencia, dezembro, params.AliquotaRPPSServidor)
+			inssPat, rppsPat := domain.CalcularEncargosPatronais(baseINSS, v.RegimePrevidencia, params)
 			nDep := 0
 			if !deduzidos[v.PessoaID] {
 				nDep = domain.ContarDependentesIRRF(dependentes[v.PessoaID], comp.Ano)
@@ -155,6 +156,7 @@ func (s *Service) calcularDecimoTerceiro(ctx context.Context, tx pgx.Tx, comp do
 			cc.TotalProventos, cc.TotalDescontos, cc.ValorLiquido = proventos, descontos, liquido
 			cc.BaseINSS, cc.ValorINSS, cc.BaseIRRF, cc.ValorIRRF = baseINSS, inss, irrf.Base, irrf.Valor
 			cc.BaseFGTS, cc.ValorFGTS = baseFGTS, fgts
+			cc.ValorINSSPatronal, cc.ValorRPPSPatronal = inssPat, rppsPat
 			itens = append(itens,
 				domain.ItemFolha{RubricaID: rub13, Referencia: float64(a), Valor: integral},
 				domain.ItemFolha{RubricaID: rubs.inss, Referencia: baseINSS, Valor: inss},
@@ -165,7 +167,7 @@ func (s *Service) calcularDecimoTerceiro(ctx context.Context, tx pgx.Tx, comp do
 		if err := s.gravarContracheque(ctx, tx, cc, itens); err != nil {
 			return tot, err
 		}
-		tot.somar(cc.TotalProventos, cc.TotalDescontos, cc.ValorLiquido, cc.ValorFGTS)
+		tot.somar(cc.TotalProventos, cc.TotalDescontos, cc.ValorLiquido, cc.ValorFGTS, cc.ValorINSSPatronal, cc.ValorRPPSPatronal)
 	}
 	return tot, nil
 }

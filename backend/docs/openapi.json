@@ -9345,7 +9345,13 @@
           "total_fgts": {
             "type": "number"
           },
+          "total_inss_patronal": {
+            "type": "number"
+          },
           "total_liquido": {
+            "type": "number"
+          },
+          "total_rpps_patronal": {
             "type": "number"
           },
           "updated_at": {
@@ -9365,7 +9371,9 @@
           "total_bruto",
           "total_descontos",
           "total_fgts",
+          "total_inss_patronal",
           "total_liquido",
+          "total_rpps_patronal",
           "updated_at"
         ],
         "type": "object",
@@ -9463,10 +9471,16 @@
           "valor_inss": {
             "type": "number"
           },
+          "valor_inss_patronal": {
+            "type": "number"
+          },
           "valor_irrf": {
             "type": "number"
           },
           "valor_liquido": {
+            "type": "number"
+          },
+          "valor_rpps_patronal": {
             "type": "number"
           },
           "vinculo_id": {
@@ -9492,8 +9506,10 @@
           "updated_at",
           "valor_fgts",
           "valor_inss",
+          "valor_inss_patronal",
           "valor_irrf",
           "valor_liquido",
+          "valor_rpps_patronal",
           "vinculo_id"
         ],
         "type": "object",
@@ -9609,6 +9625,67 @@
           "rubrica_id",
           "vinculo_id"
         ],
+        "type": "object",
+        "x-projeto-nova-generated": true
+      },
+      "FolhaParametrosEntidade": {
+        "properties": {
+          "aliquota_inss_patronal": {
+            "type": "number"
+          },
+          "aliquota_rat": {
+            "type": "number"
+          },
+          "aliquota_rpps_patronal": {
+            "type": "number"
+          },
+          "aliquota_rpps_servidor": {
+            "type": "number"
+          },
+          "aliquota_terceiros": {
+            "type": "number"
+          },
+          "entidade_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "fap": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "aliquota_inss_patronal",
+          "aliquota_rat",
+          "aliquota_rpps_patronal",
+          "aliquota_rpps_servidor",
+          "aliquota_terceiros",
+          "entidade_id",
+          "fap"
+        ],
+        "type": "object",
+        "x-projeto-nova-generated": true
+      },
+      "FolhaParametrosEntidadeRequest": {
+        "properties": {
+          "aliquota_inss_patronal": {
+            "type": "number"
+          },
+          "aliquota_rat": {
+            "type": "number"
+          },
+          "aliquota_rpps_patronal": {
+            "type": "number"
+          },
+          "aliquota_rpps_servidor": {
+            "type": "number"
+          },
+          "aliquota_terceiros": {
+            "type": "number"
+          },
+          "fap": {
+            "type": "number"
+          }
+        },
         "type": "object",
         "x-projeto-nova-generated": true
       },
@@ -39156,6 +39233,148 @@
           }
         ],
         "summary": "Folha de Pagamento e eSocial — Executar ação /folha/competencias/{id}/lancamentos",
+        "tags": [
+          "folha"
+        ]
+      }
+    },
+    "/api/v1/folha/parametros/{entidade_id}": {
+      "get": {
+        "description": "Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.",
+        "operationId": "getFolhaParametrosEntidadeId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entidade_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/FolhaParametrosEntidade"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Sucesso — payload em `data`.",
+            "x-projeto-nova-generated": true
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModuleDisabledOrNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Folha de Pagamento e eSocial — Obter /folha/parametros/{entidade_id}",
+        "tags": [
+          "folha"
+        ]
+      },
+      "put": {
+        "description": "Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.",
+        "operationId": "putFolhaParametrosEntidadeId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entidade_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolhaParametrosEntidadeRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-projeto-nova-generated": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/FolhaParametrosEntidade"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Sucesso — payload em `data`.",
+            "x-projeto-nova-generated": true
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModuleDisabledOrNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Folha de Pagamento e eSocial — Salvar /folha/parametros/{entidade_id}",
         "tags": [
           "folha"
         ]

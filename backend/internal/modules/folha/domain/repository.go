@@ -28,7 +28,7 @@ type Repository interface {
 	UpsertContracheque(ctx context.Context, db database.DBTX, c Contracheque) (Contracheque, error)
 	LimparItensAutomaticos(ctx context.Context, db database.DBTX, ccID uuid.UUID) error
 	InserirItem(ctx context.Context, db database.DBTX, item ItemFolha) (ItemFolha, error)
-	AtualizarTotaisCompetencia(ctx context.Context, db database.DBTX, id uuid.UUID, bruto, descontos, liquido, fgts float64) (Competencia, error)
+	AtualizarTotaisCompetencia(ctx context.Context, db database.DBTX, id uuid.UUID, bruto, descontos, liquido, fgts, inssPat, rppsPat float64) (Competencia, error)
 	FecharCompetencia(ctx context.Context, db database.DBTX, id uuid.UUID, ator string) (Competencia, error)
 	ListContrachequesTx(ctx context.Context, db database.DBTX, compID uuid.UUID) ([]Contracheque, error)
 	ListContracheques(ctx context.Context, db database.DBTX, compID uuid.UUID) ([]Contracheque, error)
@@ -36,4 +36,6 @@ type Repository interface {
 	InserirEventoESocial(ctx context.Context, db database.DBTX, ev EventoESocial) (EventoESocial, error)
 	ListEventosESocial(ctx context.Context, db database.DBTX, compID uuid.UUID) ([]EventoESocial, error)
 	RemoverContrachequesFora(ctx context.Context, db database.DBTX, compID uuid.UUID, manter []uuid.UUID) error
+	GetParametrosEntidade(ctx context.Context, db database.DBTX, entidadeID uuid.UUID) (ParametrosEntidade, error)
+	UpsertParametrosEntidade(ctx context.Context, db database.DBTX, p ParametrosEntidade) (ParametrosEntidade, error)
 }

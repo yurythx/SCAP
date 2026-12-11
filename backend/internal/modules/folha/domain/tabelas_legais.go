@@ -127,20 +127,24 @@ func CalcularINSS(base float64, competencia time.Time) float64 {
 
 // AliquotaRPPSPadrao é a alíquota do servidor quando o ente não parametriza
 // a sua (EC 103/2019, art. 9º, §4º: não inferior à da União, 14%).
-// TODO(auditoria-2): parametrizar por ente (alíquota única ou progressiva
-// e teto para quem aderiu à previdência complementar).
 const AliquotaRPPSPadrao = 0.14
 
-// CalcularPrevidenciaNaCompetencia calcula a contribuição oficial do
-// servidor: RGPS pela tabela vigente; RPPS pela alíquota do ente.
-func CalcularPrevidenciaNaCompetencia(base float64, regimePrevidencia string, competencia time.Time) float64 {
+// CalcularPrevidenciaServidor calcula a contribuição oficial do servidor:
+// RGPS pela tabela progressiva vigente; RPPS pela alíquota parametrizada do ente.
+func CalcularPrevidenciaServidor(base float64, regimePrevidencia string, competencia time.Time, aliquotaRPPS float64) float64 {
 	if base <= 0 {
 		return 0
 	}
 	if regimePrevidencia == "rpps" {
-		return Round2(base * AliquotaRPPSPadrao)
+		return Round2(base * aliquotaRPPS)
 	}
 	return CalcularINSS(base, competencia)
+}
+
+// CalcularPrevidenciaNaCompetencia calcula a contribuição oficial do
+// servidor usando a alíquota RPPS padrão (14%) quando não parametrizada.
+func CalcularPrevidenciaNaCompetencia(base float64, regimePrevidencia string, competencia time.Time) float64 {
+	return CalcularPrevidenciaServidor(base, regimePrevidencia, competencia, AliquotaRPPSPadrao)
 }
 
 // ResultadoIRRF detalha o cálculo para conferência no contracheque.

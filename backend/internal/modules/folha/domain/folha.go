@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"time"
 
@@ -32,20 +33,22 @@ type Rubrica struct {
 }
 
 type Competencia struct {
-	ID             uuid.UUID  `json:"id"`
-	EntidadeID     uuid.UUID  `json:"entidade_id"`
-	Ano            int        `json:"ano"`
-	Mes            int        `json:"mes"`
-	Tipo           string     `json:"tipo"`
-	Status         string     `json:"status"`
-	TotalBruto     float64    `json:"total_bruto"`
-	TotalDescontos float64    `json:"total_descontos"`
-	TotalLiquido   float64    `json:"total_liquido"`
-	TotalFGTS      float64    `json:"total_fgts"`
-	FechadaEm      *time.Time `json:"fechada_em,omitempty"`
-	FechadaPor     string     `json:"fechada_por"`
-	CreatedAt      time.Time  `json:"created_at"`
-	UpdatedAt      time.Time  `json:"updated_at"`
+	ID                uuid.UUID  `json:"id"`
+	EntidadeID        uuid.UUID  `json:"entidade_id"`
+	Ano               int        `json:"ano"`
+	Mes               int        `json:"mes"`
+	Tipo              string     `json:"tipo"`
+	Status            string     `json:"status"`
+	TotalBruto        float64    `json:"total_bruto"`
+	TotalDescontos    float64    `json:"total_descontos"`
+	TotalLiquido      float64    `json:"total_liquido"`
+	TotalFGTS         float64    `json:"total_fgts"`
+	TotalINSSPatronal float64    `json:"total_inss_patronal"`
+	TotalRPPSPatronal float64    `json:"total_rpps_patronal"`
+	FechadaEm         *time.Time `json:"fechada_em,omitempty"`
+	FechadaPor        string     `json:"fechada_por"`
+	CreatedAt         time.Time  `json:"created_at"`
+	UpdatedAt         time.Time  `json:"updated_at"`
 }
 
 type Contracheque struct {
@@ -67,6 +70,8 @@ type Contracheque struct {
 	ValorIRRF         float64   `json:"valor_irrf"`
 	BaseFGTS          float64   `json:"base_fgts"`
 	ValorFGTS         float64   `json:"valor_fgts"`
+	ValorINSSPatronal float64   `json:"valor_inss_patronal"`
+	ValorRPPSPatronal float64   `json:"valor_rpps_patronal"`
 	CreatedAt         time.Time `json:"created_at"`
 	UpdatedAt         time.Time `json:"updated_at"`
 }
@@ -129,6 +134,63 @@ func CalcularFGTS(base float64, regimeTrabalho string) float64 {
 		return 0
 	}
 	return Round2(base * 0.08)
+}
+
+// ParametrosEntidade guarda as alíquotas previdenciárias e patronais da entidade.
+type ParametrosEntidade struct {
+	EntidadeID           uuid.UUID `json:"entidade_id"`
+	AliquotaRPPSServidor float64   `json:"aliquota_rpps_servidor"`
+	AliquotaRPPSPatronal float64   `json:"aliquota_rpps_patronal"`
+	AliquotaINSSPatronal float64   `json:"aliquota_inss_patronal"`
+	AliquotaRAT          float64   `json:"aliquota_rat"`
+	FAP                  float64   `json:"fap"`
+	AliquotaTerceiros    float64   `json:"aliquota_terceiros"`
+}
+
+// ParametrosPadrao devolve as alíquotas legais padrão quando a entidade ainda
+// não parametrizou as suas (EC 103/2019: RPPS 14%; Lei 8.212/91: INSS patronal
+// 20% + RAT 2% × FAP 1,0 + Terceiros 5,8%).
+func ParametrosPadrao(entidadeID uuid.UUID) ParametrosEntidade {
+	return ParametrosEntidade{
+		EntidadeID:           entidadeID,
+		AliquotaRPPSServidor: AliquotaRPPSPadrao,
+		AliquotaRPPSPatronal: AliquotaRPPSPadrao,
+		AliquotaINSSPatronal: 0.20,
+		AliquotaRAT:          0.02,
+		FAP:                  1.0,
+		AliquotaTerceiros:    0.058,
+	}
+}
+
+// Validar verifica se todas as alíquotas estão dentro das faixas legais.
+func (p ParametrosEntidade) Validar() error {
+	if p.EntidadeID == uuid.Nil {
+		return fmt.Errorf("%w: entidade_id obrigatório", ErrValidation)
+	}
+	if p.AliquotaRPPSServidor < 0 || p.AliquotaRPPSServidor > 0.5 ||
+		p.AliquotaRPPSPatronal < 0 || p.AliquotaRPPSPatronal > 0.5 ||
+		p.AliquotaINSSPatronal < 0 || p.AliquotaINSSPatronal > 0.5 ||
+		p.AliquotaRAT < 0 || p.AliquotaRAT > 0.1 ||
+		p.FAP < 0.5 || p.FAP > 2.0 ||
+		p.AliquotaTerceiros < 0 || p.AliquotaTerceiros > 0.2 {
+		return fmt.Errorf("%w: alíquotas previdenciárias ou FAP fora da faixa permitida", ErrValidation)
+	}
+	return nil
+}
+
+// CalcularEncargosPatronais calcula a contribuição patronal sobre a base
+// previdenciária (sem teto do segurado, Lei 8.212/91 art. 22):
+//   - RPPS: base * AliquotaRPPSPatronal
+//   - RGPS: base * (AliquotaINSSPatronal + AliquotaRAT*FAP + AliquotaTerceiros)
+func CalcularEncargosPatronais(basePrev float64, regimePrevidencia string, p ParametrosEntidade) (inssPatronal, rppsPatronal float64) {
+	if basePrev <= 0 {
+		return 0, 0
+	}
+	if regimePrevidencia == "rpps" {
+		return 0, Round2(basePrev * p.AliquotaRPPSPatronal)
+	}
+	aliq := p.AliquotaINSSPatronal + p.AliquotaRAT*p.FAP + p.AliquotaTerceiros
+	return Round2(basePrev * aliq), 0
 }
 
 // DependenteIRRF é um dependente vigente na competência, como o RH cadastrou.

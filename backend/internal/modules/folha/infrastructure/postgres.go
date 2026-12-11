@@ -82,7 +82,8 @@ func (r *Repository) EnsureRubricaSistema(ctx context.Context, tx database.DBTX,
 func (r *Repository) ListCompetencias(ctx context.Context, pool database.DBTX) ([]domain.Competencia, error) {
 	rows, err := pool.Query(ctx, `
 		SELECT id, entidade_id, ano, mes, tipo, status, total_bruto::float8, total_descontos::float8,
-		       total_liquido::float8, total_fgts::float8, fechada_em, fechada_por, created_at, updated_at
+		       total_liquido::float8, total_fgts::float8, total_inss_patronal::float8, total_rpps_patronal::float8,
+		       fechada_em, fechada_por, created_at, updated_at
 		FROM folha_competencias ORDER BY ano DESC, mes DESC, created_at DESC`)
 	if err != nil {
 		return nil, err
@@ -93,6 +94,7 @@ func (r *Repository) ListCompetencias(ctx context.Context, pool database.DBTX) (
 		var x domain.Competencia
 		if err := rows.Scan(&x.ID, &x.EntidadeID, &x.Ano, &x.Mes, &x.Tipo, &x.Status,
 			&x.TotalBruto, &x.TotalDescontos, &x.TotalLiquido, &x.TotalFGTS,
+			&x.TotalINSSPatronal, &x.TotalRPPSPatronal,
 			&x.FechadaEm, &x.FechadaPor, &x.CreatedAt, &x.UpdatedAt); err != nil {
 			return nil, err
 		}
@@ -107,10 +109,12 @@ func (r *Repository) CriarCompetencia(ctx context.Context, tx database.DBTX, x d
 		INSERT INTO folha_competencias (entidade_id, ano, mes, tipo)
 		VALUES ($1, $2, $3, $4)
 		RETURNING id, entidade_id, ano, mes, tipo, status, total_bruto::float8, total_descontos::float8,
-		          total_liquido::float8, total_fgts::float8, fechada_em, fechada_por, created_at, updated_at`,
+		          total_liquido::float8, total_fgts::float8, total_inss_patronal::float8, total_rpps_patronal::float8,
+		          fechada_em, fechada_por, created_at, updated_at`,
 		x.EntidadeID, x.Ano, x.Mes, x.Tipo,
 	).Scan(&out.ID, &out.EntidadeID, &out.Ano, &out.Mes, &out.Tipo, &out.Status,
 		&out.TotalBruto, &out.TotalDescontos, &out.TotalLiquido, &out.TotalFGTS,
+		&out.TotalINSSPatronal, &out.TotalRPPSPatronal,
 		&out.FechadaEm, &out.FechadaPor, &out.CreatedAt, &out.UpdatedAt)
 	if isUniqueViolation(err) {
 		return out, domain.ErrDuplicate
@@ -125,10 +129,12 @@ func (r *Repository) GetCompetenciaForUpdate(ctx context.Context, tx database.DB
 	var out domain.Competencia
 	err := tx.QueryRow(ctx, `
 		SELECT id, entidade_id, ano, mes, tipo, status, total_bruto::float8, total_descontos::float8,
-		       total_liquido::float8, total_fgts::float8, fechada_em, fechada_por, created_at, updated_at
+		       total_liquido::float8, total_fgts::float8, total_inss_patronal::float8, total_rpps_patronal::float8,
+		       fechada_em, fechada_por, created_at, updated_at
 		FROM folha_competencias WHERE id = $1 FOR UPDATE`, id,
 	).Scan(&out.ID, &out.EntidadeID, &out.Ano, &out.Mes, &out.Tipo, &out.Status,
 		&out.TotalBruto, &out.TotalDescontos, &out.TotalLiquido, &out.TotalFGTS,
+		&out.TotalINSSPatronal, &out.TotalRPPSPatronal,
 		&out.FechadaEm, &out.FechadaPor, &out.CreatedAt, &out.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, domain.ErrNotFound
@@ -197,8 +203,9 @@ func (r *Repository) UpsertContracheque(ctx context.Context, tx database.DBTX, c
 		INSERT INTO folha_contracheques (
 			competencia_id, vinculo_id, pessoa_id, regime_trabalho, regime_previdencia,
 			salario_base, total_proventos, total_descontos, valor_liquido,
-			base_inss, valor_inss, base_irrf, valor_irrf, base_fgts, valor_fgts
-		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+			base_inss, valor_inss, base_irrf, valor_irrf, base_fgts, valor_fgts,
+			valor_inss_patronal, valor_rpps_patronal
+		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
 		ON CONFLICT (competencia_id, vinculo_id) DO UPDATE SET
 			regime_trabalho = EXCLUDED.regime_trabalho,
 			regime_previdencia = EXCLUDED.regime_previdencia,
@@ -212,18 +219,23 @@ func (r *Repository) UpsertContracheque(ctx context.Context, tx database.DBTX, c
 			valor_irrf = EXCLUDED.valor_irrf,
 			base_fgts = EXCLUDED.base_fgts,
 			valor_fgts = EXCLUDED.valor_fgts,
+			valor_inss_patronal = EXCLUDED.valor_inss_patronal,
+			valor_rpps_patronal = EXCLUDED.valor_rpps_patronal,
 			updated_at = now()
 		RETURNING id, competencia_id, vinculo_id, pessoa_id, regime_trabalho, regime_previdencia,
 		          salario_base::float8, total_proventos::float8, total_descontos::float8, valor_liquido::float8,
 		          base_inss::float8, valor_inss::float8, base_irrf::float8, valor_irrf::float8,
-		          base_fgts::float8, valor_fgts::float8, created_at, updated_at`,
+		          base_fgts::float8, valor_fgts::float8, valor_inss_patronal::float8, valor_rpps_patronal::float8,
+		          created_at, updated_at`,
 		c.CompetenciaID, c.VinculoID, c.PessoaID, c.RegimeTrabalho, c.RegimePrevidencia,
 		c.SalarioBase, c.TotalProventos, c.TotalDescontos, c.ValorLiquido,
 		c.BaseINSS, c.ValorINSS, c.BaseIRRF, c.ValorIRRF, c.BaseFGTS, c.ValorFGTS,
+		c.ValorINSSPatronal, c.ValorRPPSPatronal,
 	).Scan(&out.ID, &out.CompetenciaID, &out.VinculoID, &out.PessoaID, &out.RegimeTrabalho, &out.RegimePrevidencia,
 		&out.SalarioBase, &out.TotalProventos, &out.TotalDescontos, &out.ValorLiquido,
 		&out.BaseINSS, &out.ValorINSS, &out.BaseIRRF, &out.ValorIRRF,
-		&out.BaseFGTS, &out.ValorFGTS, &out.CreatedAt, &out.UpdatedAt)
+		&out.BaseFGTS, &out.ValorFGTS, &out.ValorINSSPatronal, &out.ValorRPPSPatronal,
+		&out.CreatedAt, &out.UpdatedAt)
 	return out, err
 }
 
@@ -246,18 +258,21 @@ func (r *Repository) InserirItem(ctx context.Context, tx database.DBTX, item dom
 	return out, err
 }
 
-func (r *Repository) AtualizarTotaisCompetencia(ctx context.Context, tx database.DBTX, id uuid.UUID, bruto, descontos, liquido, fgts float64) (domain.Competencia, error) {
+func (r *Repository) AtualizarTotaisCompetencia(ctx context.Context, tx database.DBTX, id uuid.UUID, bruto, descontos, liquido, fgts, inssPat, rppsPat float64) (domain.Competencia, error) {
 	var out domain.Competencia
 	err := tx.QueryRow(ctx, `
 		UPDATE folha_competencias
 		SET status = 'calculada', total_bruto = $2, total_descontos = $3,
-		    total_liquido = $4, total_fgts = $5, updated_at = now()
+		    total_liquido = $4, total_fgts = $5, total_inss_patronal = $6, total_rpps_patronal = $7,
+		    updated_at = now()
 		WHERE id = $1
 		RETURNING id, entidade_id, ano, mes, tipo, status, total_bruto::float8, total_descontos::float8,
-		          total_liquido::float8, total_fgts::float8, fechada_em, fechada_por, created_at, updated_at`,
-		id, bruto, descontos, liquido, fgts,
+		          total_liquido::float8, total_fgts::float8, total_inss_patronal::float8, total_rpps_patronal::float8,
+		          fechada_em, fechada_por, created_at, updated_at`,
+		id, bruto, descontos, liquido, fgts, inssPat, rppsPat,
 	).Scan(&out.ID, &out.EntidadeID, &out.Ano, &out.Mes, &out.Tipo, &out.Status,
 		&out.TotalBruto, &out.TotalDescontos, &out.TotalLiquido, &out.TotalFGTS,
+		&out.TotalINSSPatronal, &out.TotalRPPSPatronal,
 		&out.FechadaEm, &out.FechadaPor, &out.CreatedAt, &out.UpdatedAt)
 	return out, err
 }
@@ -269,10 +284,12 @@ func (r *Repository) FecharCompetencia(ctx context.Context, tx database.DBTX, id
 		SET status = 'fechada', fechada_em = now(), fechada_por = $2, updated_at = now()
 		WHERE id = $1
 		RETURNING id, entidade_id, ano, mes, tipo, status, total_bruto::float8, total_descontos::float8,
-		          total_liquido::float8, total_fgts::float8, fechada_em, fechada_por, created_at, updated_at`,
+		          total_liquido::float8, total_fgts::float8, total_inss_patronal::float8, total_rpps_patronal::float8,
+		          fechada_em, fechada_por, created_at, updated_at`,
 		id, ator,
 	).Scan(&out.ID, &out.EntidadeID, &out.Ano, &out.Mes, &out.Tipo, &out.Status,
 		&out.TotalBruto, &out.TotalDescontos, &out.TotalLiquido, &out.TotalFGTS,
+		&out.TotalINSSPatronal, &out.TotalRPPSPatronal,
 		&out.FechadaEm, &out.FechadaPor, &out.CreatedAt, &out.UpdatedAt)
 	return out, err
 }
@@ -283,7 +300,9 @@ func (r *Repository) ListContrachequesTx(ctx context.Context, tx database.DBTX, 
 		       c.regime_trabalho, c.regime_previdencia, c.salario_base::float8,
 		       c.total_proventos::float8, c.total_descontos::float8, c.valor_liquido::float8,
 		       c.base_inss::float8, c.valor_inss::float8, c.base_irrf::float8, c.valor_irrf::float8,
-		       c.base_fgts::float8, c.valor_fgts::float8, c.created_at, c.updated_at
+		       c.base_fgts::float8, c.valor_fgts::float8,
+		       c.valor_inss_patronal::float8, c.valor_rpps_patronal::float8,
+		       c.created_at, c.updated_at
 		FROM folha_contracheques c
 		JOIN rh_vinculos v ON v.id = c.vinculo_id
 		JOIN pessoas p ON p.id = c.pessoa_id
@@ -300,7 +319,8 @@ func (r *Repository) ListContrachequesTx(ctx context.Context, tx database.DBTX, 
 			&x.RegimeTrabalho, &x.RegimePrevidencia, &x.SalarioBase,
 			&x.TotalProventos, &x.TotalDescontos, &x.ValorLiquido,
 			&x.BaseINSS, &x.ValorINSS, &x.BaseIRRF, &x.ValorIRRF,
-			&x.BaseFGTS, &x.ValorFGTS, &x.CreatedAt, &x.UpdatedAt); err != nil {
+			&x.BaseFGTS, &x.ValorFGTS, &x.ValorINSSPatronal, &x.ValorRPPSPatronal,
+			&x.CreatedAt, &x.UpdatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, x)
@@ -314,7 +334,9 @@ func (r *Repository) ListContracheques(ctx context.Context, pool database.DBTX, 
 		       c.regime_trabalho, c.regime_previdencia, c.salario_base::float8,
 		       c.total_proventos::float8, c.total_descontos::float8, c.valor_liquido::float8,
 		       c.base_inss::float8, c.valor_inss::float8, c.base_irrf::float8, c.valor_irrf::float8,
-		       c.base_fgts::float8, c.valor_fgts::float8, c.created_at, c.updated_at
+		       c.base_fgts::float8, c.valor_fgts::float8,
+		       c.valor_inss_patronal::float8, c.valor_rpps_patronal::float8,
+		       c.created_at, c.updated_at
 		FROM folha_contracheques c
 		JOIN rh_vinculos v ON v.id = c.vinculo_id
 		JOIN pessoas p ON p.id = c.pessoa_id
@@ -331,7 +353,8 @@ func (r *Repository) ListContracheques(ctx context.Context, pool database.DBTX, 
 			&x.RegimeTrabalho, &x.RegimePrevidencia, &x.SalarioBase,
 			&x.TotalProventos, &x.TotalDescontos, &x.ValorLiquido,
 			&x.BaseINSS, &x.ValorINSS, &x.BaseIRRF, &x.ValorIRRF,
-			&x.BaseFGTS, &x.ValorFGTS, &x.CreatedAt, &x.UpdatedAt); err != nil {
+			&x.BaseFGTS, &x.ValorFGTS, &x.ValorINSSPatronal, &x.ValorRPPSPatronal,
+			&x.CreatedAt, &x.UpdatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, x)
@@ -490,4 +513,45 @@ func (r *Repository) Adiantamentos13Pagos(ctx context.Context, tx database.DBTX,
 		out[v] = total
 	}
 	return out, rows.Err()
+}
+
+func (r *Repository) GetParametrosEntidade(ctx context.Context, db database.DBTX, entidadeID uuid.UUID) (domain.ParametrosEntidade, error) {
+	var out domain.ParametrosEntidade
+	err := db.QueryRow(ctx, `
+		SELECT entidade_id, aliquota_rpps_servidor::float8, aliquota_rpps_patronal::float8,
+		       aliquota_inss_patronal::float8, aliquota_rat::float8, fap::float8, aliquota_terceiros::float8
+		FROM folha_parametros_entidade WHERE entidade_id = $1`, entidadeID,
+	).Scan(&out.EntidadeID, &out.AliquotaRPPSServidor, &out.AliquotaRPPSPatronal,
+		&out.AliquotaINSSPatronal, &out.AliquotaRAT, &out.FAP, &out.AliquotaTerceiros)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return out, domain.ErrNotFound
+	}
+	return out, err
+}
+
+func (r *Repository) UpsertParametrosEntidade(ctx context.Context, db database.DBTX, p domain.ParametrosEntidade) (domain.ParametrosEntidade, error) {
+	var out domain.ParametrosEntidade
+	err := db.QueryRow(ctx, `
+		INSERT INTO folha_parametros_entidade (
+			entidade_id, aliquota_rpps_servidor, aliquota_rpps_patronal,
+			aliquota_inss_patronal, aliquota_rat, fap, aliquota_terceiros
+		) VALUES ($1,$2,$3,$4,$5,$6,$7)
+		ON CONFLICT (cliente_id, entidade_id) DO UPDATE SET
+			aliquota_rpps_servidor = EXCLUDED.aliquota_rpps_servidor,
+			aliquota_rpps_patronal = EXCLUDED.aliquota_rpps_patronal,
+			aliquota_inss_patronal = EXCLUDED.aliquota_inss_patronal,
+			aliquota_rat = EXCLUDED.aliquota_rat,
+			fap = EXCLUDED.fap,
+			aliquota_terceiros = EXCLUDED.aliquota_terceiros,
+			updated_at = now()
+		RETURNING entidade_id, aliquota_rpps_servidor::float8, aliquota_rpps_patronal::float8,
+		          aliquota_inss_patronal::float8, aliquota_rat::float8, fap::float8, aliquota_terceiros::float8`,
+		p.EntidadeID, p.AliquotaRPPSServidor, p.AliquotaRPPSPatronal,
+		p.AliquotaINSSPatronal, p.AliquotaRAT, p.FAP, p.AliquotaTerceiros,
+	).Scan(&out.EntidadeID, &out.AliquotaRPPSServidor, &out.AliquotaRPPSPatronal,
+		&out.AliquotaINSSPatronal, &out.AliquotaRAT, &out.FAP, &out.AliquotaTerceiros)
+	if isFKViolation(err) {
+		return out, fmt.Errorf("%w: entidade inexistente", domain.ErrValidation)
+	}
+	return out, err
 }

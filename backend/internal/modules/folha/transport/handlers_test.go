@@ -43,6 +43,9 @@ func (quebrado) ListContracheques(context.Context, database.DBTX, uuid.UUID) ([]
 func (quebrado) ListEventosESocial(context.Context, database.DBTX, uuid.UUID) ([]domain.EventoESocial, error) {
 	return nil, errFora
 }
+func (quebrado) GetParametrosEntidade(context.Context, database.DBTX, uuid.UUID) (domain.ParametrosEntidade, error) {
+	return domain.ParametrosEntidade{}, errFora
+}
 
 func roteador(svc *application.Service) http.Handler {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -120,6 +123,16 @@ func TestRotas(t *testing.T) {
 	espera(200, pedir(r, "POST", "/folha/competencias/"+c+"/calcular", ""), "calcular")
 	espera(404, pedir(r, "POST", "/folha/competencias/"+uuid.NewString()+"/fechar", ""), "fechar inexistente")
 	espera(200, pedir(r, "POST", "/folha/competencias/"+c+"/fechar", ""), "fechar")
+
+	// Parâmetros previdenciários e patronais por entidade.
+	espera(422, pedir(r, "GET", "/folha/parametros/x", ""), "parametros get id")
+	espera(200, pedir(r, "GET", "/folha/parametros/"+v.EntidadeID.String(), ""), "parametros get padrão")
+	espera(500, pedir(fora, "GET", "/folha/parametros/"+v.EntidadeID.String(), ""), "parametros get fora")
+	espera(422, pedir(r, "PUT", "/folha/parametros/x", `{}`), "parametros put id")
+	espera(400, pedir(r, "PUT", "/folha/parametros/"+v.EntidadeID.String(), "{"), "parametros put json")
+	paramBody := `{"aliquota_rpps_servidor":0.14,"aliquota_rpps_patronal":0.18,"aliquota_inss_patronal":0.20,"aliquota_rat":0.02,"fap":1.0,"aliquota_terceiros":0.058}`
+	espera(422, pedir(r, "PUT", "/folha/parametros/"+uuid.NewString(), paramBody), "parametros put entidade inexistente")
+	espera(200, pedir(r, "PUT", "/folha/parametros/"+v.EntidadeID.String(), paramBody), "parametros put ok")
 }
 
 func TestFecharSemIdentidade(t *testing.T) {

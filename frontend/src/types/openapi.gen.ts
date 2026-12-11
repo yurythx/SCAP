@@ -4333,6 +4333,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/folha/parametros/{entidade_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Folha de Pagamento e eSocial — Obter /folha/parametros/{entidade_id}
+         * @description Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+         */
+        get: operations["getFolhaParametrosEntidadeId"];
+        /**
+         * Folha de Pagamento e eSocial — Salvar /folha/parametros/{entidade_id}
+         * @description Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+         */
+        put: operations["putFolhaParametrosEntidadeId"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/folha/rubricas": {
         parameters: {
             query?: never;
@@ -11863,7 +11887,9 @@ export interface components {
             total_bruto: number;
             total_descontos: number;
             total_fgts: number;
+            total_inss_patronal: number;
             total_liquido: number;
+            total_rpps_patronal: number;
             /** Format: date-time */
             updated_at: string;
         };
@@ -11898,8 +11924,10 @@ export interface components {
             updated_at: string;
             valor_fgts: number;
             valor_inss: number;
+            valor_inss_patronal: number;
             valor_irrf: number;
             valor_liquido: number;
+            valor_rpps_patronal: number;
             /** Format: uuid */
             vinculo_id: string;
         };
@@ -11940,6 +11968,24 @@ export interface components {
             valor?: number;
             /** Format: uuid */
             vinculo_id: string;
+        };
+        FolhaParametrosEntidade: {
+            aliquota_inss_patronal: number;
+            aliquota_rat: number;
+            aliquota_rpps_patronal: number;
+            aliquota_rpps_servidor: number;
+            aliquota_terceiros: number;
+            /** Format: uuid */
+            entidade_id: string;
+            fap: number;
+        };
+        FolhaParametrosEntidadeRequest: {
+            aliquota_inss_patronal?: number;
+            aliquota_rat?: number;
+            aliquota_rpps_patronal?: number;
+            aliquota_rpps_servidor?: number;
+            aliquota_terceiros?: number;
+            fap?: number;
         };
         FolhaRubrica: {
             ativo: boolean;
@@ -24480,6 +24526,74 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
                         data?: components["schemas"]["FolhaItemFolha"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ModuleDisabledOrNotFound"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getFolhaParametrosEntidadeId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entidade_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sucesso — payload em `data`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["FolhaParametrosEntidade"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ModuleDisabledOrNotFound"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    putFolhaParametrosEntidadeId: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Chave única por operação lógica (recomenda-se um UUID gerado no cliente), escopada ao usuário autenticado. Reenviar a mesma requisição com a mesma chave reproduz a resposta original em vez de reexecutar a operação — ver a nota de Idempotência na descrição geral da API.
+                 * @example 3f2b9e0a-6d34-4e77-9c3e-2b6f8e6b6a3d
+                 */
+                "X-Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                entidade_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FolhaParametrosEntidadeRequest"];
+            };
+        };
+        responses: {
+            /** @description Sucesso — payload em `data`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["FolhaParametrosEntidade"];
                     };
                 };
             };

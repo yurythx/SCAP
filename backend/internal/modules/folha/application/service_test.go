@@ -147,6 +147,20 @@ func TestFalhaDoRepositorioPropaga(t *testing.T) {
 		"ListES": func() op {
 			return func(s *application.Service) error { _, err := s.ListEventosESocial(e.ctx, uuid.New()); return err }
 		},
+		"GetParametros": func() op {
+			ent := dbtest.Entidade(t, e.pool)
+			if _, err := e.real().SalvarParametrosEntidade(e.ctx, domain.ParametrosPadrao(ent)); err != nil {
+				t.Fatal(err)
+			}
+			return func(s *application.Service) error { _, err := s.GetParametrosEntidade(e.ctx, ent); return err }
+		},
+		"SalvarParametros": func() op {
+			ent := dbtest.Entidade(t, e.pool)
+			return func(s *application.Service) error {
+				_, err := s.SalvarParametrosEntidade(e.ctx, domain.ParametrosPadrao(ent))
+				return err
+			}
+		},
 	}
 	for nome, o := range ops {
 		probe := &faultRepo{inner: infrastructure.NewRepository()}
@@ -289,6 +303,51 @@ func TestCalculoEFechamento(t *testing.T) {
 	}
 	if _, err := s.LancarManual(e.ctx, c.ID, clt.ID, prov, 1, 1); !errors.Is(err, domain.ErrCompetenciaClosed) {
 		t.Fatal("lançar em fechada")
+	}
+}
+
+func TestParametrosEEncargosPatronais(t *testing.T) {
+	e := novoEnv(t)
+	s := e.real()
+	ent := dbtest.Entidade(t, e.pool)
+	// Sem cadastro prévio retorna os padrões legais.
+	padrao, err := s.GetParametrosEntidade(e.ctx, ent)
+	if err != nil || padrao.AliquotaRPPSServidor != 0.14 || padrao.AliquotaINSSPatronal != 0.20 {
+		t.Fatalf("padrão: %+v %v", padrao, err)
+	}
+	if _, err := s.SalvarParametrosEntidade(e.ctx, domain.ParametrosEntidade{}); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("parâmetros inválidos aceitos: %v", err)
+	}
+	// Configura RPPS 11% servidor / 18% patronal e INSS 20% + RAT 3% × FAP 1,0 + Terceiros 0% (órgão público).
+	custom := domain.ParametrosEntidade{
+		EntidadeID: ent, AliquotaRPPSServidor: 0.11, AliquotaRPPSPatronal: 0.18,
+		AliquotaINSSPatronal: 0.20, AliquotaRAT: 0.03, FAP: 1.0, AliquotaTerceiros: 0,
+	}
+	if _, err := s.SalvarParametrosEntidade(e.ctx, custom); err != nil {
+		t.Fatal(err)
+	}
+	dbtest.VinculoEm(t, e.pool, ent, "clt", "rgps", 4000)
+	dbtest.VinculoEm(t, e.pool, ent, "estatutario", "rpps", 5000)
+	comp := e.comp(ent, "mensal")
+	calc, err := s.CalcularCompetencia(e.ctx, comp.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// RGPS 4000 × 23% = 920; RPPS 5000 × 18% = 900.
+	if calc.TotalINSSPatronal != 920 || calc.TotalRPPSPatronal != 900 {
+		t.Fatalf("totais patronais: got (%.2f, %.2f), want (920, 900)", calc.TotalINSSPatronal, calc.TotalRPPSPatronal)
+	}
+	ccs, err := s.ListContracheques(e.ctx, comp.ID)
+	if err != nil || len(ccs) != 2 {
+		t.Fatalf("contracheques: %d %v", len(ccs), err)
+	}
+	for _, cc := range ccs {
+		if cc.RegimePrevidencia == "rpps" && (cc.ValorINSS != 550 || cc.ValorRPPSPatronal != 900) {
+			t.Errorf("RPPS servidor 11%% (550) e patronal 18%% (900): %+v", cc)
+		}
+		if cc.RegimePrevidencia == "rgps" && cc.ValorINSSPatronal != 920 {
+			t.Errorf("RGPS patronal 23%% (920): %+v", cc)
+		}
 	}
 }
 

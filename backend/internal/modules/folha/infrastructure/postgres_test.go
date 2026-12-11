@@ -35,13 +35,15 @@ func TestFalhasDoBanco(t *testing.T) {
 		_, erros["Adiantamentos13Pagos"] = r.Adiantamentos13Pagos(ctx, db, id, 2026)
 		_, erros["UpsertContracheque"] = r.UpsertContracheque(ctx, db, domain.Contracheque{})
 		_, erros["InserirItem"] = r.InserirItem(ctx, db, domain.ItemFolha{})
-		_, erros["AtualizarTotaisCompetencia"] = r.AtualizarTotaisCompetencia(ctx, db, id, 0, 0, 0, 0)
+		_, erros["AtualizarTotaisCompetencia"] = r.AtualizarTotaisCompetencia(ctx, db, id, 0, 0, 0, 0, 0, 0)
 		_, erros["FecharCompetencia"] = r.FecharCompetencia(ctx, db, id, "x")
 		_, erros["ListContrachequesTx"] = r.ListContrachequesTx(ctx, db, id)
 		_, erros["ListContracheques"] = r.ListContracheques(ctx, db, id)
 		_, erros["GetVinculo"] = r.GetVinculo(ctx, db, id)
 		_, erros["InserirEventoESocial"] = r.InserirEventoESocial(ctx, db, domain.EventoESocial{})
 		_, erros["ListEventosESocial"] = r.ListEventosESocial(ctx, db, id)
+		_, erros["GetParametrosEntidade"] = r.GetParametrosEntidade(ctx, db, id)
+		_, erros["UpsertParametrosEntidade"] = r.UpsertParametrosEntidade(ctx, db, domain.ParametrosPadrao(id))
 		if nome == "fail" {
 			erros["LimparItensAutomaticos"] = r.LimparItensAutomaticos(ctx, db, id)
 			erros["RemoverContrachequesFora"] = r.RemoverContrachequesFora(ctx, db, id, nil)
@@ -66,5 +68,8 @@ func TestErrosTraduzidos(t *testing.T) {
 	}
 	if _, err := r.InserirItem(ctx, pool, domain.ItemFolha{ContrachequeID: uuid.New(), RubricaID: uuid.New(), Origem: "manual"}); !errors.Is(err, domain.ErrValidation) {
 		t.Fatalf("rubrica inexistente: %v", err)
+	}
+	if _, err := r.UpsertParametrosEntidade(ctx, pool, domain.ParametrosPadrao(uuid.New())); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("entidade inexistente em parâmetros: %v", err)
 	}
 }

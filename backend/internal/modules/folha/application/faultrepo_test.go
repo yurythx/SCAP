@@ -184,13 +184,13 @@ func (fr *faultRepo) InserirItem(ctx context.Context, db database.DBTX, item dom
 	return fr.inner.InserirItem(ctx, db, item)
 }
 
-func (fr *faultRepo) AtualizarTotaisCompetencia(ctx context.Context, db database.DBTX, id uuid.UUID, bruto float64, descontos float64, liquido float64, fgts float64) (domain.Competencia, error) {
+func (fr *faultRepo) AtualizarTotaisCompetencia(ctx context.Context, db database.DBTX, id uuid.UUID, bruto float64, descontos float64, liquido float64, fgts float64, inssPat float64, rppsPat float64) (domain.Competencia, error) {
 	if err := fr.hook("AtualizarTotaisCompetencia"); err != nil {
 		var z0 domain.Competencia
 		return z0, err
 	}
 	defer fr.post(ctx, db)
-	return fr.inner.AtualizarTotaisCompetencia(ctx, db, id, bruto, descontos, liquido, fgts)
+	return fr.inner.AtualizarTotaisCompetencia(ctx, db, id, bruto, descontos, liquido, fgts, inssPat, rppsPat)
 }
 
 func (fr *faultRepo) FecharCompetencia(ctx context.Context, db database.DBTX, id uuid.UUID, ator string) (domain.Competencia, error) {
@@ -253,4 +253,22 @@ func (fr *faultRepo) RemoverContrachequesFora(ctx context.Context, db database.D
 	}
 	defer fr.post(ctx, db)
 	return fr.inner.RemoverContrachequesFora(ctx, db, compID, manter)
+}
+
+func (fr *faultRepo) GetParametrosEntidade(ctx context.Context, db database.DBTX, entidadeID uuid.UUID) (domain.ParametrosEntidade, error) {
+	if err := fr.hook("GetParametrosEntidade"); err != nil {
+		var z0 domain.ParametrosEntidade
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.GetParametrosEntidade(ctx, db, entidadeID)
+}
+
+func (fr *faultRepo) UpsertParametrosEntidade(ctx context.Context, db database.DBTX, p domain.ParametrosEntidade) (domain.ParametrosEntidade, error) {
+	if err := fr.hook("UpsertParametrosEntidade"); err != nil {
+		var z0 domain.ParametrosEntidade
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.UpsertParametrosEntidade(ctx, db, p)
 }

@@ -266,7 +266,8 @@ func TestEventos(t *testing.T) {
 	comp := uuid.NewString()
 	// mes 13 (folha de 13º) vence como dezembro; competência antiga vence hoje
 	folha := evento(t, map[string]any{"competencia_id": comp, "entidade_id": e.ent.String(), "ano": 2020, "mes": 13, "tipo": "decimo_terceiro",
-		"total_liquido": 100, "total_prev_rgps": 11, "total_prev_rpps": 0, "total_irrf": 5, "total_fgts": 8})
+		"total_liquido": 100, "total_prev_rgps": 11, "total_prev_rpps": 0, "total_irrf": 5, "total_fgts": 8,
+		"total_inss_patronal": 27.8, "total_rpps_patronal": 14})
 	for range 2 {
 		if err := s.HandleFolhaFechadaEvent(e.ctx, folha); err != nil {
 			t.Fatal(err)
@@ -293,8 +294,8 @@ func TestEventos(t *testing.T) {
 	if !achouMedicao {
 		t.Error("medição não gerou título a pagar")
 	}
-	if len(origens) != 4 {
-		t.Fatalf("títulos da folha (RPPS zerado não gera): %v", origens)
+	if len(origens) != 6 {
+		t.Fatalf("títulos da folha (RPPS retido zerado não gera; inclui INSS/RPPS patronal): %v", origens)
 	}
 	hoje := fuso.Hoje(time.Now()).Format("2006-01-02")
 	for _, o := range []string{"folha_prev_rgps", "folha_irrf", "folha_fgts"} {

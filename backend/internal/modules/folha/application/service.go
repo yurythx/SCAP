@@ -162,12 +162,18 @@ func (s *Service) CalcularCompetencia(ctx context.Context, compID uuid.UUID) (do
 		}
 
 		rubs := rubricasSistema{sal: rubSal, inss: rubINSS, irrf: rubIRRF, fgts: rubFGTS}
+		params, err := s.repo.GetParametrosEntidade(ctx, tx, comp.EntidadeID)
+		if errors.Is(err, domain.ErrNotFound) {
+			params = domain.ParametrosPadrao(comp.EntidadeID)
+		} else if err != nil {
+			return err
+		}
 		var tot totaisFolha
 		switch comp.Tipo {
 		case "mensal":
-			tot, err = s.calcularMensal(ctx, tx, comp, rubs)
+			tot, err = s.calcularMensal(ctx, tx, comp, rubs, params)
 		case "decimo_terceiro":
-			tot, err = s.calcularDecimoTerceiro(ctx, tx, comp, rubs)
+			tot, err = s.calcularDecimoTerceiro(ctx, tx, comp, rubs, params)
 		default:
 			// Rescisão e complementar têm regras próprias (verbas
 			// rescisórias, diferenças): até existirem, recusar em vez de
@@ -178,7 +184,7 @@ func (s *Service) CalcularCompetencia(ctx context.Context, compID uuid.UUID) (do
 			return err
 		}
 
-		out, err = s.repo.AtualizarTotaisCompetencia(ctx, tx, compID, tot.bruto, tot.descontos, tot.liquido, tot.fgts)
+		out, err = s.repo.AtualizarTotaisCompetencia(ctx, tx, compID, tot.bruto, tot.descontos, tot.liquido, tot.fgts, tot.inssPat, tot.rppsPat)
 		if err != nil {
 			return err
 		}
@@ -269,14 +275,16 @@ func (s *Service) FecharCompetencia(ctx context.Context, compID uuid.UUID, ator 
 		}
 
 		fechPayload, _ := json.Marshal(map[string]any{
-			"competencia":     perApur,
-			"ind_apuracao":    indApuracao,
-			"entidade_id":     comp.EntidadeID,
-			"contracheques":   len(ccs),
-			"total_bruto":     comp.TotalBruto,
-			"total_descontos": comp.TotalDescontos,
-			"total_liquido":   comp.TotalLiquido,
-			"total_fgts":      comp.TotalFGTS,
+			"competencia":         perApur,
+			"ind_apuracao":        indApuracao,
+			"entidade_id":         comp.EntidadeID,
+			"contracheques":       len(ccs),
+			"total_bruto":         comp.TotalBruto,
+			"total_descontos":     comp.TotalDescontos,
+			"total_liquido":       comp.TotalLiquido,
+			"total_fgts":          comp.TotalFGTS,
+			"total_inss_patronal": comp.TotalINSSPatronal,
+			"total_rpps_patronal": comp.TotalRPPSPatronal,
 		})
 		if _, err := s.repo.InserirEventoESocial(ctx, tx, domain.EventoESocial{
 			CompetenciaID: compID,
@@ -296,18 +304,20 @@ func (s *Service) FecharCompetencia(ctx context.Context, compID uuid.UUID, ator 
 		}
 		if s.outbox != nil {
 			return s.outbox.Write(ctx, tx, "folha.competencia.fechada", "folha_competencia", out.ID.String(), uuid.Nil, map[string]any{
-				"competencia_id":  out.ID.String(),
-				"entidade_id":     out.EntidadeID.String(),
-				"ano":             out.Ano,
-				"mes":             out.Mes,
-				"tipo":            out.Tipo,
-				"total_bruto":     out.TotalBruto,
-				"total_descontos": out.TotalDescontos,
-				"total_liquido":   out.TotalLiquido,
-				"total_fgts":      out.TotalFGTS,
-				"total_prev_rgps": totPrevRGPS,
-				"total_prev_rpps": totPrevRPPS,
-				"total_irrf":      totIRRF,
+				"competencia_id":      out.ID.String(),
+				"entidade_id":         out.EntidadeID.String(),
+				"ano":                 out.Ano,
+				"mes":                 out.Mes,
+				"tipo":                out.Tipo,
+				"total_bruto":         out.TotalBruto,
+				"total_descontos":     out.TotalDescontos,
+				"total_liquido":       out.TotalLiquido,
+				"total_fgts":          out.TotalFGTS,
+				"total_prev_rgps":     totPrevRGPS,
+				"total_prev_rpps":     totPrevRPPS,
+				"total_irrf":          totIRRF,
+				"total_inss_patronal": out.TotalINSSPatronal,
+				"total_rpps_patronal": out.TotalRPPSPatronal,
 			})
 		}
 		return nil
@@ -321,4 +331,32 @@ func (s *Service) ListContracheques(ctx context.Context, compID uuid.UUID) ([]do
 
 func (s *Service) ListEventosESocial(ctx context.Context, compID uuid.UUID) ([]domain.EventoESocial, error) {
 	return s.repo.ListEventosESocial(ctx, s.pool, compID)
+}
+
+// GetParametrosEntidade devolve as alíquotas previdenciárias/patronais da
+// entidade ou os padrões legais quando ainda não parametrizadas.
+func (s *Service) GetParametrosEntidade(ctx context.Context, entidadeID uuid.UUID) (domain.ParametrosEntidade, error) {
+	out, err := s.repo.GetParametrosEntidade(ctx, s.pool, entidadeID)
+	if errors.Is(err, domain.ErrNotFound) {
+		return domain.ParametrosPadrao(entidadeID), nil
+	}
+	return out, err
+}
+
+// SalvarParametrosEntidade cria ou atualiza as alíquotas previdenciárias e
+// patronais da entidade com auditoria.
+func (s *Service) SalvarParametrosEntidade(ctx context.Context, p domain.ParametrosEntidade) (domain.ParametrosEntidade, error) {
+	if err := p.Validar(); err != nil {
+		return domain.ParametrosEntidade{}, err
+	}
+	var out domain.ParametrosEntidade
+	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		out, err = s.repo.UpsertParametrosEntidade(ctx, tx, p)
+		if err != nil {
+			return err
+		}
+		return audit.NewWriter(tx).Record(ctx, audit.Meta(ctx, "folha.parametros.salvar", "folha_parametros_entidade", out.EntidadeID.String(), nil, out))
+	})
+	return out, err
 }

@@ -17,18 +17,20 @@ type rubricasSistema struct {
 
 // totaisFolha acumula os totais da competência.
 type totaisFolha struct {
-	bruto, descontos, liquido, fgts float64
+	bruto, descontos, liquido, fgts, inssPat, rppsPat float64
 }
 
-func (t *totaisFolha) somar(bruto, descontos, liquido, fgts float64) {
+func (t *totaisFolha) somar(bruto, descontos, liquido, fgts, inssPat, rppsPat float64) {
 	t.bruto = domain.Round2(t.bruto + bruto)
 	t.descontos = domain.Round2(t.descontos + descontos)
 	t.liquido = domain.Round2(t.liquido + liquido)
 	t.fgts = domain.Round2(t.fgts + fgts)
+	t.inssPat = domain.Round2(t.inssPat + inssPat)
+	t.rppsPat = domain.Round2(t.rppsPat + rppsPat)
 }
 
 // calcularMensal calcula a folha mensal de todos os vínculos da competência.
-func (s *Service) calcularMensal(ctx context.Context, tx pgx.Tx, comp domain.Competencia, rubs rubricasSistema) (totaisFolha, error) {
+func (s *Service) calcularMensal(ctx context.Context, tx pgx.Tx, comp domain.Competencia, rubs rubricasSistema, params domain.ParametrosEntidade) (totaisFolha, error) {
 	var tot totaisFolha
 	competencia := domain.Competencia1oDia(comp.Ano, comp.Mes)
 	fimMes := competencia.AddDate(0, 1, -1)
@@ -114,7 +116,8 @@ func (s *Service) calcularMensal(ctx context.Context, tx pgx.Tx, comp domain.Com
 		baseINSS = domain.Round2(baseINSS + basePrevFerias)
 		// Contribuição única sobre a base do mês (salário + férias); a parte
 		// das férias é separada só para deduzir no IRRF de férias.
-		valINSS := domain.CalcularPrevidenciaNaCompetencia(baseINSS, v.RegimePrevidencia, competencia)
+		valINSS := domain.CalcularPrevidenciaServidor(baseINSS, v.RegimePrevidencia, competencia, params.AliquotaRPPSServidor)
+		valINSSPat, valRPPSPat := domain.CalcularEncargosPatronais(baseINSS, v.RegimePrevidencia, params)
 		inssMensal, inssFerias := domain.RatearPrevidencia(valINSS, baseINSS, basePrevFerias)
 		nDep := 0
 		if !deduzidos[v.PessoaID] {
@@ -150,6 +153,8 @@ func (s *Service) calcularMensal(ctx context.Context, tx pgx.Tx, comp domain.Com
 			ValorIRRF:         domain.Round2(valIRRF + irrfFerias.Valor),
 			BaseFGTS:          baseFGTS,
 			ValorFGTS:         valFGTS,
+			ValorINSSPatronal: valINSSPat,
+			ValorRPPSPatronal: valRPPSPat,
 		})
 		if err != nil {
 			return tot, err
@@ -205,7 +210,7 @@ func (s *Service) calcularMensal(ctx context.Context, tx pgx.Tx, comp domain.Com
 			}
 		}
 
-		tot.somar(proventos, descontos, liquido, valFGTS)
+		tot.somar(proventos, descontos, liquido, valFGTS, valINSSPat, valRPPSPat)
 	}
 	return tot, nil
 }
