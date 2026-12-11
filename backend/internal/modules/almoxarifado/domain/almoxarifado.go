@@ -2,7 +2,10 @@ package domain
 
 import (
 	"errors"
+	"regexp"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 )
@@ -27,6 +30,9 @@ type Item struct {
 	CANumero      string    `json:"ca_numero,omitempty"`
 	CAValidade    *string   `json:"ca_validade,omitempty"`
 	VidaUtilDias  int       `json:"vida_util_dias"`
+	CodigoBarras  string    `json:"codigo_barras"`
+	NCM           string    `json:"ncm"`
+	Grupo         string    `json:"grupo"`
 	Ativo         bool      `json:"ativo"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
@@ -42,6 +48,7 @@ type Movimentacao struct {
 	ChaveNFe         string     `json:"chave_nfe,omitempty"`
 	UnidadeDestinoID *uuid.UUID `json:"unidade_destino_id,omitempty"`
 	Observacao       string     `json:"observacao,omitempty"`
+	DataMovimento    string     `json:"data_movimento"`
 	CreatedAt        time.Time  `json:"created_at"`
 }
 
@@ -56,4 +63,24 @@ type EPIEntrega struct {
 	Tamanho       string    `json:"tamanho,omitempty"`
 	TermoAssinado bool      `json:"termo_assinado"`
 	CreatedAt     time.Time `json:"created_at"`
+}
+
+var (
+	codigoBarrasValido = regexp.MustCompile(`^(\d{8}|\d{12,14})?$`)
+	ncmValido          = regexp.MustCompile(`^(\d{8})?$`)
+)
+
+// GrupoMax é o tamanho máximo do nome do grupo do item.
+const GrupoMax = 80
+
+// NormalizarDadosFiscais limpa e confere o código de barras (GTIN-8, 12, 13
+// ou 14), o NCM (8 dígitos, pontuação removida) e o grupo do item.
+func NormalizarDadosFiscais(it *Item) error {
+	it.CodigoBarras = strings.TrimSpace(it.CodigoBarras)
+	it.NCM = strings.NewReplacer(".", "", " ", "").Replace(strings.TrimSpace(it.NCM))
+	it.Grupo = strings.TrimSpace(it.Grupo)
+	if !codigoBarrasValido.MatchString(it.CodigoBarras) || !ncmValido.MatchString(it.NCM) || utf8.RuneCountInString(it.Grupo) > GrupoMax {
+		return ErrInvalid
+	}
+	return nil
 }

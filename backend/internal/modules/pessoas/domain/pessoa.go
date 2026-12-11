@@ -38,6 +38,7 @@ const (
 	PapelCidadao       = "cidadao"
 	PapelDependente    = "dependente"
 	PapelRepresentante = "representante"
+	PapelCliente       = "cliente"
 )
 
 // BaseLegal é a base do tratamento por papel; GuardaLegal, os papéis cujo
@@ -50,8 +51,9 @@ var (
 		PapelCidadao:       "execução de políticas públicas (art. 7º, III)",
 		PapelDependente:    "obrigação legal (art. 7º, II)",
 		PapelRepresentante: "execução de políticas públicas (art. 7º, III)",
+		PapelCliente:       "execução de contrato (art. 7º, V)",
 	}
-	GuardaLegal = []string{PapelServidor, PapelFornecedor, PapelContribuinte, PapelDependente}
+	GuardaLegal = []string{PapelServidor, PapelFornecedor, PapelContribuinte, PapelDependente, PapelCliente}
 )
 
 // Limites.
@@ -270,6 +272,10 @@ func (d Dados) Validar() (Dados, error) {
 	d.Enderecos = enderecos
 	return d, nil
 }
+
+// ValidarEnderecos normaliza e confere uma lista de endereços com as mesmas
+// regras do cadastro (usado também pela importação de sistemas legados).
+func ValidarEnderecos(lista []Endereco) ([]Endereco, error) { return validarEnderecos(lista) }
 
 func validarEnderecos(lista []Endereco) ([]Endereco, error) {
 	if len(lista) > EnderecosMax {

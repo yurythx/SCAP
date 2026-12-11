@@ -1,4 +1,5 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { identityRoutes, mockBackend, renderApp } from "@/test/backend";
@@ -57,6 +58,50 @@ describe("Telas operacionais (Fases 1 e 4)", () => {
     renderApp(<AlmoxarifadoPage />);
     expect(await screen.findByText("Almoxarifado e EPIs")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Entregar EPI/ })).toBeInTheDocument();
+  });
+
+  it("edita item do almoxarifado com código de barras, NCM e grupo", async () => {
+    const api = mockBackend({
+      ...identityRoutes({ permissions: ["almoxarifado:read", "almoxarifado:manage"] }),
+      "GET v1/almoxarifado/itens": {
+        data: [
+          {
+            id: "i1",
+            codigo: "101",
+            descricao: "Filtro",
+            unidade_medida: "UN",
+            categoria: "peca_oficina",
+            estoque_minimo: 2,
+            saldo_atual: 5,
+            custo_medio: 10,
+            eh_epi: false,
+            ncm: "84212300",
+            grupo: "Peças",
+            ativo: true,
+          },
+        ],
+      },
+      "GET v1/almoxarifado/movimentacoes": { data: [] },
+      "GET v1/almoxarifado/epis-entregas": { data: [] },
+      "GET v1/pessoas": { data: [] },
+      "PUT v1/almoxarifado/itens/i1": { data: {} },
+    });
+    renderApp(<AlmoxarifadoPage />);
+    expect(await screen.findByText(/NCM 84212300/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Editar 101" }));
+    const dialog = await screen.findByRole("dialog", { name: "Editar item" });
+    expect(within(dialog).getByLabelText("Descrição *")).toHaveValue("Filtro");
+    await userEvent.type(within(dialog).getByLabelText("Código de barras (GTIN)"), "7891234567895");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(api.to("PUT v1/almoxarifado/itens/i1")).toHaveLength(1));
+    expect(api.to("PUT v1/almoxarifado/itens/i1")[0]!.body).toMatchObject({
+      codigo: "101",
+      categoria: "peca_oficina",
+      codigo_barras: "7891234567895",
+      ncm: "84212300",
+      grupo: "Peças",
+      ativo: true,
+    });
   });
 
   it("renderiza Patrimônio com ação Tombar bem", async () => {

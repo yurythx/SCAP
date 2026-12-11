@@ -38,6 +38,16 @@ func TestFase4GestaoBensHTTP(t *testing.T) {
 		`{"item_id":"`+epiItem.ID+`","pessoa_id":"`+pes.ID+`","quantidade":1,"data_entrega":"2026-12-09","ca_validade":"2025-01-01"}`)
 	h.expect(http.StatusCreated, http.MethodPost, "/api/v1/almoxarifado/epis-entregas", admin,
 		`{"item_id":"`+epiItem.ID+`","pessoa_id":"`+pes.ID+`","quantidade":1,"data_entrega":"2026-12-09","tamanho":"U","termo_assinado":true}`)
+	// Edição do cadastro com dados fiscais; saldo não muda por aqui.
+	h.expect(http.StatusUnprocessableEntity, http.MethodPut, "/api/v1/almoxarifado/itens/nao-uuid", admin, `{"codigo":"x","descricao":"y"}`)
+	h.expect(http.StatusBadRequest, http.MethodPut, "/api/v1/almoxarifado/itens/"+epiItem.ID, admin, `{`)
+	h.expect(http.StatusUnprocessableEntity, http.MethodPut, "/api/v1/almoxarifado/itens/"+epiItem.ID, admin,
+		`{"codigo":"EPI-`+sfx+`","descricao":"Capacete","categoria":"epi","ca_numero":"31469","ncm":"12"}`)
+	editado := h.expect(http.StatusOK, http.MethodPut, "/api/v1/almoxarifado/itens/"+epiItem.ID, admin,
+		`{"codigo":"EPI-`+sfx+`","descricao":"Capacete aba frontal","categoria":"epi","ca_numero":"31469","ca_validade":"2028-12-31","vida_util_dias":365,"codigo_barras":"7891234567895","ncm":"6506.10.00","grupo":"EPI"}`).Body.String()
+	if !strings.Contains(editado, `"ncm":"65061000"`) || !strings.Contains(editado, `"grupo":"EPI"`) {
+		t.Fatalf("edição do item: %s", editado)
+	}
 	itensBody := h.expect(http.StatusOK, http.MethodGet, "/api/v1/almoxarifado/itens", admin, "").Body.String()
 	if !strings.Contains(itensBody, `"saldo_atual":9`) {
 		t.Fatalf("saldo esperado 9 após entrega de EPI: %s", itensBody)

@@ -136,6 +136,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/almoxarifado/itens/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Almoxarifado e EPIs — Salvar /almoxarifado/itens/{id}
+         * @description Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+         */
+        put: operations["putAlmoxarifadoItensId"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/almoxarifado/movimentacoes": {
         parameters: {
             query?: never;
@@ -9205,14 +9225,17 @@ export interface components {
             ca_validade?: string;
             categoria: string;
             codigo: string;
+            codigo_barras: string;
             /** Format: date-time */
             created_at: string;
             custo_medio: number;
             descricao: string;
             eh_epi: boolean;
             estoque_minimo: number;
+            grupo: string;
             /** Format: uuid */
             id: string;
+            ncm: string;
             saldo_atual: number;
             unidade_medida: string;
             /** Format: date-time */
@@ -9226,9 +9249,12 @@ export interface components {
             /** @enum {string} */
             categoria?: "consumo" | "peca_oficina" | "epi" | "combustivel" | "outro";
             codigo: string;
+            codigo_barras?: string;
             descricao: string;
             eh_epi?: boolean;
             estoque_minimo?: number;
+            grupo?: string;
+            ncm?: string;
             unidade_medida?: string;
             vida_util_dias?: number;
         };
@@ -9236,6 +9262,7 @@ export interface components {
             chave_nfe?: string;
             /** Format: date-time */
             created_at: string;
+            data_movimento: string;
             documento_ref?: string;
             /** Format: uuid */
             id: string;
@@ -15389,6 +15416,45 @@ export interface operations {
         responses: {
             /** @description Sucesso — payload em `data`. */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["AlmoxarifadoItem"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ModuleDisabledOrNotFound"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    putAlmoxarifadoItensId: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Chave única por operação lógica (recomenda-se um UUID gerado no cliente), escopada ao usuário autenticado. Reenviar a mesma requisição com a mesma chave reproduz a resposta original em vez de reexecutar a operação — ver a nota de Idempotência na descrição geral da API.
+                 * @example 3f2b9e0a-6d34-4e77-9c3e-2b6f8e6b6a3d
+                 */
+                "X-Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlmoxarifadoItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Sucesso — payload em `data`. */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

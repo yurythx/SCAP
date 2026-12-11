@@ -10,6 +10,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	almoxdomain "github.com/yurythx/scap/internal/modules/almoxarifado/domain"
+	pessoasdomain "github.com/yurythx/scap/internal/modules/pessoas/domain"
 	rhdomain "github.com/yurythx/scap/internal/modules/rh/domain"
 	"github.com/yurythx/scap/internal/platform/importador"
 )
@@ -89,7 +91,10 @@ func executoresImportador() map[string]importador.Executor {
 				telefone = COALESCE(NULLIF(EXCLUDED.telefone, ''), public.pessoas.telefone),
 				updated_at = now()
 			RETURNING id`, tipo, docTipo, doc, nome, nasc, email, tel).Scan(&id)
-			return id.String(), err
+			if err != nil {
+				return "", err
+			}
+			return id.String(), complementarPessoa(ctx, tx, id, m, time.Now())
 		},
 
 		"almox_itens": func(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (string, error) {
@@ -119,20 +124,32 @@ func executoresImportador() map[string]importador.Executor {
 				caVal = v
 			}
 			min := numField(m, 0, "estoque_minimo")
+			vida := int(numField(m, 0, "vida_util_dias"))
+			fiscal := almoxdomain.Item{CodigoBarras: strField(m, "codigo_barras"), NCM: strField(m, "ncm"), Grupo: strField(m, "grupo")}
+			if err := almoxdomain.NormalizarDadosFiscais(&fiscal); err != nil || vida < 0 {
+				return "", fmt.Errorf("%w: código de barras (GTIN), NCM (8 dígitos), grupo (até 80) ou vida útil inválidos", importador.ErrInvalido)
+			}
+			// A reimportação nunca apaga o que já se sabe do EPI (marca, CA,
+			// validade, vida útil) nem os dados fiscais preenchidos à mão.
 			var id uuid.UUID
 			err := tx.QueryRow(ctx, `
-			INSERT INTO public.almox_itens (codigo, descricao, unidade_medida, categoria, estoque_minimo, eh_epi, ca_numero, ca_validade)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+			INSERT INTO public.almox_itens (codigo, descricao, unidade_medida, categoria, estoque_minimo, eh_epi, ca_numero, ca_validade,
+				vida_util_dias, codigo_barras, ncm, grupo)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 			ON CONFLICT (cliente_id, codigo) DO UPDATE SET
 				descricao = EXCLUDED.descricao,
 				unidade_medida = EXCLUDED.unidade_medida,
-				categoria = EXCLUDED.categoria,
+				categoria = CASE WHEN public.almox_itens.eh_epi AND NOT EXCLUDED.eh_epi THEN public.almox_itens.categoria ELSE EXCLUDED.categoria END,
 				estoque_minimo = EXCLUDED.estoque_minimo,
-				eh_epi = EXCLUDED.eh_epi,
-				ca_numero = EXCLUDED.ca_numero,
+				eh_epi = public.almox_itens.eh_epi OR EXCLUDED.eh_epi,
+				ca_numero = COALESCE(NULLIF(EXCLUDED.ca_numero, ''), public.almox_itens.ca_numero),
 				ca_validade = COALESCE(EXCLUDED.ca_validade, public.almox_itens.ca_validade),
+				vida_util_dias = GREATEST(EXCLUDED.vida_util_dias, public.almox_itens.vida_util_dias),
+				codigo_barras = COALESCE(NULLIF(EXCLUDED.codigo_barras, ''), public.almox_itens.codigo_barras),
+				ncm = COALESCE(NULLIF(EXCLUDED.ncm, ''), public.almox_itens.ncm),
+				grupo = COALESCE(NULLIF(EXCLUDED.grupo, ''), public.almox_itens.grupo),
 				updated_at = now()
-			RETURNING id`, cod, desc, unid, cat, min, ehEPI, ca, caVal).Scan(&id)
+			RETURNING id`, cod, desc, unid, cat, min, ehEPI, ca, caVal, vida, fiscal.CodigoBarras, fiscal.NCM, fiscal.Grupo).Scan(&id)
 			return id.String(), err
 		},
 
@@ -324,7 +341,11 @@ func executoresImportador() map[string]importador.Executor {
 			}
 			return id.String(), err
 		},
-		"rh_dependentes": importarDependente,
+		"rh_dependentes":       importarDependente,
+		"oficina_os":           importarOS,
+		"almox_movimentacoes":  importarMovimentacao,
+		"fin_contas_bancarias": importarContaBancaria,
+		"fin_titulos":          importarTitulo,
 	}
 }
 
@@ -457,4 +478,332 @@ func complementoVinculo(m map[string]any, admissao string, agora time.Time) (vin
 		c.departamentoID = id
 	}
 	return c, nil
+}
+
+// complementarPessoa grava o endereço (só se a pessoa ainda não tem nenhum:
+// o que foi cadastrado à mão prevalece) e acrescenta os papéis informados,
+// com as mesmas regras do cadastro de pessoas.
+func complementarPessoa(ctx context.Context, tx pgx.Tx, id uuid.UUID, m map[string]any, agora time.Time) error {
+	if strField(m, "cep", "logradouro") != "" {
+		ends, err := pessoasdomain.ValidarEnderecos([]pessoasdomain.Endereco{{
+			CEP: strField(m, "cep"), Logradouro: strField(m, "logradouro"), Numero: strField(m, "numero"),
+			Complemento: strField(m, "complemento"), Bairro: strField(m, "bairro"),
+			MunicipioIBGE: strField(m, "municipio_ibge"), UF: strField(m, "uf"),
+		}})
+		if err != nil {
+			return fmt.Errorf("%w: %v", importador.ErrInvalido, err)
+		}
+		e := ends[0]
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO public.pessoas_enderecos (pessoa_id, ordem, cep, logradouro, numero, complemento, bairro, municipio_ibge, uf, principal)
+			SELECT $1, 1, $2, $3, $4, $5, $6, $7, $8, true
+			WHERE NOT EXISTS (SELECT 1 FROM public.pessoas_enderecos WHERE pessoa_id = $1)`,
+			id, e.CEP, e.Logradouro, e.Numero, e.Complemento, e.Bairro, e.MunicipioIBGE, e.UF); err != nil {
+			return err
+		}
+	}
+	lista, _ := m["papeis"].([]any)
+	for _, v := range lista {
+		nome, _ := v.(string)
+		papel, err := pessoasdomain.NovoPapel(strings.TrimSpace(nome), "importacao", agora)
+		if err != nil {
+			return fmt.Errorf("%w: %v", importador.ErrInvalido, err)
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO public.pessoas_papeis (pessoa_id, papel, origem, base_legal, desde)
+			VALUES ($1, $2, $3, $4, $5) ON CONFLICT (pessoa_id, papel) DO NOTHING`,
+			id, papel.Papel, papel.Origem, papel.BaseLegal, papel.Desde); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// importarOS carrega uma ordem de serviço de oficina com os seus itens. O
+// veículo é achado pela placa (sem pontuação) ou pelo código de frota; a
+// peça, pelo código do item de almoxarifado. Os itens só entram se a OS
+// ainda não tem nenhum (a reimportação não duplica nem mexe no que foi
+// lançado no SCAP) e o custo da OS passa a ser a soma deles, pelo preço da
+// época. O status de uma OS que já existe não muda.
+func importarOS(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (string, error) {
+	numero := strField(m, "numero")
+	aberta := strField(m, "aberta_em")
+	if numero == "" || len(aberta) < 10 {
+		return "", fmt.Errorf("%w: OS exige numero e aberta_em", importador.ErrInvalido)
+	}
+	if _, err := time.Parse(time.DateOnly, aberta[:10]); err != nil {
+		return "", fmt.Errorf("%w: aberta_em inválida (use AAAA-MM-DD)", importador.ErrInvalido)
+	}
+	tipo := strField(m, "tipo")
+	if tipo == "" {
+		tipo = "corretiva"
+	}
+	status := strField(m, "status")
+	if status == "" {
+		status = "aberta"
+	}
+	switch {
+	case tipo != "preventiva" && tipo != "corretiva" && tipo != "revisao" && tipo != "lubrificacao":
+		return "", fmt.Errorf("%w: tipo de OS inválido", importador.ErrInvalido)
+	case status != "aberta" && status != "em_execucao" && status != "concluida" && status != "cancelada":
+		return "", fmt.Errorf("%w: status de OS inválido", importador.ErrInvalido)
+	}
+	var veiculoID uuid.UUID
+	placa := placaNormalizada(strField(m, "placa"))
+	codFrota := strField(m, "codigo_frota")
+	err := tx.QueryRow(ctx, `SELECT id FROM public.frota_veiculos
+		WHERE ($1 <> '' AND upper(regexp_replace(placa, '[^A-Za-z0-9]', '', 'g')) = $1) OR ($2 <> '' AND codigo_frota = $2)
+		ORDER BY (upper(regexp_replace(placa, '[^A-Za-z0-9]', '', 'g')) = $1) DESC LIMIT 1`, placa, codFrota).Scan(&veiculoID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", fmt.Errorf("%w: veículo não encontrado pela placa ou código de frota", importador.ErrInvalido)
+	}
+	if err != nil {
+		return "", err
+	}
+	desc := strField(m, "descricao_problema")
+	if desc == "" {
+		desc = "Sem descrição no sistema de origem"
+	}
+	var concluida any
+	if c := strField(m, "concluida_em"); c != "" {
+		if len(c) > 10 {
+			c = c[:10]
+		}
+		if _, err := time.Parse(time.DateOnly, c); err != nil {
+			return "", fmt.Errorf("%w: concluida_em inválida (use AAAA-MM-DD)", importador.ErrInvalido)
+		}
+		concluida = c
+	}
+	itens, err := itensOS(m)
+	if err != nil {
+		return "", err
+	}
+	var id uuid.UUID
+	var temItens bool
+	err = tx.QueryRow(ctx, `
+		INSERT INTO public.oficina_ordens_servico (veiculo_id, numero, tipo, status, medidor_abertura, descricao_problema, aberta_em, concluida_em)
+		VALUES ($1, $2, $3, $4, $5, $6, $7::date, $8::date)
+		ON CONFLICT (cliente_id, numero) DO UPDATE SET
+			descricao_problema = CASE WHEN public.oficina_ordens_servico.descricao_problema = '' THEN EXCLUDED.descricao_problema
+				ELSE public.oficina_ordens_servico.descricao_problema END,
+			updated_at = now()
+		RETURNING id, EXISTS (SELECT 1 FROM public.oficina_os_itens i WHERE i.os_id = oficina_ordens_servico.id)`,
+		veiculoID, numero, tipo, status, numField(m, 0, "medidor_abertura"), desc, aberta[:10], concluida).Scan(&id, &temItens)
+	if err != nil || temItens || len(itens) == 0 {
+		return id.String(), err
+	}
+	for _, it := range itens {
+		var almoxID any
+		if it.codigoProduto != "" {
+			var aid uuid.UUID
+			if err := tx.QueryRow(ctx, `SELECT id FROM public.almox_itens WHERE codigo = $1`, it.codigoProduto).Scan(&aid); err != nil {
+				return "", fmt.Errorf("%w: item de almoxarifado %s não encontrado", importador.ErrInvalido, it.codigoProduto)
+			}
+			almoxID = aid
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO public.oficina_os_itens (os_id, tipo, almox_item_id, descricao, quantidade, valor_unitario)
+			VALUES ($1, $2, $3, $4, $5, $6)`, id, it.tipo, almoxID, it.descricao, it.quantidade, it.valorUnitario); err != nil {
+			return "", err
+		}
+	}
+	_, err = tx.Exec(ctx, `UPDATE public.oficina_ordens_servico o SET
+		custo_pecas = COALESCE((SELECT round(sum(quantidade * valor_unitario), 2) FROM public.oficina_os_itens WHERE os_id = o.id AND tipo = 'peca'), 0),
+		custo_mao_obra = COALESCE((SELECT round(sum(quantidade * valor_unitario), 2) FROM public.oficina_os_itens WHERE os_id = o.id AND tipo = 'mao_obra'), 0),
+		updated_at = now()
+		WHERE o.id = $1`, id)
+	return id.String(), err
+}
+
+type itemOS struct {
+	tipo, codigoProduto, descricao string
+	quantidade, valorUnitario      float64
+}
+
+func itensOS(m map[string]any) ([]itemOS, error) {
+	brutos, _ := m["itens"].([]any)
+	out := make([]itemOS, 0, len(brutos))
+	for _, b := range brutos {
+		d, _ := b.(map[string]any)
+		it := itemOS{
+			tipo: strField(d, "tipo"), codigoProduto: strField(d, "codigo_produto"), descricao: strField(d, "descricao"),
+			quantidade: numField(d, 0, "quantidade"), valorUnitario: numField(d, 0, "valor_unitario"),
+		}
+		if (it.tipo != "peca" && it.tipo != "mao_obra") || it.descricao == "" || it.quantidade <= 0 || it.valorUnitario < 0 {
+			return nil, fmt.Errorf("%w: item de OS exige tipo (peca ou mao_obra), descricao, quantidade > 0 e valor_unitario >= 0", importador.ErrInvalido)
+		}
+		out = append(out, it)
+	}
+	return out, nil
+}
+
+// placaNormalizada deixa só letras e dígitos, em maiúsculas.
+func placaNormalizada(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToUpper(s) {
+		if (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// importarMovimentacao grava uma movimentação histórica de estoque com a data
+// do fato. Não altera saldo nem custo médio do item: o saldo atual já foi
+// carregado e conferido, e o histórico serve para consulta e relatórios.
+// A referencia_externa torna a carga idempotente.
+func importarMovimentacao(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (string, error) {
+	ref := strField(m, "referencia_externa")
+	cod := strField(m, "codigo_item")
+	tipo := strField(m, "tipo")
+	data := strField(m, "data_movimento")
+	qtd := numField(m, 0, "quantidade")
+	vu := numField(m, 0, "valor_unitario")
+	if ref == "" || cod == "" || len(data) < 10 || qtd <= 0 || vu < 0 {
+		return "", fmt.Errorf("%w: movimentação exige referencia_externa, codigo_item, data_movimento, quantidade > 0 e valor_unitario >= 0", importador.ErrInvalido)
+	}
+	if _, err := time.Parse(time.DateOnly, data[:10]); err != nil {
+		return "", fmt.Errorf("%w: data_movimento inválida (use AAAA-MM-DD)", importador.ErrInvalido)
+	}
+	switch tipo {
+	case "entrada", "saida", "ajuste_entrada", "ajuste_saida", "baixa_oficina":
+	default:
+		return "", fmt.Errorf("%w: tipo de movimentação inválido", importador.ErrInvalido)
+	}
+	var itemID uuid.UUID
+	if err := tx.QueryRow(ctx, `SELECT id FROM public.almox_itens WHERE codigo = $1`, cod).Scan(&itemID); err != nil {
+		return "", fmt.Errorf("%w: item de almoxarifado %s não encontrado", importador.ErrInvalido, cod)
+	}
+	var id uuid.UUID
+	err := tx.QueryRow(ctx, `
+		INSERT INTO public.almox_movimentacoes (item_id, tipo, quantidade, valor_unitario, documento_ref, observacao, data_movimento, referencia_externa)
+		VALUES ($1, $2, $3, $4, $5, $6, $7::date, $8)
+		ON CONFLICT (cliente_id, referencia_externa) WHERE referencia_externa IS NOT NULL DO UPDATE SET
+			quantidade = EXCLUDED.quantidade, valor_unitario = EXCLUDED.valor_unitario,
+			documento_ref = EXCLUDED.documento_ref, observacao = EXCLUDED.observacao, data_movimento = EXCLUDED.data_movimento
+		RETURNING id`, itemID, tipo, qtd, vu, strField(m, "documento_ref"), strField(m, "observacao"), data[:10], ref).Scan(&id)
+	return id.String(), err
+}
+
+// importarContaBancaria cadastra a conta bancária da entidade (sem saldo: o
+// saldo de abertura é lançado pelo financeiro com o extrato em mãos).
+func importarContaBancaria(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (string, error) {
+	entID, err := uuid.Parse(strField(m, "entidade_id"))
+	cod, nome := strField(m, "codigo"), strField(m, "nome")
+	if err != nil || cod == "" || nome == "" {
+		return "", fmt.Errorf("%w: conta exige entidade_id, codigo e nome", importador.ErrInvalido)
+	}
+	var id uuid.UUID
+	err = tx.QueryRow(ctx, `
+		INSERT INTO public.fin_contas_bancarias (entidade_id, codigo, nome, banco_codigo, agencia, conta)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		ON CONFLICT (cliente_id, entidade_id, codigo) DO UPDATE SET
+			nome = EXCLUDED.nome, banco_codigo = EXCLUDED.banco_codigo, agencia = EXCLUDED.agencia, conta = EXCLUDED.conta, updated_at = now()
+		RETURNING id`, entID, cod, nome, strField(m, "banco_codigo"), strField(m, "agencia"), strField(m, "conta")).Scan(&id)
+	return id.String(), err
+}
+
+// nsTituloImportado é o espaço de nomes dos ids externos (UUID v5) dos
+// títulos importados: a mesma chave de origem gera sempre o mesmo id.
+var nsTituloImportado = uuid.MustParse("6f1c2a9e-4b7d-5e3a-9c1f-2d8e7a6b5c40")
+
+// importarTitulo traz um título histórico com as suas baixas. O status sai da
+// soma das baixas (liquidado, parcial ou aberto). Não mexe no saldo das contas
+// (o histórico não é movimento novo) e não duplica: a chave de origem vira um
+// id externo determinístico, e um título já importado não é alterado.
+func importarTitulo(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (string, error) {
+	entID, err := uuid.Parse(strField(m, "entidade_id"))
+	chave := strField(m, "referencia_externa")
+	tipo := strField(m, "tipo")
+	doc := importador.ApenasDigitos(strField(m, "documento"))
+	desc := strField(m, "descricao")
+	emissao, venc := strField(m, "data_emissao"), strField(m, "data_vencimento")
+	valor := numField(m, 0, "valor_original")
+	if err != nil || chave == "" || (tipo != "pagar" && tipo != "receber") || desc == "" || valor <= 0 || (len(doc) != 11 && len(doc) != 14) {
+		return "", fmt.Errorf("%w: título exige entidade_id, referencia_externa, tipo, documento, descricao e valor_original > 0", importador.ErrInvalido)
+	}
+	if len(emissao) < 10 || len(venc) < 10 {
+		return "", fmt.Errorf("%w: título exige data_emissao e data_vencimento", importador.ErrInvalido)
+	}
+	emissao, venc = emissao[:10], venc[:10]
+	de, err1 := time.Parse(time.DateOnly, emissao)
+	dv, err2 := time.Parse(time.DateOnly, venc)
+	if err1 != nil || err2 != nil || dv.Before(de) {
+		return "", fmt.Errorf("%w: datas inválidas (AAAA-MM-DD, vencimento a partir da emissão)", importador.ErrInvalido)
+	}
+	baixas, pago, err := baixasTitulo(m, valor)
+	if err != nil {
+		return "", err
+	}
+	docTipo := "cpf"
+	if len(doc) == 14 {
+		docTipo = "cnpj"
+	}
+	var pessoaID uuid.UUID
+	if err := tx.QueryRow(ctx, `SELECT id FROM public.pessoas WHERE documento_tipo = $1 AND documento = $2`, docTipo, doc).Scan(&pessoaID); err != nil {
+		return "", fmt.Errorf("%w: pessoa não encontrada para o documento do título", importador.ErrInvalido)
+	}
+	status := "aberto"
+	switch {
+	case pago >= valor:
+		status = "liquidado"
+	case pago > 0:
+		status = "parcial"
+	}
+	ref := uuid.NewSHA1(nsTituloImportado, []byte(chave))
+	var id uuid.UUID
+	err = tx.QueryRow(ctx, `
+		INSERT INTO public.fin_titulos (entidade_id, pessoa_id, tipo, numero_documento, descricao, valor_original, valor_pago,
+			data_emissao, data_vencimento, status, referencia_externa_id, origem)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8::date, $9::date, $10, $11, 'importacao')
+		ON CONFLICT (cliente_id, referencia_externa_id, origem) WHERE referencia_externa_id IS NOT NULL DO NOTHING
+		RETURNING id`, entID, pessoaID, tipo, strField(m, "numero_documento"), desc, valor, pago, emissao, venc, status, ref).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		// Já importado: devolve o mesmo título, sem duplicar baixas.
+		err = tx.QueryRow(ctx, `SELECT id FROM public.fin_titulos WHERE referencia_externa_id = $1 AND origem = 'importacao'`, ref).Scan(&id)
+		return id.String(), err
+	}
+	if err != nil {
+		return "", err
+	}
+	for _, b := range baixas {
+		var contaID uuid.UUID
+		if err := tx.QueryRow(ctx, `SELECT id FROM public.fin_contas_bancarias WHERE entidade_id = $1 AND codigo = $2`, entID, b.conta).Scan(&contaID); err != nil {
+			return "", fmt.Errorf("%w: conta bancária %s não encontrada", importador.ErrInvalido, b.conta)
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO public.fin_baixas (titulo_id, conta_bancaria_id, data_baixa, valor, observacao)
+			VALUES ($1, $2, $3::date, $4, 'Baixa importada do sistema anterior')`, id, contaID, b.data, b.valor); err != nil {
+			return "", err
+		}
+	}
+	return id.String(), nil
+}
+
+type baixaImportada struct {
+	conta, data string
+	valor       float64
+}
+
+func baixasTitulo(m map[string]any, valor float64) ([]baixaImportada, float64, error) {
+	brutas, _ := m["baixas"].([]any)
+	out := make([]baixaImportada, 0, len(brutas))
+	var soma float64
+	for _, x := range brutas {
+		d, _ := x.(map[string]any)
+		b := baixaImportada{conta: strField(d, "conta_codigo"), data: strField(d, "data"), valor: numField(d, 0, "valor")}
+		if len(b.data) > 10 {
+			b.data = b.data[:10]
+		}
+		if _, err := time.Parse(time.DateOnly, b.data); err != nil || b.conta == "" || b.valor <= 0 {
+			return nil, 0, fmt.Errorf("%w: baixa exige conta_codigo, data (AAAA-MM-DD) e valor > 0", importador.ErrInvalido)
+		}
+		soma += b.valor
+		out = append(out, b)
+	}
+	// Centavos: a soma em float não pode passar do valor por arredondamento.
+	if soma > valor+0.005 {
+		return nil, 0, fmt.Errorf("%w: baixas somam mais que o valor do título", importador.ErrInvalido)
+	}
+	if soma > valor {
+		soma = valor
+	}
+	return out, soma, nil
 }

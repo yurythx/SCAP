@@ -33,6 +33,7 @@ func RegisterRoutes(r chi.Router, h *Handlers, logger *slog.Logger) {
 	r.Route("/almoxarifado", func(r chi.Router) {
 		r.With(ler).Get("/itens", h.ListItens)
 		r.With(gerir).Post("/itens", h.CreateItem)
+		r.With(gerir).Put("/itens/{id}", h.UpdateItem)
 		r.With(ler).Get("/movimentacoes", h.ListMovimentacoes)
 		r.With(gerir).Post("/movimentacoes", h.RegistrarMovimentacao)
 		r.With(ler).Get("/epis-entregas", h.ListEPIEntregas)
@@ -54,7 +55,23 @@ type ItemRequest struct {
 	CANumero      string  `json:"ca_numero" validate:"max=30"`
 	CAValidade    *string `json:"ca_validade" validate:"omitempty,len=10"`
 	VidaUtilDias  int     `json:"vida_util_dias"`
+	CodigoBarras  string  `json:"codigo_barras" validate:"max=14"`
+	NCM           string  `json:"ncm" validate:"max=10"`
+	Grupo         string  `json:"grupo" validate:"max=80"`
 	Ativo         *bool   `json:"ativo"`
+}
+
+func (req ItemRequest) item() domain.Item {
+	ativo := true
+	if req.Ativo != nil {
+		ativo = *req.Ativo
+	}
+	return domain.Item{
+		Codigo: req.Codigo, Descricao: req.Descricao, UnidadeMedida: req.UnidadeMedida,
+		Categoria: req.Categoria, EstoqueMinimo: req.EstoqueMinimo, EhEPI: req.EhEPI,
+		CANumero: req.CANumero, CAValidade: req.CAValidade, VidaUtilDias: req.VidaUtilDias, Ativo: ativo,
+		CodigoBarras: req.CodigoBarras, NCM: req.NCM, Grupo: req.Grupo,
+	}
 }
 
 type MovimentacaoRequest struct {
@@ -94,20 +111,31 @@ func (h *Handlers) CreateItem(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	ativo := true
-	if req.Ativo != nil {
-		ativo = *req.Ativo
-	}
-	out, err := h.svc.CreateItem(r.Context(), domain.Item{
-		Codigo: req.Codigo, Descricao: req.Descricao, UnidadeMedida: req.UnidadeMedida,
-		Categoria: req.Categoria, EstoqueMinimo: req.EstoqueMinimo, EhEPI: req.EhEPI,
-		CANumero: req.CANumero, CAValidade: req.CAValidade, VidaUtilDias: req.VidaUtilDias, Ativo: ativo,
-	})
+	out, err := h.svc.CreateItem(r.Context(), req.item())
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
 	httputil.WriteCreated(w, out)
+}
+
+func (h *Handlers) UpdateItem(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		h.fail(w, r, domain.ErrInvalid)
+		return
+	}
+	var req ItemRequest
+	if err := httputil.Bind(w, r, &req); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	out, err := h.svc.UpdateItem(r.Context(), id, req.item())
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteOK(w, out)
 }
 
 func (h *Handlers) ListMovimentacoes(w http.ResponseWriter, r *http.Request) {

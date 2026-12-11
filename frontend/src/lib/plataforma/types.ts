@@ -124,7 +124,13 @@ export interface Entidade {
 export type TipoPessoa = "fisica" | "juridica";
 export type TipoDocumentoPessoa = "cpf" | "cnpj" | "estrangeiro";
 export type PapelPessoa =
-  "servidor" | "fornecedor" | "contribuinte" | "cidadao" | "dependente" | "representante";
+  | "servidor"
+  | "fornecedor"
+  | "contribuinte"
+  | "cidadao"
+  | "dependente"
+  | "representante"
+  | "cliente";
 
 export interface PessoaEndereco {
   cep: string;

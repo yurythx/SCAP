@@ -37,22 +37,46 @@ func mapErr(err error) error {
 
 var _ domain.Repository = (*Repository)(nil)
 
+const itemCols = `id, codigo, descricao, unidade_medida, categoria, estoque_minimo, saldo_atual, custo_medio, eh_epi, ca_numero,
+	to_char(ca_validade, 'YYYY-MM-DD'), vida_util_dias, codigo_barras, ncm, grupo, ativo, created_at, updated_at`
+
+func itemDest(it *domain.Item) []any {
+	return []any{&it.ID, &it.Codigo, &it.Descricao, &it.UnidadeMedida, &it.Categoria, &it.EstoqueMinimo, &it.SaldoAtual, &it.CustoMedio,
+		&it.EhEPI, &it.CANumero, &it.CAValidade, &it.VidaUtilDias, &it.CodigoBarras, &it.NCM, &it.Grupo, &it.Ativo, &it.CreatedAt, &it.UpdatedAt}
+}
+
+// UpdateItem altera o cadastro do item (nunca saldo nem custo médio, que só
+// mudam por movimentação).
+func (r *Repository) UpdateItem(ctx context.Context, db database.DBTX, it domain.Item) (domain.Item, error) {
+	err := db.QueryRow(ctx, `
+		UPDATE almox_itens SET codigo = $2, descricao = $3, unidade_medida = $4, categoria = $5, estoque_minimo = $6, eh_epi = $7,
+			ca_numero = $8, ca_validade = $9::date, vida_util_dias = $10, ativo = $11, codigo_barras = $12, ncm = $13, grupo = $14, updated_at = now()
+		WHERE id = $1
+		RETURNING `+itemCols,
+		it.ID, it.Codigo, it.Descricao, it.UnidadeMedida, it.Categoria, it.EstoqueMinimo, it.EhEPI, it.CANumero, it.CAValidade, it.VidaUtilDias, it.Ativo,
+		it.CodigoBarras, it.NCM, it.Grupo,
+	).Scan(itemDest(&it)...)
+	return it, mapErr(err)
+}
+
 func (r *Repository) CreateItem(ctx context.Context, db database.DBTX, it domain.Item) (domain.Item, error) {
 	err := db.QueryRow(ctx, `
-		INSERT INTO almox_itens (codigo, descricao, unidade_medida, categoria, estoque_minimo, eh_epi, ca_numero, ca_validade, vida_util_dias, ativo)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8::date, $9, $10)
-		RETURNING id, codigo, descricao, unidade_medida, categoria, estoque_minimo, saldo_atual, custo_medio, eh_epi, ca_numero, to_char(ca_validade, 'YYYY-MM-DD'), vida_util_dias, ativo, created_at, updated_at`,
+		INSERT INTO almox_itens (codigo, descricao, unidade_medida, categoria, estoque_minimo, eh_epi, ca_numero, ca_validade, vida_util_dias, ativo,
+			codigo_barras, ncm, grupo)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8::date, $9, $10, $11, $12, $13)
+		RETURNING `+itemCols,
 		it.Codigo, it.Descricao, it.UnidadeMedida, it.Categoria, it.EstoqueMinimo, it.EhEPI, it.CANumero, it.CAValidade, it.VidaUtilDias, it.Ativo,
-	).Scan(&it.ID, &it.Codigo, &it.Descricao, &it.UnidadeMedida, &it.Categoria, &it.EstoqueMinimo, &it.SaldoAtual, &it.CustoMedio, &it.EhEPI, &it.CANumero, &it.CAValidade, &it.VidaUtilDias, &it.Ativo, &it.CreatedAt, &it.UpdatedAt)
+		it.CodigoBarras, it.NCM, it.Grupo,
+	).Scan(itemDest(&it)...)
 	return it, mapErr(err)
 }
 
 func (r *Repository) GetItemForUpdate(ctx context.Context, db database.DBTX, id uuid.UUID) (domain.Item, error) {
 	var it domain.Item
 	err := db.QueryRow(ctx, `
-		SELECT id, codigo, descricao, unidade_medida, categoria, estoque_minimo, saldo_atual, custo_medio, eh_epi, ca_numero, to_char(ca_validade, 'YYYY-MM-DD'), vida_util_dias, ativo, created_at, updated_at
+		SELECT `+itemCols+`
 		FROM almox_itens WHERE id = $1 FOR UPDATE`, id,
-	).Scan(&it.ID, &it.Codigo, &it.Descricao, &it.UnidadeMedida, &it.Categoria, &it.EstoqueMinimo, &it.SaldoAtual, &it.CustoMedio, &it.EhEPI, &it.CANumero, &it.CAValidade, &it.VidaUtilDias, &it.Ativo, &it.CreatedAt, &it.UpdatedAt)
+	).Scan(itemDest(&it)...)
 	return it, mapErr(err)
 }
 
@@ -63,7 +87,7 @@ func (r *Repository) UpdateSaldoCusto(ctx context.Context, db database.DBTX, id 
 
 func (r *Repository) ListItens(ctx context.Context, db database.DBTX) ([]domain.Item, error) {
 	rows, err := db.Query(ctx, `
-		SELECT id, codigo, descricao, unidade_medida, categoria, estoque_minimo, saldo_atual, custo_medio, eh_epi, ca_numero, to_char(ca_validade, 'YYYY-MM-DD'), vida_util_dias, ativo, created_at, updated_at
+		SELECT `+itemCols+`
 		FROM almox_itens ORDER BY descricao LIMIT 300`)
 	if err != nil {
 		return nil, mapErr(err)
@@ -72,7 +96,7 @@ func (r *Repository) ListItens(ctx context.Context, db database.DBTX) ([]domain.
 	out := []domain.Item{}
 	for rows.Next() {
 		var it domain.Item
-		if err := rows.Scan(&it.ID, &it.Codigo, &it.Descricao, &it.UnidadeMedida, &it.Categoria, &it.EstoqueMinimo, &it.SaldoAtual, &it.CustoMedio, &it.EhEPI, &it.CANumero, &it.CAValidade, &it.VidaUtilDias, &it.Ativo, &it.CreatedAt, &it.UpdatedAt); err != nil {
+		if err := rows.Scan(itemDest(&it)...); err != nil {
 			return nil, mapErr(err)
 		}
 		out = append(out, it)
@@ -84,18 +108,18 @@ func (r *Repository) CreateMovimentacao(ctx context.Context, db database.DBTX, m
 	err := db.QueryRow(ctx, `
 		INSERT INTO almox_movimentacoes (item_id, tipo, quantidade, valor_unitario, documento_ref, chave_nfe, unidade_destino_id, observacao)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-		RETURNING id, item_id, tipo, quantidade, valor_unitario, documento_ref, chave_nfe, unidade_destino_id, observacao, created_at`,
+		RETURNING id, item_id, tipo, quantidade, valor_unitario, documento_ref, chave_nfe, unidade_destino_id, observacao, data_movimento::text, created_at`,
 		m.ItemID, m.Tipo, m.Quantidade, m.ValorUnitario, m.DocumentoRef, m.ChaveNFe, m.UnidadeDestinoID, m.Observacao,
-	).Scan(&m.ID, &m.ItemID, &m.Tipo, &m.Quantidade, &m.ValorUnitario, &m.DocumentoRef, &m.ChaveNFe, &m.UnidadeDestinoID, &m.Observacao, &m.CreatedAt)
+	).Scan(&m.ID, &m.ItemID, &m.Tipo, &m.Quantidade, &m.ValorUnitario, &m.DocumentoRef, &m.ChaveNFe, &m.UnidadeDestinoID, &m.Observacao, &m.DataMovimento, &m.CreatedAt)
 	return m, mapErr(err)
 }
 
 func (r *Repository) ListMovimentacoes(ctx context.Context, db database.DBTX, itemID *uuid.UUID) ([]domain.Movimentacao, error) {
 	rows, err := db.Query(ctx, `
-		SELECT id, item_id, tipo, quantidade, valor_unitario, documento_ref, chave_nfe, unidade_destino_id, observacao, created_at
+		SELECT id, item_id, tipo, quantidade, valor_unitario, documento_ref, chave_nfe, unidade_destino_id, observacao, data_movimento::text, created_at
 		FROM almox_movimentacoes
 		WHERE ($1::uuid IS NULL OR item_id = $1)
-		ORDER BY created_at DESC LIMIT 200`, itemID)
+		ORDER BY data_movimento DESC, created_at DESC LIMIT 200`, itemID)
 	if err != nil {
 		return nil, mapErr(err)
 	}
@@ -103,7 +127,7 @@ func (r *Repository) ListMovimentacoes(ctx context.Context, db database.DBTX, it
 	out := []domain.Movimentacao{}
 	for rows.Next() {
 		var m domain.Movimentacao
-		if err := rows.Scan(&m.ID, &m.ItemID, &m.Tipo, &m.Quantidade, &m.ValorUnitario, &m.DocumentoRef, &m.ChaveNFe, &m.UnidadeDestinoID, &m.Observacao, &m.CreatedAt); err != nil {
+		if err := rows.Scan(&m.ID, &m.ItemID, &m.Tipo, &m.Quantidade, &m.ValorUnitario, &m.DocumentoRef, &m.ChaveNFe, &m.UnidadeDestinoID, &m.Observacao, &m.DataMovimento, &m.CreatedAt); err != nil {
 			return nil, mapErr(err)
 		}
 		out = append(out, m)

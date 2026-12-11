@@ -57,6 +57,7 @@ const ORIGEM_TITULO: Record<string, string> = {
   folha_prev_rpps: "Folha — RPPS retido",
   folha_irrf: "Folha — IRRF retido",
   folha_fgts: "Folha — FGTS",
+  importacao: "Sistema anterior (histórico)",
 };
 
 interface Lancamento {

@@ -49,7 +49,9 @@ func (s *Service) ListItens(ctx context.Context) ([]domain.Item, error) {
 	return s.repo.ListItens(ctx, s.pool)
 }
 
-func (s *Service) CreateItem(ctx context.Context, it domain.Item) (domain.Item, error) {
+// prepararItem aplica os padrões e as regras do cadastro: EPI exige CA
+// (NR-6) e os dados fiscais precisam estar no formato oficial.
+func prepararItem(it *domain.Item) error {
 	if it.UnidadeMedida == "" {
 		it.UnidadeMedida = "UN"
 	}
@@ -60,7 +62,14 @@ func (s *Service) CreateItem(ctx context.Context, it domain.Item) (domain.Item, 
 		it.EhEPI = true
 	}
 	if it.EhEPI && strings.TrimSpace(it.CANumero) == "" {
-		return domain.Item{}, domain.ErrInvalid
+		return domain.ErrInvalid
+	}
+	return domain.NormalizarDadosFiscais(it)
+}
+
+func (s *Service) CreateItem(ctx context.Context, it domain.Item) (domain.Item, error) {
+	if err := prepararItem(&it); err != nil {
+		return domain.Item{}, err
 	}
 	var out domain.Item
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
@@ -70,6 +79,30 @@ func (s *Service) CreateItem(ctx context.Context, it domain.Item) (domain.Item, 
 			return err
 		}
 		return audit.NewWriter(tx).Record(ctx, audit.Meta(ctx, "almoxarifado.item.criado", "almox_item", out.ID.String(), nil, map[string]any{"codigo": out.Codigo, "eh_epi": out.EhEPI}))
+	})
+	return out, err
+}
+
+// UpdateItem altera o cadastro do item. Saldo e custo médio não mudam aqui:
+// só por movimentação.
+func (s *Service) UpdateItem(ctx context.Context, id uuid.UUID, it domain.Item) (domain.Item, error) {
+	if err := prepararItem(&it); err != nil {
+		return domain.Item{}, err
+	}
+	var out domain.Item
+	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		antes, err := s.repo.GetItemForUpdate(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		it.ID = id
+		out, err = s.repo.UpdateItem(ctx, tx, it)
+		if err != nil {
+			return err
+		}
+		return audit.NewWriter(tx).Record(ctx, audit.Meta(ctx, "almoxarifado.item.alterado", "almox_item", out.ID.String(),
+			map[string]any{"codigo": antes.Codigo, "eh_epi": antes.EhEPI, "ca_numero": antes.CANumero, "ativo": antes.Ativo},
+			map[string]any{"codigo": out.Codigo, "eh_epi": out.EhEPI, "ca_numero": out.CANumero, "ativo": out.Ativo}))
 	})
 	return out, err
 }

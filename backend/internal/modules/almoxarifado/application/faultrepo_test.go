@@ -67,6 +67,15 @@ func (fr *faultRepo) GetItemForUpdate(ctx context.Context, db database.DBTX, id 
 	return fr.inner.GetItemForUpdate(ctx, db, id)
 }
 
+func (fr *faultRepo) UpdateItem(ctx context.Context, db database.DBTX, it domain.Item) (domain.Item, error) {
+	if err := fr.hook("UpdateItem"); err != nil {
+		var z0 domain.Item
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.UpdateItem(ctx, db, it)
+}
+
 func (fr *faultRepo) UpdateSaldoCusto(ctx context.Context, db database.DBTX, id uuid.UUID, saldo float64, custoMedio float64) error {
 	if err := fr.hook("UpdateSaldoCusto"); err != nil {
 		return err

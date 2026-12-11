@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -70,6 +71,13 @@ func TestFalhaDoRepositorioPropaga(t *testing.T) {
 				return err
 			}
 		},
+		"UpdateItem": func() func(*application.Service) error {
+			it := e.item(false, nil)
+			return func(s *application.Service) error {
+				_, err := s.UpdateItem(ctx, it.ID, domain.Item{Codigo: it.Codigo, Descricao: "y", NCM: "84212300"})
+				return err
+			}
+		},
 		"ListMovimentacoes": func() func(*application.Service) error {
 			return func(s *application.Service) error { _, err := s.ListMovimentacoes(ctx, nil); return err }
 		},
@@ -128,6 +136,30 @@ func TestRegrasDoAlmoxarifado(t *testing.T) {
 	}
 	if epi, err := s.CreateItem(ctx, domain.Item{Codigo: "E-" + uuid.NewString()[:8], Descricao: "x", Categoria: "epi", CANumero: "1"}); err != nil || !epi.EhEPI || epi.UnidadeMedida != "UN" {
 		t.Fatalf("categoria epi marca EPI: %+v %v", epi, err)
+	}
+	if _, err := s.CreateItem(ctx, domain.Item{Codigo: "N-" + uuid.NewString()[:8], Descricao: "x", NCM: "123"}); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatal("NCM fora do formato")
+	}
+	ed := e.item(false, nil)
+	if err := e.pool.QueryRow(ctx, `SELECT saldo_atual::float8, custo_medio::float8 FROM almox_itens WHERE id = $1`, ed.ID).Scan(&ed.SaldoAtual, &ed.CustoMedio); err != nil {
+		t.Fatal(err)
+	}
+	alt, err := s.UpdateItem(ctx, ed.ID, domain.Item{Codigo: ed.Codigo, Descricao: "Filtro de óleo", Categoria: "peca_oficina",
+		CodigoBarras: " 7891234567895 ", NCM: "8421.23.00", Grupo: " Peças mecânicas ", Ativo: true})
+	if err != nil || alt.NCM != "84212300" || alt.CodigoBarras != "7891234567895" || alt.Grupo != "Peças mecânicas" || alt.Descricao != "Filtro de óleo" {
+		t.Fatalf("edição com dados fiscais: %+v %v", alt, err)
+	}
+	if alt.SaldoAtual != ed.SaldoAtual || alt.CustoMedio != ed.CustoMedio {
+		t.Fatalf("edição não pode mexer em saldo ou custo: %+v", alt)
+	}
+	if _, err := s.UpdateItem(ctx, ed.ID, domain.Item{Codigo: ed.Codigo, Descricao: "x", EhEPI: true}); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatal("edição para EPI sem CA")
+	}
+	if _, err := s.UpdateItem(ctx, uuid.New(), domain.Item{Codigo: "z", Descricao: "x"}); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("item inexistente: %v", err)
+	}
+	if _, err := s.UpdateItem(ctx, ed.ID, domain.Item{Codigo: "z", Descricao: "x", Grupo: strings.Repeat("g", domain.GrupoMax+1)}); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatal("grupo longo demais")
 	}
 	it := e.item(false, nil)
 	mov := func(tipo string, qtd, valor float64) (domain.Movimentacao, error) {

@@ -14,6 +14,7 @@ import (
 type Repository interface {
 	CreateItem(ctx context.Context, db database.DBTX, it Item) (Item, error)
 	GetItemForUpdate(ctx context.Context, db database.DBTX, id uuid.UUID) (Item, error)
+	UpdateItem(ctx context.Context, db database.DBTX, it Item) (Item, error)
 	UpdateSaldoCusto(ctx context.Context, db database.DBTX, id uuid.UUID, saldo, custoMedio float64) error
 	ListItens(ctx context.Context, db database.DBTX) ([]Item, error)
 	CreateMovimentacao(ctx context.Context, db database.DBTX, m Movimentacao) (Movimentacao, error)

@@ -28,6 +28,12 @@ interface Item {
   custo_medio: number;
   eh_epi: boolean;
   ca_numero?: string;
+  ca_validade?: string;
+  vida_util_dias?: number;
+  codigo_barras?: string;
+  ncm?: string;
+  grupo?: string;
+  ativo?: boolean;
 }
 
 interface Movimentacao {
@@ -59,6 +65,8 @@ export default function AlmoxarifadoPage() {
 
   const [aba, setAba] = useState<"itens" | "movimentacoes" | "epis">("itens");
   const [dialog, setDialog] = useState<"item" | "mov" | "epi" | null>(null);
+  // Item em edição no diálogo de item (null = cadastro novo).
+  const [editando, setEditando] = useState<Item | null>(null);
 
   const itensQ = useApiQuery<Item[]>("v1/almoxarifado/itens");
   const movsQ = useApiQuery<Movimentacao[]>("v1/almoxarifado/movimentacoes");
@@ -75,23 +83,31 @@ export default function AlmoxarifadoPage() {
     const fd = new FormData(e.currentTarget);
     const s = (k: string) => String(fd.get(k) ?? "").trim();
     const cat = s("categoria") || "consumo";
+    const corpo = {
+      codigo: s("codigo"),
+      descricao: s("descricao"),
+      unidade_medida: s("unidade_medida") || "UN",
+      categoria: cat,
+      estoque_minimo: Number(s("estoque_minimo") || "0"),
+      eh_epi: cat === "epi",
+      ca_numero: s("ca_numero"),
+      ca_validade: s("ca_validade") || null,
+      vida_util_dias: Number(s("vida_util_dias") || "0"),
+      codigo_barras: s("codigo_barras"),
+      ncm: s("ncm"),
+      grupo: s("grupo"),
+      ativo: editando ? editando.ativo !== false : true,
+    };
     const ok = await run(
       () =>
-        apiClient.post("v1/almoxarifado/itens", {
-          codigo: s("codigo"),
-          descricao: s("descricao"),
-          unidade_medida: s("unidade_medida") || "UN",
-          categoria: cat,
-          estoque_minimo: Number(s("estoque_minimo") || "0"),
-          eh_epi: cat === "epi",
-          ca_numero: s("ca_numero"),
-          ca_validade: s("ca_validade") || null,
-          vida_util_dias: Number(s("vida_util_dias") || "0"),
-        }),
-      "Item cadastrado",
+        editando
+          ? apiClient.put(`v1/almoxarifado/itens/${editando.id}`, corpo)
+          : apiClient.post("v1/almoxarifado/itens", corpo),
+      editando ? "Item atualizado" : "Item cadastrado",
     );
     if (ok) {
       setDialog(null);
+      setEditando(null);
       void itensQ.mutate();
     }
   }
@@ -150,7 +166,14 @@ export default function AlmoxarifadoPage() {
         actions={
           canManage ? (
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="secondary" onClick={() => setDialog("item")}>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setEditando(null);
+                  setDialog("item");
+                }}
+              >
                 <Plus className="h-4 w-4" />
                 Novo item
               </Button>
@@ -213,11 +236,28 @@ export default function AlmoxarifadoPage() {
                       Saldo: {it.saldo_atual} {it.unidade_medida} · Custo médio:{" "}
                       {BRL.format(it.custo_medio)} · Mín.: {it.estoque_minimo}
                       {it.ca_numero ? ` · CA ${it.ca_numero}` : ""}
+                      {it.grupo ? ` · ${it.grupo}` : ""}
+                      {it.ncm ? ` · NCM ${it.ncm}` : ""}
                     </div>
                   </div>
-                  <Badge tone={it.saldo_atual < it.estoque_minimo ? "danger" : "success"}>
-                    {it.categoria}
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge tone={it.saldo_atual < it.estoque_minimo ? "danger" : "success"}>
+                      {it.categoria}
+                    </Badge>
+                    {canManage && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        aria-label={`Editar ${it.codigo}`}
+                        onClick={() => {
+                          setEditando(it);
+                          setDialog("item");
+                        }}
+                      >
+                        Editar
+                      </Button>
+                    )}
+                  </div>
                 </Card>
               </li>
             ))}
@@ -279,18 +319,43 @@ export default function AlmoxarifadoPage() {
         </DataState>
       )}
 
-      <Dialog open={dialog === "item"} onClose={() => setDialog(null)} title="Novo item">
-        <form onSubmit={submitItem} className="flex flex-col gap-3">
+      <Dialog
+        open={dialog === "item"}
+        onClose={() => {
+          setDialog(null);
+          setEditando(null);
+        }}
+        title={editando ? "Editar item" : "Novo item"}
+      >
+        <form key={editando?.id ?? "novo"} onSubmit={submitItem} className="flex flex-col gap-3">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input id="it-cod" name="codigo" label="Código *" required />
-            <Input id="it-un" name="unidade_medida" label="Unidade" defaultValue="UN" />
+            <Input
+              id="it-cod"
+              name="codigo"
+              label="Código *"
+              required
+              defaultValue={editando?.codigo}
+            />
+            <Input
+              id="it-un"
+              name="unidade_medida"
+              label="Unidade"
+              defaultValue={editando?.unidade_medida ?? "UN"}
+            />
           </div>
-          <Input id="it-desc" name="descricao" label="Descrição *" required />
+          <Input
+            id="it-desc"
+            name="descricao"
+            label="Descrição *"
+            required
+            defaultValue={editando?.descricao}
+          />
           <div className="grid gap-3 sm:grid-cols-2">
             <Select
               id="it-cat"
               name="categoria"
               label="Categoria"
+              defaultValue={editando?.categoria}
               options={[
                 { value: "consumo", label: "Consumo" },
                 { value: "peca_oficina", label: "Peça de oficina" },
@@ -305,12 +370,47 @@ export default function AlmoxarifadoPage() {
               label="Estoque mínimo"
               type="number"
               step="0.01"
-              defaultValue="0"
+              defaultValue={String(editando?.estoque_minimo ?? 0)}
             />
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Input id="it-ca" name="ca_numero" label="CA (se EPI)" />
-            <Input id="it-caval" name="ca_validade" label="Validade CA" type="date" />
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Input
+              id="it-ca"
+              name="ca_numero"
+              label="CA (se EPI)"
+              defaultValue={editando?.ca_numero}
+            />
+            <Input
+              id="it-caval"
+              name="ca_validade"
+              label="Validade CA"
+              type="date"
+              defaultValue={editando?.ca_validade}
+            />
+            <Input
+              id="it-vida"
+              name="vida_util_dias"
+              label="Vida útil (dias)"
+              type="number"
+              defaultValue={String(editando?.vida_util_dias ?? 0)}
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Input
+              id="it-barras"
+              name="codigo_barras"
+              label="Código de barras (GTIN)"
+              inputMode="numeric"
+              defaultValue={editando?.codigo_barras}
+            />
+            <Input
+              id="it-ncm"
+              name="ncm"
+              label="NCM"
+              placeholder="0000.00.00"
+              defaultValue={editando?.ncm}
+            />
+            <Input id="it-grupo" name="grupo" label="Grupo" defaultValue={editando?.grupo} />
           </div>
           <div className="flex justify-end">
             <Button type="submit" disabled={pending}>
