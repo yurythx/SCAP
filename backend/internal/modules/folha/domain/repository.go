@@ -22,6 +22,7 @@ type Repository interface {
 	ListVinculosAtivos(ctx context.Context, db database.DBTX, entidadeID uuid.UUID, inicio, fim time.Time) ([]VinculoAtivo, error)
 	ListDependentesIRRF(ctx context.Context, db database.DBTX, entidadeID uuid.UUID, inicio, fim time.Time) (map[uuid.UUID][]DependenteIRRF, error)
 	ListFeriasAprovadas(ctx context.Context, db database.DBTX, entidadeID uuid.UUID, inicio, fim time.Time) (map[uuid.UUID][]PeriodoFerias, error)
+	ListLicencasMedicasAprovadas(ctx context.Context, db database.DBTX, entidadeID uuid.UUID, inicio, fim time.Time) (map[uuid.UUID][]PeriodoFerias, error)
 	ListHorasFaltaHomologadas(ctx context.Context, db database.DBTX, entidadeID uuid.UUID, competencia string) (map[uuid.UUID]float64, error)
 	ListOutras13DoAno(ctx context.Context, db database.DBTX, entidadeID uuid.UUID, ano int, exceto uuid.UUID) ([]Competencia, error)
 	Adiantamentos13Pagos(ctx context.Context, db database.DBTX, entidadeID uuid.UUID, ano int) (map[uuid.UUID]float64, error)

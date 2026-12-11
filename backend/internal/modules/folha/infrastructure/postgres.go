@@ -445,14 +445,24 @@ func (r *Repository) ListDependentesIRRF(ctx context.Context, tx database.DBTX, 
 // ListFeriasAprovadas devolve, por vínculo da entidade, os afastamentos de
 // férias aprovados no RH que tocam algum dia do intervalo.
 func (r *Repository) ListFeriasAprovadas(ctx context.Context, tx database.DBTX, entidadeID uuid.UUID, inicio, fim time.Time) (map[uuid.UUID][]domain.PeriodoFerias, error) {
+	return r.listAfastamentosPorTipo(ctx, tx, entidadeID, "ferias", inicio, fim)
+}
+
+// ListLicencasMedicasAprovadas devolve, por vínculo da entidade, as licenças
+// médicas aprovadas no RH que tocam o intervalo (para cálculo de benefício >15d).
+func (r *Repository) ListLicencasMedicasAprovadas(ctx context.Context, tx database.DBTX, entidadeID uuid.UUID, inicio, fim time.Time) (map[uuid.UUID][]domain.PeriodoFerias, error) {
+	return r.listAfastamentosPorTipo(ctx, tx, entidadeID, "licenca_medica", inicio, fim)
+}
+
+func (r *Repository) listAfastamentosPorTipo(ctx context.Context, tx database.DBTX, entidadeID uuid.UUID, tipo string, inicio, fim time.Time) (map[uuid.UUID][]domain.PeriodoFerias, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT a.vinculo_id, a.inicio, a.fim
 		FROM rh_afastamentos a
 		JOIN rh_vinculos v ON v.id = a.vinculo_id
-		WHERE v.entidade_id = $1 AND a.tipo = 'ferias' AND a.status = 'aprovado'
-		  AND a.inicio <= $3 AND a.fim >= $2
+		WHERE v.entidade_id = $1 AND a.tipo = $2 AND a.status = 'aprovado'
+		  AND a.inicio <= $4 AND a.fim >= $3
 		ORDER BY a.inicio`,
-		entidadeID, inicio, fim)
+		entidadeID, tipo, inicio, fim)
 	if err != nil {
 		return nil, err
 	}

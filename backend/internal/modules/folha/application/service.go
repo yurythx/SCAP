@@ -174,11 +174,12 @@ func (s *Service) CalcularCompetencia(ctx context.Context, compID uuid.UUID) (do
 			tot, err = s.calcularMensal(ctx, tx, comp, rubs, params)
 		case "decimo_terceiro":
 			tot, err = s.calcularDecimoTerceiro(ctx, tx, comp, rubs, params)
+		case "complementar":
+			tot, err = s.calcularComplementar(ctx, tx, comp, rubs, params)
+		case "rescisao":
+			tot, err = s.calcularRescisao(ctx, tx, comp, rubs, params)
 		default:
-			// Rescisão e complementar têm regras próprias (verbas
-			// rescisórias, diferenças): até existirem, recusar em vez de
-			// calcular como mês comum.
-			err = fmt.Errorf("%w: cálculo do tipo %q ainda não implementado (só 'mensal' e 'decimo_terceiro')", domain.ErrValidation, comp.Tipo)
+			err = fmt.Errorf("%w: tipo de competência desconhecido %q", domain.ErrValidation, comp.Tipo)
 		}
 		if err != nil {
 			return err

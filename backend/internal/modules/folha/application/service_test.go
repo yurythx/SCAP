@@ -12,6 +12,7 @@ import (
 	"github.com/yurythx/scap/internal/modules/folha/application"
 	"github.com/yurythx/scap/internal/modules/folha/domain"
 	"github.com/yurythx/scap/internal/modules/folha/infrastructure"
+	"github.com/yurythx/scap/internal/platform/database"
 	"github.com/yurythx/scap/internal/platform/database/dbtest"
 	"github.com/yurythx/scap/internal/platform/outbox"
 )
@@ -140,6 +141,33 @@ func TestFalhaDoRepositorioPropaga(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if _, err := e.real().LancarManual(e.ctx, c.ID, v.ID, e.rubrica("provento", true), 1, 100); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := e.real().LancarManual(e.ctx, c.ID, v.ID, e.rubrica("desconto", false), 1, 10); err != nil {
+				t.Fatal(err)
+			}
+			return func(s *application.Service) error { _, err := s.CalcularCompetencia(e.ctx, c.ID); return err }
+		},
+		"Complementar": func() op {
+			ent := dbtest.Entidade(t, e.pool)
+			v := dbtest.VinculoEm(t, e.pool, ent, "clt", "rgps", 3000)
+			c := e.comp(ent, "complementar")
+			if _, err := e.real().LancarManual(e.ctx, c.ID, v.ID, e.rubrica("provento", true), 1, 500); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := e.real().LancarManual(e.ctx, c.ID, v.ID, e.rubrica("desconto", false), 1, 50); err != nil {
+				t.Fatal(err)
+			}
+			return func(s *application.Service) error { _, err := s.CalcularCompetencia(e.ctx, c.ID); return err }
+		},
+		"Rescisão": func() op {
+			ent := dbtest.Entidade(t, e.pool)
+			v := dbtest.VinculoEm(t, e.pool, ent, "clt", "rgps", 3000)
+			if _, err := e.pool.Exec(e.ctx, `UPDATE rh_vinculos SET data_desligamento = '2025-06-20', situacao = 'desligado' WHERE id = $1`, v.ID); err != nil {
+				t.Fatal(err)
+			}
+			c := e.comp(ent, "rescisao")
 			if _, err := e.real().LancarManual(e.ctx, c.ID, v.ID, e.rubrica("provento", true), 1, 100); err != nil {
 				t.Fatal(err)
 			}
@@ -381,6 +409,82 @@ func TestFaltasHomologadasNaFolha(t *testing.T) {
 	}
 }
 
+type tipoDesconhecidoRepo struct{ *infrastructure.Repository }
+
+func (tipoDesconhecidoRepo) GetCompetenciaForUpdate(context.Context, database.DBTX, uuid.UUID) (domain.Competencia, error) {
+	return domain.Competencia{ID: uuid.New(), EntidadeID: uuid.New(), Ano: 2025, Mes: 6, Tipo: "desconhecido", Status: "aberta"}, nil
+}
+
+func TestComplementarRescisaoEBeneficio(t *testing.T) {
+	e := novoEnv(t)
+	s := e.real()
+
+	// Tipo desconhecido no motor devolve ErrValidation.
+	if _, err := e.svc(tipoDesconhecidoRepo{infrastructure.NewRepository()}).CalcularCompetencia(e.ctx, uuid.New()); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("tipo desconhecido deveria falhar: %v", err)
+	}
+
+	// Complementar: só vínculos com lançamentos manuais entram; líquido negativo é recusado.
+	ent := dbtest.Entidade(t, e.pool)
+	v1 := dbtest.VinculoEm(t, e.pool, ent, "clt", "rgps", 3000)
+	_ = dbtest.VinculoEm(t, e.pool, ent, "clt", "rgps", 3000) // sem lançamento: fica fora
+	comp := e.comp(ent, "complementar")
+	if _, err := s.LancarManual(e.ctx, comp.ID, v1.ID, e.rubrica("provento", true), 1, 1000); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CalcularCompetencia(e.ctx, comp.ID); err != nil {
+		t.Fatal(err)
+	}
+	ccs, err := s.ListContracheques(e.ctx, comp.ID)
+	if err != nil || len(ccs) != 1 || ccs[0].TotalProventos != 1000 {
+		t.Fatalf("complementar: %+v %v", ccs, err)
+	}
+	if _, err := s.LancarManual(e.ctx, comp.ID, v1.ID, e.rubrica("desconto", false), 1, 5000); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CalcularCompetencia(e.ctx, comp.ID); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("líquido negativo complementar: %v", err)
+	}
+
+	// Rescisão: só desligados na competência entram (saldo salário + 13º prop + férias prop + 1/3 isentas).
+	entR := dbtest.Entidade(t, e.pool)
+	_ = dbtest.VinculoEm(t, e.pool, entR, "clt", "rgps", 3000) // ativo: fica fora
+	vDesl := dbtest.VinculoEm(t, e.pool, entR, "clt", "rgps", 3000)
+	if _, err := e.pool.Exec(e.ctx, `UPDATE rh_vinculos SET data_admissao = '2025-01-01', data_desligamento = '2025-06-20', situacao = 'desligado' WHERE id = $1`, vDesl.ID); err != nil {
+		t.Fatal(err)
+	}
+	compR := e.comp(entR, "rescisao")
+	if _, err := s.CalcularCompetencia(e.ctx, compR.ID); err != nil {
+		t.Fatal(err)
+	}
+	ccsR, err := s.ListContracheques(e.ctx, compR.ID)
+	// Saldo 20/30 = 2000; 13º 6/12 = 1500; férias 6/12 = 1500; 1/3 = 500 => bruto 5500, base INSS/FGTS = 3500.
+	if err != nil || len(ccsR) != 1 || ccsR[0].TotalProventos != 5500 || ccsR[0].BaseINSS != 3500 {
+		t.Fatalf("rescisão: %+v %v", ccsR, err)
+	}
+	if _, err := s.LancarManual(e.ctx, compR.ID, vDesl.ID, e.rubrica("desconto", false), 1, 99999); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CalcularCompetencia(e.ctx, compR.ID); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("líquido negativo rescisão: %v", err)
+	}
+
+	// Licença médica > 15 dias (01/06 a 30/06 = 30 dias -> 15 dias pagos pelo órgão, 15 em benefício INSS).
+	entB := dbtest.Entidade(t, e.pool)
+	vBen := dbtest.VinculoEm(t, e.pool, entB, "clt", "rgps", 3000)
+	if _, err := e.pool.Exec(e.ctx, `INSERT INTO rh_afastamentos (vinculo_id, tipo, inicio, fim, status) VALUES ($1, 'licenca_medica', '2025-06-01', '2025-06-30', 'aprovado')`, vBen.ID); err != nil {
+		t.Fatal(err)
+	}
+	compB := e.comp(entB, "mensal")
+	if _, err := s.CalcularCompetencia(e.ctx, compB.ID); err != nil {
+		t.Fatal(err)
+	}
+	ccsB, err := s.ListContracheques(e.ctx, compB.ID)
+	if err != nil || len(ccsB) != 1 || ccsB[0].TotalProventos != 1500 {
+		t.Fatalf("benefício >15d deveria pagar 15/30 (1500): %+v %v", ccsB, err)
+	}
+}
+
 func TestCasosDeRecusa(t *testing.T) {
 	e := novoEnv(t)
 	s := e.real()
@@ -389,9 +493,6 @@ func TestCasosDeRecusa(t *testing.T) {
 	}
 	if _, err := s.FecharCompetencia(e.ctx, uuid.New(), "x"); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatal("fechar inexistente")
-	}
-	if _, err := s.CalcularCompetencia(e.ctx, e.comp(dbtest.Entidade(t, e.pool), "rescisao").ID); !errors.Is(err, domain.ErrValidation) {
-		t.Fatal("rescisão ainda não implementada deve ser recusada")
 	}
 	vazia := e.comp(dbtest.Entidade(t, e.pool), "")
 	if _, err := s.CalcularCompetencia(e.ctx, vazia.ID); err != nil {

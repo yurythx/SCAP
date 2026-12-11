@@ -57,6 +57,10 @@ func (s *Service) calcularMensal(ctx context.Context, tx pgx.Tx, comp domain.Com
 	if err != nil {
 		return tot, err
 	}
+	licencas, err := s.repo.ListLicencasMedicasAprovadas(ctx, tx, comp.EntidadeID, competencia, fimMes)
+	if err != nil {
+		return tot, err
+	}
 	faltas, err := s.repo.ListHorasFaltaHomologadas(ctx, tx, comp.EntidadeID, fmt.Sprintf("%04d-%02d", comp.Ano, comp.Mes))
 	if err != nil {
 		return tot, err
@@ -86,9 +90,11 @@ func (s *Service) calcularMensal(ctx context.Context, tx pgx.Tx, comp domain.Com
 		// desligamento no mês (2ª auditoria, B2).
 		dias := domain.DiasNoMes(comp.Ano, comp.Mes, &v.DataAdmissao, v.DataDesligamento)
 		// Dias de férias aprovadas no RH saem do salário e são pagos como
-		// férias + 1/3 no mês de gozo (HANDOFF §6.7.3).
+		// férias + 1/3 no mês de gozo (HANDOFF §6.7.3). Licença médica > 15
+		// dias passa a benefício previdenciário (Lei 8.213/91 art. 60, §3º).
 		diasFerias := min(domain.DiasFeriasNoMes(comp.Ano, comp.Mes, ferias[v.VinculoID]), dias)
-		salarioMes := domain.Round2(v.SalarioMensal / 30 * float64(dias-diasFerias))
+		diasBen := min(domain.DiasBeneficioNoMes(comp.Ano, comp.Mes, licencas[v.VinculoID]), dias-diasFerias)
+		salarioMes := domain.Round2(v.SalarioMensal / 30 * float64(dias-diasFerias-diasBen))
 		valFerias := domain.ValorFerias(v.SalarioMensal, diasFerias)
 		valTerco := domain.TercoFerias(valFerias)
 		horasFalta := faltas[v.VinculoID]

@@ -44,8 +44,8 @@ func TestAuditoria2FolhaFinanceiroHTTP(t *testing.T) {
 		`{"vinculo_id":"`+vLic+`","tipo":"licenca_medica","inicio":"`+hoje.AddDate(0, 2, 0).Format("2006-01-02")+`","fim":"`+hoje.AddDate(0, 2, 5).Format("2006-01-02")+`"}`))
 	h.expect(http.StatusOK, http.MethodPost, "/api/v1/rh/afastamentos/"+af.ID+"/decidir", admin, `{"status":"aprovado"}`)
 
-	// Mensal e 13º são calculados; rescisão e complementar ainda são recusadas (422).
-	h.expect(http.StatusUnprocessableEntity, http.MethodPost, "/api/v1/folha/competencias/"+
+	// Rescisão agora é calculada (vazia quando não há desligados no mês).
+	h.expect(http.StatusOK, http.MethodPost, "/api/v1/folha/competencias/"+
 		data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/folha/competencias", admin,
 			`{"entidade_id":"`+ent.ID+`","ano":2026,"mes":12,"tipo":"rescisao"}`)).ID+"/calcular", admin, "")
 

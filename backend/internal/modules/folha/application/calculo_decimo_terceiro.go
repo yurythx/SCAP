@@ -58,10 +58,16 @@ func (s *Service) calcularDecimoTerceiro(ctx context.Context, tx pgx.Tx, comp do
 	if err != nil {
 		return tot, err
 	}
+	iniAno := domain.Competencia1oDia(comp.Ano, 1)
+	fimAno := domain.Competencia1oDia(comp.Ano, 12).AddDate(0, 1, -1)
+	licencas, err := s.repo.ListLicencasMedicasAprovadas(ctx, tx, comp.EntidadeID, iniAno, fimAno)
+	if err != nil {
+		return tot, err
+	}
 	avos := map[uuid.UUID]int{}
 	manter := make([]uuid.UUID, 0, len(vinculos))
 	for _, v := range vinculos {
-		avos[v.VinculoID] = domain.AvosDecimoTerceiro(comp.Ano, 12, v.DataAdmissao, v.DataDesligamento)
+		avos[v.VinculoID] = domain.AvosDecimoTerceiroComAfastamentos(comp.Ano, 12, v.DataAdmissao, v.DataDesligamento, licencas[v.VinculoID])
 		if avos[v.VinculoID] > 0 || len(manuais[v.VinculoID]) > 0 {
 			manter = append(manter, v.VinculoID)
 		}

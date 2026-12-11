@@ -131,6 +131,15 @@ func (fr *faultRepo) ListFeriasAprovadas(ctx context.Context, db database.DBTX, 
 	return fr.inner.ListFeriasAprovadas(ctx, db, entidadeID, inicio, fim)
 }
 
+func (fr *faultRepo) ListLicencasMedicasAprovadas(ctx context.Context, db database.DBTX, entidadeID uuid.UUID, inicio time.Time, fim time.Time) (map[uuid.UUID][]domain.PeriodoFerias, error) {
+	if err := fr.hook("ListLicencasMedicasAprovadas"); err != nil {
+		var z0 map[uuid.UUID][]domain.PeriodoFerias
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.ListLicencasMedicasAprovadas(ctx, db, entidadeID, inicio, fim)
+}
+
 func (fr *faultRepo) ListHorasFaltaHomologadas(ctx context.Context, db database.DBTX, entidadeID uuid.UUID, competencia string) (map[uuid.UUID]float64, error) {
 	if err := fr.hook("ListHorasFaltaHomologadas"); err != nil {
 		var z0 map[uuid.UUID]float64
