@@ -70,14 +70,19 @@ func TestFinanceiroHTTP(t *testing.T) {
 	// B5 (Lei 4.320/64 arts. 60-64): entidade pública (administracao_direta) exige empenho prévio no pagamento.
 	entPub := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/iam/entidades", admin,
 		`{"nome":"Orgao Fin Pub `+sfx+`","sigla":"P`+sfx+`","regime":"administracao_direta"}`))
+	contaPub := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/financeiro/contas", admin,
+		`{"entidade_id":"`+entPub.ID+`","codigo":"PUB-`+sfx+`","nome":"Conta Única","banco_codigo":"001","saldo_atual":1000}`))
 	titSemNE := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/financeiro/titulos", admin,
 		`{"entidade_id":"`+entPub.ID+`","pessoa_id":"`+pes.ID+`","tipo":"pagar","numero_documento":"NF-PUB-1","descricao":"Despesa sem empenho","valor_original":100,"data_emissao":"2026-12-01","data_vencimento":"2026-12-30"}`))
 	h.expect(http.StatusUnprocessableEntity, http.MethodPost, "/api/v1/financeiro/titulos/"+titSemNE.ID+"/baixar", admin,
-		`{"conta_bancaria_id":"`+conta.ID+`","data_baixa":"2026-12-09","valor":100}`)
+		`{"conta_bancaria_id":"`+contaPub.ID+`","data_baixa":"2026-12-09","valor":100}`)
 	titComNE := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/financeiro/titulos", admin,
 		`{"entidade_id":"`+entPub.ID+`","pessoa_id":"`+pes.ID+`","tipo":"pagar","numero_documento":"NF-PUB-2","numero_empenho":"2026NE00001","descricao":"Despesa empenhada","valor_original":100,"data_emissao":"2026-12-01","data_vencimento":"2026-12-30"}`))
-	h.expect(http.StatusCreated, http.MethodPost, "/api/v1/financeiro/titulos/"+titComNE.ID+"/baixar", admin,
+	// A conta bancária precisa ser da entidade do título.
+	h.expect(http.StatusUnprocessableEntity, http.MethodPost, "/api/v1/financeiro/titulos/"+titComNE.ID+"/baixar", admin,
 		`{"conta_bancaria_id":"`+conta.ID+`","data_baixa":"2026-12-09","valor":100}`)
+	h.expect(http.StatusCreated, http.MethodPost, "/api/v1/financeiro/titulos/"+titComNE.ID+"/baixar", admin,
+		`{"conta_bancaria_id":"`+contaPub.ID+`","data_baixa":"2026-12-09","valor":100}`)
 
 	// Microkernel: desligar financeiro -> 404 MODULE_DISABLED.
 	h.setModule(admin, "financeiro", false)

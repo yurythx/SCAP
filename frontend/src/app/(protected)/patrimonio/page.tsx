@@ -4,6 +4,10 @@ import { ArrowRightLeft, Landmark, Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { DataState } from "@/components/plataforma/DataState";
+import { BarraBusca } from "@/components/plataforma/BarraBusca";
+import { BuscaSelect } from "@/components/plataforma/BuscaSelect";
+import { Pagination } from "@/components/plataforma/Pagination";
+import { useBuscaPaginada } from "@/components/plataforma/useBuscaPaginada";
 import { PageHeader } from "@/components/plataforma/PageHeader";
 import { useAction } from "@/components/plataforma/useAction";
 import { Badge } from "@/components/ui/Badge";
@@ -46,17 +50,18 @@ export default function PatrimonioPage() {
   const canManage = can("patrimonio:manage");
   const { run, pending } = useAction();
 
+  const [situacaoBem, setSituacaoBem] = useState("");
   const [aba, setAba] = useState<"bens" | "movs">("bens");
   const [dialog, setDialog] = useState<"bem" | "mov" | null>(null);
   const [entidadeId, setEntidadeId] = useState("");
   const [padraoContabil, setPadraoContabil] = useState("mcasp");
 
-  const bensQ = useApiQuery<Bem[]>("v1/patrimonio/bens");
-  const movsQ = useApiQuery<Movimentacao[]>("v1/patrimonio/movimentacoes");
+  const bensQ = useBuscaPaginada<Bem>("v1/patrimonio/bens", { situacao: situacaoBem });
+  const movsQ = useBuscaPaginada<Movimentacao>("v1/patrimonio/movimentacoes");
   const orgQ = useApiQuery<OrgTree[]>("v1/iam/org-tree");
 
-  const bens = bensQ.data ?? [];
-  const movs = movsQ.data ?? [];
+  const bens = bensQ.itens;
+  const movs = movsQ.itens;
   const entidades = orgQ.data ?? [];
 
   function handleEntidadeChange(id: string) {
@@ -88,7 +93,7 @@ export default function PatrimonioPage() {
     );
     if (ok) {
       setDialog(null);
-      void bensQ.mutate();
+      void bensQ.lista.mutate();
     }
   }
 
@@ -109,8 +114,8 @@ export default function PatrimonioPage() {
     );
     if (ok) {
       setDialog(null);
-      void bensQ.mutate();
-      void movsQ.mutate();
+      void bensQ.lista.mutate();
+      void movsQ.lista.mutate();
     }
   }
 
@@ -142,7 +147,7 @@ export default function PatrimonioPage() {
           onClick={() => setAba("bens")}
         >
           <Landmark className="h-4 w-4" />
-          Bens ({bens.length})
+          Bens ({bensQ.total})
         </Button>
         <Button
           size="sm"
@@ -150,73 +155,97 @@ export default function PatrimonioPage() {
           onClick={() => setAba("movs")}
         >
           <ArrowRightLeft className="h-4 w-4" />
-          Movimentações ({movs.length})
+          Movimentações ({movsQ.total})
         </Button>
       </div>
 
       {aba === "bens" && (
-        <DataState
-          loading={bensQ.isLoading}
-          error={bensQ.error}
-          empty={bens.length === 0}
-          emptyTitle="Nenhum bem tombado"
-        >
-          <ul className="grid gap-3">
-            {bens.map((b) => (
-              <li key={b.id}>
-                <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
-                  <div>
-                    <div className="font-medium">
-                      {b.tombamento} — {b.descricao}
+        <>
+          <BarraBusca
+            valor={bensQ.texto}
+            onChange={bensQ.setTexto}
+            placeholder="Buscar por tombamento ou descrição..."
+          >
+            <Select
+              aria-label="Situação"
+              value={situacaoBem}
+              onChange={(e) => setSituacaoBem(e.target.value)}
+              options={[
+                { value: "", label: "Situação: todas" },
+                { value: "em_uso", label: "Em uso" },
+                { value: "ocioso", label: "Ocioso" },
+                { value: "manutencao", label: "Manutenção" },
+                { value: "baixado", label: "Baixado" },
+              ]}
+            />
+          </BarraBusca>
+          <DataState
+            loading={bensQ.lista.isLoading}
+            error={bensQ.lista.error}
+            empty={bens.length === 0}
+            emptyTitle="Nenhum bem tombado"
+          >
+            <ul className="grid gap-3">
+              {bens.map((b) => (
+                <li key={b.id}>
+                  <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+                    <div>
+                      <div className="font-medium">
+                        {b.tombamento} — {b.descricao}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        Padrão: {b.padrao_contabil.toUpperCase()} · Aquisição: {b.data_aquisicao} (
+                        {BRL.format(b.valor_aquisicao)}) · Atual: {BRL.format(b.valor_atual)}
+                      </div>
                     </div>
-                    <div className="text-xs text-muted-foreground">
-                      Padrão: {b.padrao_contabil.toUpperCase()} · Aquisição: {b.data_aquisicao} (
-                      {BRL.format(b.valor_aquisicao)}) · Atual: {BRL.format(b.valor_atual)}
-                    </div>
-                  </div>
-                  <Badge
-                    tone={
-                      b.situacao === "em_uso"
-                        ? "success"
-                        : b.situacao === "baixado"
-                          ? "danger"
-                          : "warning"
-                    }
-                  >
-                    {b.situacao}
-                  </Badge>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </DataState>
+                    <Badge
+                      tone={
+                        b.situacao === "em_uso"
+                          ? "success"
+                          : b.situacao === "baixado"
+                            ? "danger"
+                            : "warning"
+                      }
+                    >
+                      {b.situacao}
+                    </Badge>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </DataState>
+          <Pagination meta={bensQ.meta} onPage={bensQ.setPage} />
+        </>
       )}
 
       {aba === "movs" && (
-        <DataState
-          loading={movsQ.isLoading}
-          error={movsQ.error}
-          empty={movs.length === 0}
-          emptyTitle="Nenhuma movimentação patrimonial"
-        >
-          <ul className="grid gap-3">
-            {movs.map((m) => (
-              <li key={m.id}>
-                <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
-                  <div>
-                    <div className="font-medium">
-                      {m.tipo} · {m.data_movimento}
+        <>
+          <DataState
+            loading={movsQ.lista.isLoading}
+            error={movsQ.lista.error}
+            empty={movs.length === 0}
+            emptyTitle="Nenhuma movimentação patrimonial"
+          >
+            <ul className="grid gap-3">
+              {movs.map((m) => (
+                <li key={m.id}>
+                  <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+                    <div>
+                      <div className="font-medium">
+                        {m.tipo} · {m.data_movimento}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {m.motivo || "Sem observação"} · Ajuste: {BRL.format(m.valor_ajuste)}
+                      </div>
                     </div>
-                    <div className="text-xs text-muted-foreground">
-                      {m.motivo || "Sem observação"} · Ajuste: {BRL.format(m.valor_ajuste)}
-                    </div>
-                  </div>
-                  <Badge tone="neutral">{m.tipo}</Badge>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </DataState>
+                    <Badge tone="neutral">{m.tipo}</Badge>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </DataState>
+          <Pagination meta={movsQ.meta} onPage={movsQ.setPage} />
+        </>
       )}
 
       <Dialog
@@ -292,11 +321,12 @@ export default function PatrimonioPage() {
 
       <Dialog open={dialog === "mov"} onClose={() => setDialog(null)} title="Movimentar bem">
         <form onSubmit={submitMov} className="flex flex-col gap-3">
-          <Select
+          <BuscaSelect<Bem>
             id="pm-bem"
             name="bem_id"
             label="Bem *"
-            options={bens.map((b) => ({ value: b.id, label: `${b.tombamento} — ${b.descricao}` }))}
+            path="v1/patrimonio/bens"
+            rotulo={(b) => `${b.tombamento} — ${b.descricao}`}
             required
           />
           <div className="grid gap-3 sm:grid-cols-2">

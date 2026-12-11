@@ -12,6 +12,7 @@ import (
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
 	"github.com/yurythx/scap/internal/domain/events"
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/almoxarifado/application"
 	"github.com/yurythx/scap/internal/modules/almoxarifado/domain"
 	"github.com/yurythx/scap/internal/modules/almoxarifado/infrastructure"
@@ -63,7 +64,10 @@ func TestFalhaDoRepositorioPropaga(t *testing.T) {
 	type op = func() func(*application.Service) error
 	ops := map[string]op{
 		"ListItens": func() func(*application.Service) error {
-			return func(s *application.Service) error { _, err := s.ListItens(ctx); return err }
+			return func(s *application.Service) error {
+				_, _, err := s.ListItens(ctx, domain.FiltroItens{}, pagination.New(1, 20, 0))
+				return err
+			}
 		},
 		"CreateItem": func() func(*application.Service) error {
 			return func(s *application.Service) error {
@@ -79,7 +83,10 @@ func TestFalhaDoRepositorioPropaga(t *testing.T) {
 			}
 		},
 		"ListMovimentacoes": func() func(*application.Service) error {
-			return func(s *application.Service) error { _, err := s.ListMovimentacoes(ctx, nil); return err }
+			return func(s *application.Service) error {
+				_, _, err := s.ListMovimentacoes(ctx, domain.FiltroMovimentacoes{}, pagination.New(1, 20, 0))
+				return err
+			}
 		},
 		"Saida": func() func(*application.Service) error {
 			it := e.item(false, nil)
@@ -89,7 +96,10 @@ func TestFalhaDoRepositorioPropaga(t *testing.T) {
 			}
 		},
 		"ListEPIEntregas": func() func(*application.Service) error {
-			return func(s *application.Service) error { _, err := s.ListEPIEntregas(ctx); return err }
+			return func(s *application.Service) error {
+				_, _, err := s.ListEPIEntregas(ctx, domain.FiltroEPIEntregas{}, pagination.New(1, 20, 0))
+				return err
+			}
 		},
 		"EntregarEPI": func() func(*application.Service) error {
 			it := e.item(true, str("2099-12-31"))
@@ -244,5 +254,55 @@ func TestMapError(t *testing.T) {
 	boom := errors.New("x")
 	if application.MapError(boom) != boom {
 		t.Fatal("desconhecido passa adiante")
+	}
+}
+
+// TestListagensDoAlmoxarifado: busca e filtros do catálogo, do extrato e das
+// entregas de EPI, paginados; item inativo não recebe entrada.
+func TestListagensDoAlmoxarifado(t *testing.T) {
+	e := &env{t: t, pool: dbtest.Pool(t)}
+	ctx := context.Background()
+	s := e.svc(infrastructure.NewRepository())
+	pg := pagination.New(1, 50, 0)
+	sim, nao := true, false
+
+	it := e.item(false, nil)
+	if _, err := e.pool.Exec(ctx, `UPDATE almox_itens SET estoque_minimo = 20, codigo_barras = '7891234567895', grupo = 'Grupo `+it.Codigo+`' WHERE id = $1`, it.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{it.Codigo, "7891234567895", "Grupo " + it.Codigo} {
+		l, total, err := s.ListItens(ctx, domain.FiltroItens{Texto: q, Categoria: "consumo", EhEPI: &nao, Ativo: &sim, AbaixoMinimo: true}, pg)
+		if err != nil || len(l) == 0 || total == 0 {
+			t.Errorf("busca de item %q: %d %v", q, len(l), err)
+		}
+	}
+	if l, _, _ := s.ListItens(ctx, domain.FiltroItens{Texto: it.Codigo, EhEPI: &sim}, pg); len(l) != 0 {
+		t.Errorf("filtro eh_epi: %d", len(l))
+	}
+
+	if l, total, err := s.ListMovimentacoes(ctx, domain.FiltroMovimentacoes{ItemID: &it.ID, Tipo: "entrada", De: "2000-01-01", Ate: "2999-12-31"}, pg); err != nil || len(l) != 1 || total != 1 || l[0].ItemCodigo != it.Codigo || l[0].ItemDescricao == "" {
+		t.Errorf("extrato filtrado: %+v %v", l, err)
+	}
+	if l, _, _ := s.ListMovimentacoes(ctx, domain.FiltroMovimentacoes{ItemID: &it.ID, Tipo: "saida"}, pg); len(l) != 0 {
+		t.Errorf("filtro de tipo: %d", len(l))
+	}
+
+	epi := e.item(true, str("2099-12-31"))
+	pes := dbtest.Pessoa(t, e.pool)
+	if _, err := s.EntregarEPI(ctx, domain.EPIEntrega{ItemID: epi.ID, PessoaID: pes, Quantidade: 1, DataEntrega: "2026-12-01"}); err != nil {
+		t.Fatal(err)
+	}
+	if l, total, err := s.ListEPIEntregas(ctx, domain.FiltroEPIEntregas{ItemID: &epi.ID, PessoaID: &pes}, pg); err != nil || len(l) != 1 || total != 1 || l[0].PessoaNome == "" || l[0].ItemDescricao == "" {
+		t.Errorf("entregas filtradas: %+v %v", l, err)
+	}
+
+	if _, err := e.pool.Exec(ctx, `UPDATE almox_itens SET ativo = false WHERE id = $1`, it.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RegistrarMovimentacao(ctx, domain.Movimentacao{ItemID: it.ID, Tipo: "entrada", Quantidade: 1, ValorUnitario: 1}); !errors.Is(err, domain.ErrInvalid) {
+		t.Errorf("entrada em item inativo: %v", err)
+	}
+	if _, err := s.RegistrarMovimentacao(ctx, domain.Movimentacao{ItemID: it.ID, Tipo: "saida", Quantidade: 1}); err != nil {
+		t.Errorf("saída do saldo de item inativo: %v", err)
 	}
 }

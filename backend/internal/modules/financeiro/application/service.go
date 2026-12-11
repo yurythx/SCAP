@@ -15,8 +15,10 @@ import (
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
 	"github.com/yurythx/scap/internal/domain/events"
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/financeiro/domain"
 	"github.com/yurythx/scap/internal/platform/audit"
+	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/database"
 	"github.com/yurythx/scap/internal/platform/fuso"
 	"github.com/yurythx/scap/internal/platform/outbox"
@@ -48,7 +50,7 @@ func MapError(err error) error {
 }
 
 func (s *Service) ListContasBancarias(ctx context.Context) ([]domain.ContaBancaria, error) {
-	return s.repo.ListContasBancarias(ctx, s.pool)
+	return s.repo.ListContasBancarias(ctx, s.pool, auth.EscopoDoContexto(ctx, auth.PermFinanceiroRead))
 }
 
 func (s *Service) CriarContaBancaria(ctx context.Context, c domain.ContaBancaria) (domain.ContaBancaria, error) {
@@ -84,8 +86,9 @@ func (s *Service) CriarContaContabil(ctx context.Context, c domain.ContaContabil
 	return out, err
 }
 
-func (s *Service) ListTitulos(ctx context.Context) ([]domain.Titulo, error) {
-	return s.repo.ListTitulos(ctx, s.pool)
+func (s *Service) ListTitulos(ctx context.Context, f domain.FiltroTitulos, p pagination.Params) ([]domain.Titulo, int64, error) {
+	f.Escopo = auth.EscopoDoContexto(ctx, auth.PermFinanceiroRead)
+	return s.repo.ListTitulos(ctx, s.pool, f, p)
 }
 
 func (s *Service) CriarTitulo(ctx context.Context, t domain.Titulo) (domain.Titulo, error) {
@@ -117,6 +120,9 @@ func (s *Service) BaixarTitulo(ctx context.Context, b domain.Baixa) (domain.Baix
 		if err != nil {
 			return err
 		}
+		if err := auth.ExigirEscopo(ctx, auth.PermFinanceiroPagar, auth.InEntidade(tit.EntidadeID)); err != nil {
+			return err
+		}
 		if tit.Status == "liquidado" || tit.Status == "cancelado" {
 			return domain.ErrConflict
 		}
@@ -127,6 +133,13 @@ func (s *Service) BaixarTitulo(ctx context.Context, b domain.Baixa) (domain.Baix
 		conta, err := s.repo.GetContaBancariaForUpdate(ctx, tx, b.ContaBancariaID)
 		if err != nil {
 			return err
+		}
+		// O dinheiro sai (ou entra) no caixa da própria entidade do título.
+		if conta.EntidadeID != tit.EntidadeID {
+			return fmt.Errorf("%w: a conta bancária é de outra entidade", domain.ErrInvalid)
+		}
+		if !conta.Ativo {
+			return fmt.Errorf("%w: conta bancária inativa", domain.ErrInvalid)
 		}
 		var novoSaldo float64
 		if tit.Tipo == "pagar" {
@@ -167,8 +180,9 @@ func (s *Service) BaixarTitulo(ctx context.Context, b domain.Baixa) (domain.Baix
 	return out, err
 }
 
-func (s *Service) ListLancamentos(ctx context.Context) ([]domain.Lancamento, error) {
-	return s.repo.ListLancamentos(ctx, s.pool)
+func (s *Service) ListLancamentos(ctx context.Context, f domain.FiltroLancamentos, p pagination.Params) ([]domain.Lancamento, int64, error) {
+	f.Escopo = auth.EscopoDoContexto(ctx, auth.PermFinanceiroRead)
+	return s.repo.ListLancamentos(ctx, s.pool, f, p)
 }
 
 func (s *Service) RegistrarLancamento(ctx context.Context, l domain.Lancamento) (domain.Lancamento, error) {

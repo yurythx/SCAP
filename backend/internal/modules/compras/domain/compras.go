@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/yurythx/scap/internal/platform/auth"
 )
 
 // LimiteDispensaPesquisa é o limite de dispensa por valor (art. 75, II da
@@ -45,6 +47,7 @@ type Cotacao struct {
 	ValorTotal         float64   `json:"valor_total"`
 	PrazoEntregaDias   int       `json:"prazo_entrega_dias"`
 	Vencedora          bool      `json:"vencedora"`
+	FornecedorNome     string    `json:"fornecedor_nome,omitempty"`
 	Observacao         string    `json:"observacao,omitempty"`
 	CreatedAt          time.Time `json:"created_at"`
 }
@@ -54,6 +57,7 @@ type OrdemFornecimento struct {
 	RequisicaoID       uuid.UUID  `json:"requisicao_id"`
 	FornecedorPessoaID uuid.UUID  `json:"fornecedor_pessoa_id"`
 	Numero             string     `json:"numero"`
+	FornecedorNome     string     `json:"fornecedor_nome,omitempty"`
 	ValorTotal         float64    `json:"valor_total"`
 	ValorMedido        float64    `json:"valor_medido"`
 	Status             string     `json:"status"`
@@ -76,4 +80,22 @@ type Medicao struct {
 	AtestadorID   *uuid.UUID `json:"atestador_id,omitempty"`
 	AtestadaEm    *time.Time `json:"atestada_em,omitempty"`
 	CreatedAt     time.Time  `json:"created_at"`
+}
+
+// FiltroRequisicoes é o recorte da listagem de requisições (escopo ADR 013
+// no SQL, pela entidade e unidade da requisição).
+type FiltroRequisicoes struct {
+	Escopo     auth.EscopoSQL
+	Status     string
+	Texto      string
+	EntidadeID *uuid.UUID
+}
+
+// FiltroCompras é o recorte das listagens de cotações, ordens e medições: o
+// escopo vem da requisição de origem.
+type FiltroCompras struct {
+	Escopo       auth.EscopoSQL
+	RequisicaoID *uuid.UUID
+	OrdemID      *uuid.UUID
+	Status       string
 }

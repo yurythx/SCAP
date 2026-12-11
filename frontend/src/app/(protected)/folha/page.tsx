@@ -1,17 +1,10 @@
 "use client";
 
-import {
-  Banknote,
-  Calculator,
-  FileCheck2,
-  ListChecks,
-  Lock,
-  Plus,
-  Sliders,
-} from "lucide-react";
+import { Banknote, Calculator, FileCheck2, ListChecks, Lock, Plus, Sliders } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { DataState } from "@/components/plataforma/DataState";
+import { BuscaSelect } from "@/components/plataforma/BuscaSelect";
 import { PageHeader } from "@/components/plataforma/PageHeader";
 import { useAction } from "@/components/plataforma/useAction";
 import { Badge } from "@/components/ui/Badge";
@@ -83,6 +76,7 @@ interface EventoESocial {
 }
 
 interface VinculoRH {
+  pessoa_nome?: string;
   id: string;
   matricula: string;
   regime_trabalho: string;
@@ -109,12 +103,10 @@ export default function FolhaPage() {
   const compQ = useApiQuery<Competencia[]>("v1/folha/competencias");
   const rubQ = useApiQuery<Rubrica[]>("v1/folha/rubricas");
   const orgQ = useApiQuery<OrgTree[]>("v1/iam/org-tree");
-  const vincQ = useApiQuery<VinculoRH[]>("v1/rh/vinculos");
 
   const competencias = compQ.data ?? [];
   const rubricas = rubQ.data ?? [];
   const entidades = orgQ.data ?? [];
-  const vinculos = vincQ.data ?? [];
 
   const activeCompId = compSelecionada || competencias[0]?.id || "";
   const activeComp = competencias.find((c) => c.id === activeCompId);
@@ -144,13 +136,6 @@ export default function FolhaPage() {
     ...competencias.map((c) => ({
       value: c.id,
       label: `${String(c.mes).padStart(2, "0")}/${c.ano} (${rotuloTipo(c)}) — ${c.status}`,
-    })),
-  ];
-  const vincOpts = [
-    { value: "", label: vinculos.length ? "Selecione o vínculo..." : "Cadastre em /rh" },
-    ...vinculos.map((v) => ({
-      value: v.id,
-      label: `${v.matricula} (${v.regime_trabalho.toUpperCase()}/${v.regime_previdencia.toUpperCase()})`,
     })),
   ];
   const rubManuaisOpts = [
@@ -557,7 +542,16 @@ export default function FolhaPage() {
         title="Lançar rubrica manual na competência"
       >
         <form onSubmit={submitLancamento} className="space-y-4">
-          <Select label="Vínculo (RH)" name="vinculo_id" required options={vincOpts} />
+          <BuscaSelect<VinculoRH>
+            name="vinculo_id"
+            label="Vínculo (RH)"
+            path="v1/rh/vinculos"
+            params={{ situacao: "ativo" }}
+            rotulo={(v) =>
+              `${v.pessoa_nome ? `${v.pessoa_nome} — ` : ""}Matrícula ${v.matricula} (${v.regime_trabalho.toUpperCase()})`
+            }
+            required
+          />
           <Select label="Rubrica" name="rubrica_id" required options={rubManuaisOpts} />
           <div className="grid grid-cols-2 gap-3">
             <Input

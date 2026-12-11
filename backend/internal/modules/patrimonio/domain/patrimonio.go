@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/yurythx/scap/internal/platform/auth"
 )
 
 var (
@@ -41,4 +43,22 @@ type Movimentacao struct {
 	Motivo               string     `json:"motivo,omitempty"`
 	DataMovimento        string     `json:"data_movimento"`
 	CreatedAt            time.Time  `json:"created_at"`
+}
+
+// FiltroBens é o recorte da listagem de bens (escopo ADR 013 no SQL).
+type FiltroBens struct {
+	Escopo     auth.EscopoSQL
+	Texto      string
+	Situacao   string
+	Categoria  string
+	EntidadeID *uuid.UUID
+	UnidadeID  *uuid.UUID
+}
+
+// FiltroMovimentacoes é o recorte do histórico de movimentações; o escopo
+// vem do bem.
+type FiltroMovimentacoes struct {
+	Escopo auth.EscopoSQL
+	BemID  *uuid.UUID
+	Tipo   string
 }

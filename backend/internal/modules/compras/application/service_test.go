@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/compras/application"
 	"github.com/yurythx/scap/internal/modules/compras/domain"
 	"github.com/yurythx/scap/internal/modules/compras/infrastructure"
@@ -26,11 +27,14 @@ type env struct {
 	solicitante, chefe context.Context
 }
 
+// global é a concessão sem escopo (ADR 013) das identidades de teste.
+var global = []auth.Scope{{Permissions: []string{"*"}}}
+
 func novoEnv(t *testing.T) *env {
 	pool := dbtest.Pool(t)
 	return &env{t: t, pool: pool, ent: dbtest.Entidade(t, pool),
-		solicitante: auth.WithIdentity(context.Background(), auth.Identity{Subject: "s", UserID: uuid.New()}),
-		chefe:       auth.WithIdentity(context.Background(), auth.Identity{Subject: "c", UserID: uuid.New()}),
+		solicitante: auth.WithIdentity(context.Background(), auth.Identity{Subject: "s", UserID: uuid.New(), Scopes: global}),
+		chefe:       auth.WithIdentity(context.Background(), auth.Identity{Subject: "c", UserID: uuid.New(), Scopes: global}),
 	}
 }
 
@@ -78,7 +82,10 @@ func TestFalhaDoRepositorioPropaga(t *testing.T) {
 	type op = func(*application.Service) error
 	ops := map[string]func() op{
 		"ListRequisicoes": func() op {
-			return func(s *application.Service) error { _, err := s.ListRequisicoes(e.chefe); return err }
+			return func(s *application.Service) error {
+				_, _, err := s.ListRequisicoes(e.chefe, domain.FiltroRequisicoes{}, pagination.New(1, 10, 0))
+				return err
+			}
 		},
 		"Criar": func() op {
 			return func(s *application.Service) error {
@@ -94,7 +101,10 @@ func TestFalhaDoRepositorioPropaga(t *testing.T) {
 			}
 		},
 		"ListCotacoes": func() op {
-			return func(s *application.Service) error { _, err := s.ListCotacoes(e.chefe, nil); return err }
+			return func(s *application.Service) error {
+				_, _, err := s.ListCotacoes(e.chefe, domain.FiltroCompras{}, pagination.New(1, 10, 0))
+				return err
+			}
 		},
 		"Cotacao": func() op {
 			r := e.req(10, false)
@@ -104,7 +114,12 @@ func TestFalhaDoRepositorioPropaga(t *testing.T) {
 				return err
 			}
 		},
-		"ListOrdens": func() op { return func(s *application.Service) error { _, err := s.ListOrdens(e.chefe); return err } },
+		"ListOrdens": func() op {
+			return func(s *application.Service) error {
+				_, _, err := s.ListOrdens(e.chefe, domain.FiltroCompras{}, pagination.New(1, 10, 0))
+				return err
+			}
+		},
 		"Emitir": func() op {
 			r := e.req(10, true)
 			f := dbtest.Pessoa(t, e.pool)
@@ -126,7 +141,10 @@ func TestFalhaDoRepositorioPropaga(t *testing.T) {
 			}
 		},
 		"ListMedicoes": func() op {
-			return func(s *application.Service) error { _, err := s.ListMedicoes(e.chefe, nil); return err }
+			return func(s *application.Service) error {
+				_, _, err := s.ListMedicoes(e.chefe, domain.FiltroCompras{}, pagination.New(1, 10, 0))
+				return err
+			}
 		},
 		"Medicao": func() op {
 			o := e.ordem(10)
@@ -338,7 +356,7 @@ func TestMedicoes(t *testing.T) {
 	if _, err := s.RegistrarMedicao(e.solicitante, domain.Medicao{OrdemID: o.ID, DataMedicao: "2026-01-13", ValorMedido: 1}); !errors.Is(err, domain.ErrConflict) {
 		t.Fatal("registrar medição em ordem concluída")
 	}
-	l, err := s.ListMedicoes(e.chefe, &o.ID)
+	l, _, err := s.ListMedicoes(e.chefe, domain.FiltroCompras{OrdemID: &o.ID}, pagination.New(1, 10, 0))
 	if err != nil || len(l) != 3 {
 		t.Fatalf("%+v %v", l, err)
 	}
@@ -387,10 +405,10 @@ func TestAlcadaDeValorViaFluxo(t *testing.T) {
 	}
 
 	// Configura definição com 2 etapas: etapa 1 geral, etapa 2 acima de R$ 10.000 para diretor.
-	solCtx := auth.WithIdentity(context.Background(), auth.Identity{Subject: "sol", UserID: dbtest.User(t, e.pool)})
-	chefeCtx := auth.WithIdentity(context.Background(), auth.Identity{Subject: "chf", UserID: dbtest.User(t, e.pool)})
+	solCtx := auth.WithIdentity(context.Background(), auth.Identity{Subject: "sol", UserID: dbtest.User(t, e.pool), Scopes: global})
+	chefeCtx := auth.WithIdentity(context.Background(), auth.Identity{Subject: "chf", UserID: dbtest.User(t, e.pool), Scopes: global})
 	diretorID := dbtest.User(t, e.pool)
-	diretor := auth.WithIdentity(context.Background(), auth.Identity{Subject: "dir", UserID: diretorID})
+	diretor := auth.WithIdentity(context.Background(), auth.Identity{Subject: "dir", UserID: diretorID, Scopes: global})
 	minAlcada := 10000.0
 	if _, err := fl.SalvarDefinicao(context.Background(), fluxo.Definicao{
 		Tipo:  domain.TipoFluxoRequisicao,
@@ -478,5 +496,62 @@ func TestAlcadaDeValorViaFluxo(t *testing.T) {
 	})
 	if _, err := sBoom.DecidirRequisicao(chefeCtx, pend.ID, "aprovada"); !errors.Is(err, boom) {
 		t.Fatalf("erro inesperado em Decidir deveria propagar: %v", err)
+	}
+}
+
+func TestEscopoEListagensDeCompras(t *testing.T) {
+	e := novoEnv(t)
+	s := e.real()
+	o := e.ordem(10)
+	pendente := e.req(50, false)
+	med, err := s.RegistrarMedicao(e.solicitante, domain.Medicao{OrdemID: o.ID, DataMedicao: "2026-01-10", ValorMedido: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	outra := dbtest.Entidade(t, e.pool)
+	fora := auth.WithIdentity(context.Background(), auth.Identity{Subject: "fora", UserID: uuid.New(),
+		Scopes: []auth.Scope{{Permissions: []string{"compras:read", "compras:manage", "compras:aprovar"}, EntidadeID: &outra}}})
+	proibido := func(err error, caso string) {
+		t.Helper()
+		var ae *apperrors.Error
+		if !errors.As(err, &ae) || ae.Status != 403 {
+			t.Errorf("%s fora do escopo deveria ser 403: %v", caso, err)
+		}
+	}
+	_, err = s.DecidirRequisicao(fora, pendente.ID, "aprovada")
+	proibido(err, "decidir")
+	_, err = s.RegistrarCotacao(fora, domain.Cotacao{RequisicaoID: pendente.ID, FornecedorPessoaID: dbtest.Pessoa(t, e.pool), ValorTotal: 1})
+	proibido(err, "cotar")
+	_, err = s.EmitirOrdem(fora, domain.OrdemFornecimento{RequisicaoID: o.RequisicaoID, FornecedorPessoaID: o.FornecedorPessoaID, ValorTotal: 1})
+	proibido(err, "emitir ordem")
+	_, err = s.RegistrarMedicao(fora, domain.Medicao{OrdemID: o.ID, DataMedicao: "2026-01-10", ValorMedido: 1})
+	proibido(err, "medir")
+	_, err = s.AtestarMedicao(fora, med.ID, "aprovada")
+	proibido(err, "atestar")
+
+	pg := pagination.New(1, 50, 0)
+	if l, total, err := s.ListRequisicoes(fora, domain.FiltroRequisicoes{}, pg); err != nil || len(l) != 0 || total != 0 {
+		t.Fatalf("requisições fora do escopo: %d %v", len(l), err)
+	}
+	if l, _, _ := s.ListCotacoes(fora, domain.FiltroCompras{}, pg); len(l) != 0 {
+		t.Fatalf("cotações fora do escopo: %d", len(l))
+	}
+	if l, _, _ := s.ListOrdens(fora, domain.FiltroCompras{}, pg); len(l) != 0 {
+		t.Fatalf("ordens fora do escopo: %d", len(l))
+	}
+	if l, _, _ := s.ListMedicoes(fora, domain.FiltroCompras{}, pg); len(l) != 0 {
+		t.Fatalf("medições fora do escopo: %d", len(l))
+	}
+	if l, total, err := s.ListRequisicoes(e.chefe, domain.FiltroRequisicoes{Status: pendente.Status, Texto: "x", EntidadeID: &e.ent}, pg); err != nil || len(l) != 1 || total != 1 || l[0].ID != pendente.ID {
+		t.Fatalf("requisições filtradas: %d %v", len(l), err)
+	}
+	if l, _, _ := s.ListCotacoes(e.chefe, domain.FiltroCompras{RequisicaoID: &o.RequisicaoID}, pg); len(l) != 1 || l[0].FornecedorNome == "" {
+		t.Fatalf("cotação com nome do fornecedor: %+v", l)
+	}
+	if l, _, _ := s.ListOrdens(e.chefe, domain.FiltroCompras{RequisicaoID: &o.RequisicaoID, Status: "emitida"}, pg); len(l) != 1 || l[0].FornecedorNome == "" {
+		t.Fatalf("ordem filtrada com fornecedor: %+v", l)
+	}
+	if l, _, _ := s.ListMedicoes(e.chefe, domain.FiltroCompras{OrdemID: &o.ID, Status: "aguardando_atesto"}, pg); len(l) != 1 {
+		t.Fatalf("medição pendente: %d", len(l))
 	}
 }

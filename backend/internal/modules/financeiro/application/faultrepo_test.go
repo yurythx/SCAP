@@ -10,7 +10,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/financeiro/domain"
+	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/database"
 )
 
@@ -75,13 +77,13 @@ func (fr *faultRepo) UpdateSaldoConta(ctx context.Context, db database.DBTX, id 
 	return fr.inner.UpdateSaldoConta(ctx, db, id, saldo)
 }
 
-func (fr *faultRepo) ListContasBancarias(ctx context.Context, db database.DBTX) ([]domain.ContaBancaria, error) {
+func (fr *faultRepo) ListContasBancarias(ctx context.Context, db database.DBTX, escopo auth.EscopoSQL) ([]domain.ContaBancaria, error) {
 	if err := fr.hook("ListContasBancarias"); err != nil {
 		var z0 []domain.ContaBancaria
 		return z0, err
 	}
 	defer fr.post(ctx, db)
-	return fr.inner.ListContasBancarias(ctx, db)
+	return fr.inner.ListContasBancarias(ctx, db, escopo)
 }
 
 func (fr *faultRepo) CreateContaContabil(ctx context.Context, db database.DBTX, c domain.ContaContabil) (domain.ContaContabil, error) {
@@ -129,13 +131,14 @@ func (fr *faultRepo) GetTituloForUpdate(ctx context.Context, db database.DBTX, i
 	return fr.inner.GetTituloForUpdate(ctx, db, id)
 }
 
-func (fr *faultRepo) ListTitulos(ctx context.Context, db database.DBTX) ([]domain.Titulo, error) {
+func (fr *faultRepo) ListTitulos(ctx context.Context, db database.DBTX, f domain.FiltroTitulos, p pagination.Params) ([]domain.Titulo, int64, error) {
 	if err := fr.hook("ListTitulos"); err != nil {
 		var z0 []domain.Titulo
-		return z0, err
+		var z1 int64
+		return z0, z1, err
 	}
 	defer fr.post(ctx, db)
-	return fr.inner.ListTitulos(ctx, db)
+	return fr.inner.ListTitulos(ctx, db, f, p)
 }
 
 func (fr *faultRepo) CreateBaixa(ctx context.Context, db database.DBTX, b domain.Baixa, novoValorPago float64, novoStatus string) (domain.Baixa, error) {
@@ -156,13 +159,14 @@ func (fr *faultRepo) CreateLancamento(ctx context.Context, db database.DBTX, l d
 	return fr.inner.CreateLancamento(ctx, db, l)
 }
 
-func (fr *faultRepo) ListLancamentos(ctx context.Context, db database.DBTX) ([]domain.Lancamento, error) {
+func (fr *faultRepo) ListLancamentos(ctx context.Context, db database.DBTX, f domain.FiltroLancamentos, p pagination.Params) ([]domain.Lancamento, int64, error) {
 	if err := fr.hook("ListLancamentos"); err != nil {
 		var z0 []domain.Lancamento
-		return z0, err
+		var z1 int64
+		return z0, z1, err
 	}
 	defer fr.post(ctx, db)
-	return fr.inner.ListLancamentos(ctx, db)
+	return fr.inner.ListLancamentos(ctx, db, f, p)
 }
 
 func (fr *faultRepo) LookupOrdemEntidade(ctx context.Context, db database.DBTX, ordemID uuid.UUID) (uuid.UUID, error) {

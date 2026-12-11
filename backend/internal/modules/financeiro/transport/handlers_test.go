@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/financeiro"
 	"github.com/yurythx/scap/internal/modules/financeiro/application"
 	"github.com/yurythx/scap/internal/modules/financeiro/domain"
@@ -31,17 +32,17 @@ var errFora = errors.New("banco fora")
 
 type quebrado struct{ *infrastructure.Repository }
 
-func (quebrado) ListContasBancarias(context.Context, database.DBTX) ([]domain.ContaBancaria, error) {
+func (quebrado) ListContasBancarias(context.Context, database.DBTX, auth.EscopoSQL) ([]domain.ContaBancaria, error) {
 	return nil, errFora
 }
 func (quebrado) ListPlanoContas(context.Context, database.DBTX) ([]domain.ContaContabil, error) {
 	return nil, errFora
 }
-func (quebrado) ListTitulos(context.Context, database.DBTX) ([]domain.Titulo, error) {
-	return nil, errFora
+func (quebrado) ListTitulos(context.Context, database.DBTX, domain.FiltroTitulos, pagination.Params) ([]domain.Titulo, int64, error) {
+	return nil, 0, errFora
 }
-func (quebrado) ListLancamentos(context.Context, database.DBTX) ([]domain.Lancamento, error) {
-	return nil, errFora
+func (quebrado) ListLancamentos(context.Context, database.DBTX, domain.FiltroLancamentos, pagination.Params) ([]domain.Lancamento, int64, error) {
+	return nil, 0, errFora
 }
 
 func roteador(svc *application.Service) http.Handler {
@@ -130,6 +131,36 @@ func TestRotas(t *testing.T) {
 	espera(200, pedirOutraEntidade(r, "GET", "/financeiro/contas", ""), "list contas filtrado")
 	espera(200, pedirOutraEntidade(r, "GET", "/financeiro/titulos", ""), "list títulos filtrado")
 	espera(200, pedirOutraEntidade(r, "GET", "/financeiro/lancamentos", ""), "list lançamentos filtrado")
+	espera(403, pedirOutraEntidade(r, "POST", "/financeiro/titulos/"+idDe(t, tit)+"/baixar", `{"conta_bancaria_id":"`+idDe(t, conta)+`","data_baixa":"2026-01-10","valor":1}`), "baixar fora escopo")
+
+	// Filtros e paginação da listagem de títulos.
+	for _, q := range []string{
+		"?status=aberto,parcial&tipo=pagar&q=x&vencimento_de=2026-01-01&vencimento_ate=2026-12-31&entidade_id=" + ent + "&page=1&page_size=5",
+		"?status=todos", "?status=liquidado,cancelado",
+	} {
+		espera(200, pedir(r, "GET", "/financeiro/titulos"+q, ""), "títulos "+q)
+	}
+	for _, q := range []string{"?status=pago", "?tipo=outro", "?vencimento_de=10/01/2026", "?vencimento_ate=x", "?entidade_id=x"} {
+		espera(422, pedir(r, "GET", "/financeiro/titulos"+q, ""), "títulos inválido "+q)
+	}
+	w := pedir(r, "GET", "/financeiro/titulos?status=liquidado&entidade_id="+ent+"&page_size=1", "")
+	var pagina struct {
+		Data []map[string]any `json:"data"`
+		Meta struct {
+			TotalItems int `json:"total_items"`
+			PageSize   int `json:"page_size"`
+		} `json:"meta"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &pagina); err != nil || len(pagina.Data) != 1 || pagina.Meta.TotalItems != 1 || pagina.Meta.PageSize != 1 {
+		t.Fatalf("página de títulos: %s", w.Body.String())
+	}
+	if pagina.Data[0]["pessoa_nome"] == nil {
+		t.Error("listagem sem o nome da pessoa")
+	}
+	espera(200, pedir(r, "GET", "/financeiro/lancamentos?de=2026-01-01&ate=2026-12-31&entidade_id="+ent, ""), "lançamentos filtro")
+	for _, q := range []string{"?de=x", "?ate=2026-13-01", "?entidade_id=x"} {
+		espera(422, pedir(r, "GET", "/financeiro/lancamentos"+q, ""), "lançamentos inválido "+q)
+	}
 }
 
 func TestModulo(t *testing.T) {

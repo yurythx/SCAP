@@ -3,6 +3,8 @@ package infrastructure_test
 import (
 	"context"
 	"errors"
+	"github.com/yurythx/scap/internal/domain/pagination"
+	"github.com/yurythx/scap/internal/platform/auth"
 	"testing"
 
 	"github.com/google/uuid"
@@ -25,16 +27,16 @@ func TestFalhasDoBanco(t *testing.T) {
 		erros := map[string]error{}
 		_, erros["CreateContaBancaria"] = r.CreateContaBancaria(ctx, db, domain.ContaBancaria{})
 		_, erros["GetContaBancariaForUpdate"] = r.GetContaBancariaForUpdate(ctx, db, id)
-		_, erros["ListContasBancarias"] = r.ListContasBancarias(ctx, db)
+		_, erros["ListContasBancarias"] = r.ListContasBancarias(ctx, db, auth.EscopoSQL{Todos: true})
 		_, erros["CreateContaContabil"] = r.CreateContaContabil(ctx, db, domain.ContaContabil{})
 		_, erros["ListPlanoContas"] = r.ListPlanoContas(ctx, db)
 		_, erros["ContaAceitaLancamento"] = r.ContaAceitaLancamento(ctx, db, id)
 		_, erros["CreateTitulo"] = r.CreateTitulo(ctx, db, domain.Titulo{})
 		_, erros["GetTituloForUpdate"] = r.GetTituloForUpdate(ctx, db, id)
-		_, erros["ListTitulos"] = r.ListTitulos(ctx, db)
+		_, _, erros["ListTitulos"] = r.ListTitulos(ctx, db, domain.FiltroTitulos{}, pagination.New(1, 10, 0))
 		_, erros["CreateBaixa"] = r.CreateBaixa(ctx, db, domain.Baixa{}, 1, "parcial")
 		_, erros["CreateLancamento"] = r.CreateLancamento(ctx, db, domain.Lancamento{})
-		_, erros["ListLancamentos"] = r.ListLancamentos(ctx, db)
+		_, _, erros["ListLancamentos"] = r.ListLancamentos(ctx, db, domain.FiltroLancamentos{}, pagination.New(1, 10, 0))
 		_, erros["LookupOrdemEntidade"] = r.LookupOrdemEntidade(ctx, db, id)
 		_, erros["LookupEntidadeRegime"] = r.LookupEntidadeRegime(ctx, db, id)
 		if nome == "fail" {

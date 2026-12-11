@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/yurythx/scap/internal/platform/auth"
 )
 
 var (
@@ -35,7 +37,37 @@ type Motorista struct {
 	CNHCategoria string    `json:"cnh_categoria"`
 	CNHValidade  string    `json:"cnh_validade"`
 	Ativo        bool      `json:"ativo"`
-	CreatedAt    time.Time `json:"created_at"`
+	// Só na listagem: o nome e o documento de quem dirige.
+	PessoaNome      string    `json:"pessoa_nome,omitempty"`
+	PessoaDocumento string    `json:"pessoa_documento,omitempty"`
+	CreatedAt       time.Time `json:"created_at"`
+}
+
+// RotuloVeiculo é o que as listagens de registros da frota mostram do
+// veículo e do motorista, sem uma consulta por linha.
+type RotuloVeiculo struct {
+	VeiculoPlaca  string `json:"veiculo_placa,omitempty"`
+	VeiculoCodigo string `json:"veiculo_codigo,omitempty"`
+	MotoristaNome string `json:"motorista_nome,omitempty"`
+}
+
+// FiltroVeiculos é o recorte da listagem de veículos (escopo ADR 013 no SQL).
+type FiltroVeiculos struct {
+	Escopo     auth.EscopoSQL
+	Texto      string
+	Situacao   string
+	Tipo       string
+	EntidadeID *uuid.UUID
+}
+
+// FiltroRegistros é o recorte das listagens de abastecimentos, multas, taxas
+// e diários: o escopo vem da entidade do veículo; De/Ate filtram a data do
+// registro (AAAA-MM-DD) e Status vale para multas e taxas.
+type FiltroRegistros struct {
+	Escopo    auth.EscopoSQL
+	VeiculoID *uuid.UUID
+	De, Ate   string
+	Status    string
 }
 
 type Abastecimento struct {
@@ -47,7 +79,8 @@ type Abastecimento struct {
 	Litros         float64    `json:"litros"`
 	ValorTotal     float64    `json:"valor_total"`
 	MedidorLeitura float64    `json:"medidor_leitura"`
-	CreatedAt      time.Time  `json:"created_at"`
+	RotuloVeiculo
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type Multa struct {
@@ -62,7 +95,8 @@ type Multa struct {
 	Pontos        int        `json:"pontos"`
 	Valor         float64    `json:"valor"`
 	Status        string     `json:"status"`
-	CreatedAt     time.Time  `json:"created_at"`
+	RotuloVeiculo
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type Taxa struct {
@@ -74,7 +108,8 @@ type Taxa struct {
 	Valor      float64   `json:"valor"`
 	Status     string    `json:"status"`
 	Observacao string    `json:"observacao,omitempty"`
-	CreatedAt  time.Time `json:"created_at"`
+	RotuloVeiculo
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type DiarioBordo struct {
@@ -88,5 +123,6 @@ type DiarioBordo struct {
 	Origem         string     `json:"origem,omitempty"`
 	Destino        string     `json:"destino,omitempty"`
 	Observacao     string     `json:"observacao,omitempty"`
-	CreatedAt      time.Time  `json:"created_at"`
+	RotuloVeiculo
+	CreatedAt time.Time `json:"created_at"`
 }

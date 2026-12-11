@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/compras/domain"
 	"github.com/yurythx/scap/internal/platform/database"
 )
@@ -56,23 +57,31 @@ func (r *Repository) GetRequisicaoForUpdate(ctx context.Context, db database.DBT
 	return req, mapErr(err)
 }
 
-func (r *Repository) ListRequisicoes(ctx context.Context, db database.DBTX) ([]domain.Requisicao, error) {
+func (r *Repository) ListRequisicoes(ctx context.Context, db database.DBTX, f domain.FiltroRequisicoes, p pagination.Params) ([]domain.Requisicao, int64, error) {
+	like, _ := database.PadraoBusca(f.Texto)
 	rows, err := db.Query(ctx, `
-		SELECT id, entidade_id, unidade_id, perfil_contratacao, objeto, justificativa, valor_estimado, status, solicitante_id, aprovador_id, fluxo_instancia_id, created_at, updated_at
-		FROM compras_requisicoes ORDER BY created_at DESC LIMIT 200`)
+		SELECT q.id, q.entidade_id, q.unidade_id, q.perfil_contratacao, q.objeto, q.justificativa, q.valor_estimado, q.status, q.solicitante_id, q.aprovador_id, q.fluxo_instancia_id, q.created_at, q.updated_at, count(*) OVER ()
+		FROM compras_requisicoes q
+		WHERE ($1 OR q.entidade_id = ANY($2) OR q.unidade_id = ANY($3))
+		  AND ($4 = '' OR q.status = $4)
+		  AND ($5 = '' OR q.objeto ILIKE $5 OR q.justificativa ILIKE $5)
+		  AND ($6::uuid IS NULL OR q.entidade_id = $6)
+		ORDER BY q.created_at DESC, q.id
+		LIMIT $7 OFFSET $8`, f.Escopo.Todos, f.Escopo.Entidades, f.Escopo.Unidades, f.Status, like, f.EntidadeID, p.Limit(), p.Offset())
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, 0, mapErr(err)
 	}
 	defer rows.Close()
 	out := []domain.Requisicao{}
+	var total int64
 	for rows.Next() {
 		var req domain.Requisicao
-		if err := rows.Scan(&req.ID, &req.EntidadeID, &req.UnidadeID, &req.PerfilContratacao, &req.Objeto, &req.Justificativa, &req.ValorEstimado, &req.Status, &req.SolicitanteID, &req.AprovadorID, &req.FluxoInstanciaID, &req.CreatedAt, &req.UpdatedAt); err != nil {
-			return nil, mapErr(err)
+		if err := rows.Scan(&req.ID, &req.EntidadeID, &req.UnidadeID, &req.PerfilContratacao, &req.Objeto, &req.Justificativa, &req.ValorEstimado, &req.Status, &req.SolicitanteID, &req.AprovadorID, &req.FluxoInstanciaID, &req.CreatedAt, &req.UpdatedAt, &total); err != nil {
+			return nil, 0, mapErr(err)
 		}
 		out = append(out, req)
 	}
-	return out, mapErr(rows.Err())
+	return out, total, mapErr(rows.Err())
 }
 
 func (r *Repository) VincularFluxoRequisicao(ctx context.Context, db database.DBTX, id, instanciaID uuid.UUID) error {
@@ -105,25 +114,30 @@ func (r *Repository) CreateCotacao(ctx context.Context, db database.DBTX, c doma
 	return c, mapErr(err)
 }
 
-func (r *Repository) ListCotacoes(ctx context.Context, db database.DBTX, reqID *uuid.UUID) ([]domain.Cotacao, error) {
+func (r *Repository) ListCotacoes(ctx context.Context, db database.DBTX, f domain.FiltroCompras, p pagination.Params) ([]domain.Cotacao, int64, error) {
 	rows, err := db.Query(ctx, `
-		SELECT id, requisicao_id, fornecedor_pessoa_id, valor_total, prazo_entrega_dias, vencedora, observacao, created_at
-		FROM compras_cotacoes
-		WHERE ($1::uuid IS NULL OR requisicao_id = $1)
-		ORDER BY valor_total ASC LIMIT 200`, reqID)
+		SELECT c.id, c.requisicao_id, c.fornecedor_pessoa_id, c.valor_total, c.prazo_entrega_dias, c.vencedora, c.observacao, COALESCE(pf.nome, ''), c.created_at, count(*) OVER ()
+		FROM compras_cotacoes c
+		JOIN compras_requisicoes q ON q.id = c.requisicao_id
+		LEFT JOIN pessoas pf ON pf.id = c.fornecedor_pessoa_id
+		WHERE ($1 OR q.entidade_id = ANY($2) OR q.unidade_id = ANY($3))
+		  AND ($4::uuid IS NULL OR c.requisicao_id = $4)
+		ORDER BY c.valor_total ASC, c.id
+		LIMIT $5 OFFSET $6`, f.Escopo.Todos, f.Escopo.Entidades, f.Escopo.Unidades, f.RequisicaoID, p.Limit(), p.Offset())
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, 0, mapErr(err)
 	}
 	defer rows.Close()
 	out := []domain.Cotacao{}
+	var total int64
 	for rows.Next() {
 		var c domain.Cotacao
-		if err := rows.Scan(&c.ID, &c.RequisicaoID, &c.FornecedorPessoaID, &c.ValorTotal, &c.PrazoEntregaDias, &c.Vencedora, &c.Observacao, &c.CreatedAt); err != nil {
-			return nil, mapErr(err)
+		if err := rows.Scan(&c.ID, &c.RequisicaoID, &c.FornecedorPessoaID, &c.ValorTotal, &c.PrazoEntregaDias, &c.Vencedora, &c.Observacao, &c.FornecedorNome, &c.CreatedAt, &total); err != nil {
+			return nil, 0, mapErr(err)
 		}
 		out = append(out, c)
 	}
-	return out, mapErr(rows.Err())
+	return out, total, mapErr(rows.Err())
 }
 
 func (r *Repository) CreateOrdem(ctx context.Context, db database.DBTX, o domain.OrdemFornecimento) (domain.OrdemFornecimento, error) {
@@ -145,23 +159,31 @@ func (r *Repository) GetOrdemForUpdate(ctx context.Context, db database.DBTX, id
 	return o, mapErr(err)
 }
 
-func (r *Repository) ListOrdens(ctx context.Context, db database.DBTX) ([]domain.OrdemFornecimento, error) {
+func (r *Repository) ListOrdens(ctx context.Context, db database.DBTX, f domain.FiltroCompras, p pagination.Params) ([]domain.OrdemFornecimento, int64, error) {
 	rows, err := db.Query(ctx, `
-		SELECT id, requisicao_id, fornecedor_pessoa_id, numero, valor_total, valor_medido, status, emitida_em, concluida_em, created_at, updated_at
-		FROM compras_ordens ORDER BY emitida_em DESC LIMIT 200`)
+		SELECT o.id, o.requisicao_id, o.fornecedor_pessoa_id, o.numero, o.valor_total, o.valor_medido, o.status, o.emitida_em, o.concluida_em, COALESCE(pf.nome, ''), o.created_at, o.updated_at, count(*) OVER ()
+		FROM compras_ordens o
+		JOIN compras_requisicoes q ON q.id = o.requisicao_id
+		LEFT JOIN pessoas pf ON pf.id = o.fornecedor_pessoa_id
+		WHERE ($1 OR q.entidade_id = ANY($2) OR q.unidade_id = ANY($3))
+		  AND ($4::uuid IS NULL OR o.requisicao_id = $4)
+		  AND ($5 = '' OR o.status = $5)
+		ORDER BY o.emitida_em DESC, o.id
+		LIMIT $6 OFFSET $7`, f.Escopo.Todos, f.Escopo.Entidades, f.Escopo.Unidades, f.RequisicaoID, f.Status, p.Limit(), p.Offset())
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, 0, mapErr(err)
 	}
 	defer rows.Close()
 	out := []domain.OrdemFornecimento{}
+	var total int64
 	for rows.Next() {
 		var o domain.OrdemFornecimento
-		if err := rows.Scan(&o.ID, &o.RequisicaoID, &o.FornecedorPessoaID, &o.Numero, &o.ValorTotal, &o.ValorMedido, &o.Status, &o.EmitidaEm, &o.ConcluidaEm, &o.CreatedAt, &o.UpdatedAt); err != nil {
-			return nil, mapErr(err)
+		if err := rows.Scan(&o.ID, &o.RequisicaoID, &o.FornecedorPessoaID, &o.Numero, &o.ValorTotal, &o.ValorMedido, &o.Status, &o.EmitidaEm, &o.ConcluidaEm, &o.FornecedorNome, &o.CreatedAt, &o.UpdatedAt, &total); err != nil {
+			return nil, 0, mapErr(err)
 		}
 		out = append(out, o)
 	}
-	return out, mapErr(rows.Err())
+	return out, total, mapErr(rows.Err())
 }
 
 func (r *Repository) NextNumeroMedicao(ctx context.Context, db database.DBTX, ordemID uuid.UUID) (int, error) {
@@ -214,25 +236,42 @@ func (r *Repository) AtestarMedicao(ctx context.Context, db database.DBTX, id uu
 	return m, mapErr(err)
 }
 
-func (r *Repository) ListMedicoes(ctx context.Context, db database.DBTX, ordemID *uuid.UUID) ([]domain.Medicao, error) {
+func (r *Repository) ListMedicoes(ctx context.Context, db database.DBTX, f domain.FiltroCompras, p pagination.Params) ([]domain.Medicao, int64, error) {
 	rows, err := db.Query(ctx, `
-		SELECT id, ordem_id, numero_medicao, to_char(data_medicao, 'YYYY-MM-DD'), valor_medido, nota_fiscal, observacao, status, registrador_id, atestador_id, atestada_em, created_at
-		FROM compras_medicoes
-		WHERE ($1::uuid IS NULL OR ordem_id = $1)
-		ORDER BY created_at DESC LIMIT 200`, ordemID)
+		SELECT m.id, m.ordem_id, m.numero_medicao, to_char(m.data_medicao, 'YYYY-MM-DD'), m.valor_medido, m.nota_fiscal, m.observacao, m.status, m.registrador_id, m.atestador_id, m.atestada_em, m.created_at, count(*) OVER ()
+		FROM compras_medicoes m
+		JOIN compras_ordens o ON o.id = m.ordem_id
+		JOIN compras_requisicoes q ON q.id = o.requisicao_id
+		WHERE ($1 OR q.entidade_id = ANY($2) OR q.unidade_id = ANY($3))
+		  AND ($4::uuid IS NULL OR m.ordem_id = $4)
+		  AND ($5 = '' OR m.status = $5)
+		ORDER BY m.created_at DESC, m.id
+		LIMIT $6 OFFSET $7`, f.Escopo.Todos, f.Escopo.Entidades, f.Escopo.Unidades, f.OrdemID, f.Status, p.Limit(), p.Offset())
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, 0, mapErr(err)
 	}
 	defer rows.Close()
 	out := []domain.Medicao{}
+	var total int64
 	for rows.Next() {
 		var m domain.Medicao
-		if err := rows.Scan(&m.ID, &m.OrdemID, &m.NumeroMedicao, &m.DataMedicao, &m.ValorMedido, &m.NotaFiscal, &m.Observacao, &m.Status, &m.RegistradorID, &m.AtestadorID, &m.AtestadaEm, &m.CreatedAt); err != nil {
-			return nil, mapErr(err)
+		if err := rows.Scan(&m.ID, &m.OrdemID, &m.NumeroMedicao, &m.DataMedicao, &m.ValorMedido, &m.NotaFiscal, &m.Observacao, &m.Status, &m.RegistradorID, &m.AtestadorID, &m.AtestadaEm, &m.CreatedAt, &total); err != nil {
+			return nil, 0, mapErr(err)
 		}
 		out = append(out, m)
 	}
-	return out, mapErr(rows.Err())
+	return out, total, mapErr(rows.Err())
+}
+
+// AlvoDaOrdem devolve a entidade e a unidade da requisição de origem da
+// ordem (sem travar), para a checagem de escopo.
+func (r *Repository) AlvoDaOrdem(ctx context.Context, db database.DBTX, ordemID uuid.UUID) (uuid.UUID, *uuid.UUID, error) {
+	var ent uuid.UUID
+	var un *uuid.UUID
+	err := db.QueryRow(ctx, `
+		SELECT q.entidade_id, q.unidade_id FROM compras_ordens o
+		JOIN compras_requisicoes q ON q.id = o.requisicao_id WHERE o.id = $1`, ordemID).Scan(&ent, &un)
+	return ent, un, mapErr(err)
 }
 
 // CountCotacoes conta as cotações registradas para a requisição (pesquisa de preços).

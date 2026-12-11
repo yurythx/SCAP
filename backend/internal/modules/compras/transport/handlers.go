@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/compras/application"
 	"github.com/yurythx/scap/internal/modules/compras/domain"
 	"github.com/yurythx/scap/internal/platform/auth"
@@ -92,14 +93,39 @@ type AtestarMedicaoRequest struct {
 	Status string `json:"status" validate:"required,oneof=aprovada recusada"`
 }
 
+var (
+	statusRequisicao = map[string]bool{"": true, "rascunho": true, "em_aprovacao": true, "aprovada": true, "recusada": true, "cancelada": true}
+	statusOrdem      = map[string]bool{"": true, "emitida": true, "em_execucao": true, "concluida": true, "cancelada": true}
+	statusMedicao    = map[string]bool{"": true, "aguardando_atesto": true, "aprovada": true, "recusada": true}
+)
+
 func (h *Handlers) ListRequisicoes(w http.ResponseWriter, r *http.Request) {
-	out, err := h.svc.ListRequisicoes(r.Context())
+	f := domain.FiltroRequisicoes{Status: r.URL.Query().Get("status"), Texto: httputil.Query(r, "q", 100)}
+	ent, err := httputil.OptionalUUIDQuery(r, "entidade_id")
+	if err != nil || !statusRequisicao[f.Status] {
+		h.fail(w, r, domain.ErrInvalid)
+		return
+	}
+	f.EntidadeID = ent
+	p := httputil.Page(r, pagination.AbsoluteMaxPageSize)
+	out, total, err := h.svc.ListRequisicoes(r.Context(), f, p)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	out = auth.FilterByScopeContext(r.Context(), PermRead, out, func(q domain.Requisicao) auth.Target { return auth.InEntidade(q.EntidadeID, q.UnidadeID) })
-	httputil.WriteOK(w, out)
+	httputil.WritePage(w, out, p, total)
+}
+
+// filtroCompras lê requisicao_id, ordem_id e status (validado em aceitos).
+func filtroCompras(r *http.Request, aceitos map[string]bool) (domain.FiltroCompras, error) {
+	f := domain.FiltroCompras{Status: r.URL.Query().Get("status")}
+	req, err1 := httputil.OptionalUUIDQuery(r, "requisicao_id")
+	ord, err2 := httputil.OptionalUUIDQuery(r, "ordem_id")
+	if err1 != nil || err2 != nil || !aceitos[f.Status] {
+		return f, domain.ErrInvalid
+	}
+	f.RequisicaoID, f.OrdemID = req, ord
+	return f, nil
 }
 
 func (h *Handlers) CriarRequisicao(w http.ResponseWriter, r *http.Request) {
@@ -143,21 +169,18 @@ func (h *Handlers) DecidirRequisicao(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) ListCotacoes(w http.ResponseWriter, r *http.Request) {
-	var reqID *uuid.UUID
-	if raw := r.URL.Query().Get("requisicao_id"); raw != "" {
-		id, err := uuid.Parse(raw)
-		if err != nil {
-			h.fail(w, r, domain.ErrInvalid)
-			return
-		}
-		reqID = &id
-	}
-	out, err := h.svc.ListCotacoes(r.Context(), reqID)
+	f, err := filtroCompras(r, map[string]bool{"": true})
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	httputil.WriteOK(w, out)
+	p := httputil.Page(r, pagination.AbsoluteMaxPageSize)
+	out, total, err := h.svc.ListCotacoes(r.Context(), f, p)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WritePage(w, out, p, total)
 }
 
 func (h *Handlers) RegistrarCotacao(w http.ResponseWriter, r *http.Request) {
@@ -179,12 +202,18 @@ func (h *Handlers) RegistrarCotacao(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) ListOrdens(w http.ResponseWriter, r *http.Request) {
-	out, err := h.svc.ListOrdens(r.Context())
+	f, err := filtroCompras(r, statusOrdem)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	httputil.WriteOK(w, out)
+	p := httputil.Page(r, pagination.AbsoluteMaxPageSize)
+	out, total, err := h.svc.ListOrdens(r.Context(), f, p)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WritePage(w, out, p, total)
 }
 
 func (h *Handlers) EmitirOrdem(w http.ResponseWriter, r *http.Request) {
@@ -204,21 +233,18 @@ func (h *Handlers) EmitirOrdem(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) ListMedicoes(w http.ResponseWriter, r *http.Request) {
-	var ordID *uuid.UUID
-	if raw := r.URL.Query().Get("ordem_id"); raw != "" {
-		id, err := uuid.Parse(raw)
-		if err != nil {
-			h.fail(w, r, domain.ErrInvalid)
-			return
-		}
-		ordID = &id
-	}
-	out, err := h.svc.ListMedicoes(r.Context(), ordID)
+	f, err := filtroCompras(r, statusMedicao)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	httputil.WriteOK(w, out)
+	p := httputil.Page(r, pagination.AbsoluteMaxPageSize)
+	out, total, err := h.svc.ListMedicoes(r.Context(), f, p)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WritePage(w, out, p, total)
 }
 
 func (h *Handlers) RegistrarMedicao(w http.ResponseWriter, r *http.Request) {

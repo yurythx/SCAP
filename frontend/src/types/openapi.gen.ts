@@ -9339,10 +9339,12 @@ export interface components {
             data_entrega: string;
             /** Format: uuid */
             id: string;
+            item_descricao?: string;
             /** Format: uuid */
             item_id: string;
             /** Format: uuid */
             pessoa_id: string;
+            pessoa_nome?: string;
             quantidade: number;
             tamanho?: string;
             termo_assinado: boolean;
@@ -9406,6 +9408,8 @@ export interface components {
             documento_ref?: string;
             /** Format: uuid */
             id: string;
+            item_codigo?: string;
+            item_descricao?: string;
             /** Format: uuid */
             item_id: string;
             observacao?: string;
@@ -10927,6 +10931,7 @@ export interface components {
         ComprasCotacao: {
             /** Format: date-time */
             created_at: string;
+            fornecedor_nome?: string;
             /** Format: uuid */
             fornecedor_pessoa_id: string;
             /** Format: uuid */
@@ -10988,6 +10993,7 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             emitida_em: string;
+            fornecedor_nome?: string;
             /** Format: uuid */
             fornecedor_pessoa_id: string;
             /** Format: uuid */
@@ -11842,8 +11848,10 @@ export interface components {
             numero_documento?: string;
             numero_empenho?: string;
             origem: string;
+            pessoa_documento?: string;
             /** Format: uuid */
             pessoa_id: string | null;
+            pessoa_nome?: string;
             /** Format: uuid */
             referencia_externa_id?: string;
             status: string;
@@ -12205,9 +12213,12 @@ export interface components {
             medidor_leitura: number;
             /** Format: uuid */
             motorista_id?: string;
+            motorista_nome?: string;
             valor_total: number;
+            veiculo_codigo?: string;
             /** Format: uuid */
             veiculo_id: string;
+            veiculo_placa?: string;
         };
         FrotaAbastecimentoRequest: {
             combustivel: string;
@@ -12233,12 +12244,15 @@ export interface components {
             medidor_inicial: number;
             /** Format: uuid */
             motorista_id?: string;
+            motorista_nome?: string;
             observacao?: string;
             origem?: string;
             /** Format: date-time */
             saida_em: string;
+            veiculo_codigo?: string;
             /** Format: uuid */
             veiculo_id: string;
+            veiculo_placa?: string;
         };
         FrotaDiarioBordoRequest: {
             /** Format: date-time */
@@ -12264,8 +12278,10 @@ export interface components {
             created_at: string;
             /** Format: uuid */
             id: string;
+            pessoa_documento?: string;
             /** Format: uuid */
             pessoa_id: string;
+            pessoa_nome?: string;
         };
         FrotaMotoristaRequest: {
             ativo?: boolean | null;
@@ -12286,11 +12302,14 @@ export interface components {
             local_infracao?: string;
             /** Format: uuid */
             motorista_id?: string;
+            motorista_nome?: string;
             pontos: number;
             status: string;
             valor: number;
+            veiculo_codigo?: string;
             /** Format: uuid */
             veiculo_id: string;
+            veiculo_placa?: string;
             vencimento?: string;
         };
         FrotaMultaRequest: {
@@ -12314,12 +12333,15 @@ export interface components {
             exercicio: number;
             /** Format: uuid */
             id: string;
+            motorista_nome?: string;
             observacao?: string;
             status: string;
             tipo: string;
             valor: number;
+            veiculo_codigo?: string;
             /** Format: uuid */
             veiculo_id: string;
+            veiculo_placa?: string;
             vencimento: string;
         };
         FrotaTaxaRequest: {
@@ -13466,8 +13488,10 @@ export interface components {
             tipo: string;
             /** Format: date-time */
             updated_at: string;
+            veiculo_codigo?: string;
             /** Format: uuid */
             veiculo_id: string;
+            veiculo_placa?: string;
         };
         OficinaPneu: {
             /** Format: date-time */
@@ -14564,12 +14588,14 @@ export interface components {
             id: string;
             inicio: string;
             observacao: string;
+            pessoa_nome?: string;
             status: string;
             tipo: string;
             /** Format: date-time */
             updated_at: string;
             /** Format: uuid */
             vinculo_id: string;
+            vinculo_matricula?: string;
         };
         RhAfastamentoRequest: {
             fim: string;
@@ -14657,8 +14683,10 @@ export interface components {
             id: string;
             matricula: string;
             nit_pis?: string;
+            pessoa_documento?: string;
             /** Format: uuid */
             pessoa_id: string;
+            pessoa_nome?: string;
             regime_previdencia: string;
             regime_trabalho: string;
             salario_mensal: number;
@@ -15601,14 +15629,17 @@ export interface operations {
     };
     getAlmoxarifadoEpisEntregas: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: components["parameters"]["Page"];
+                page_size?: components["parameters"]["PageSize"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Sucesso — payload em `data`. */
+            /** @description Página de itens em `data`, paginação em `meta`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -15616,6 +15647,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
                         data?: components["schemas"]["AlmoxarifadoEPIEntrega"][];
+                        meta?: components["schemas"]["PaginationMeta"];
                     };
                 };
             };
@@ -15665,14 +15697,20 @@ export interface operations {
     };
     getAlmoxarifadoItens: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: components["parameters"]["Page"];
+                page_size?: components["parameters"]["PageSize"];
+                q?: string;
+                categoria?: string;
+                abaixo_minimo?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Sucesso — payload em `data`. */
+            /** @description Página de itens em `data`, paginação em `meta`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -15680,6 +15718,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
                         data?: components["schemas"]["AlmoxarifadoItem"][];
+                        meta?: components["schemas"]["PaginationMeta"];
                     };
                 };
             };
@@ -15769,7 +15808,11 @@ export interface operations {
     getAlmoxarifadoMovimentacoes: {
         parameters: {
             query?: {
-                item_id?: string;
+                page?: components["parameters"]["Page"];
+                page_size?: components["parameters"]["PageSize"];
+                tipo?: string;
+                de?: string;
+                ate?: string;
             };
             header?: never;
             path?: never;
@@ -15777,7 +15820,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Sucesso — payload em `data`. */
+            /** @description Página de itens em `data`, paginação em `meta`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -15785,6 +15828,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
                         data?: components["schemas"]["AlmoxarifadoMovimentacao"][];
+                        meta?: components["schemas"]["PaginationMeta"];
                     };
                 };
             };
@@ -21036,7 +21080,11 @@ export interface operations {
     getComprasCotacoes: {
         parameters: {
             query?: {
+                page?: components["parameters"]["Page"];
+                page_size?: components["parameters"]["PageSize"];
+                status?: string;
                 requisicao_id?: string;
+                ordem_id?: string;
             };
             header?: never;
             path?: never;
@@ -21044,7 +21092,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Sucesso — payload em `data`. */
+            /** @description Página de itens em `data`, paginação em `meta`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -21052,6 +21100,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
                         data?: components["schemas"]["ComprasCotacao"][];
+                        meta?: components["schemas"]["PaginationMeta"];
                     };
                 };
             };
@@ -21102,6 +21151,10 @@ export interface operations {
     getComprasMedicoes: {
         parameters: {
             query?: {
+                page?: components["parameters"]["Page"];
+                page_size?: components["parameters"]["PageSize"];
+                status?: string;
+                requisicao_id?: string;
                 ordem_id?: string;
             };
             header?: never;
@@ -21110,7 +21163,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Sucesso — payload em `data`. */
+            /** @description Página de itens em `data`, paginação em `meta`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -21118,6 +21171,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
                         data?: components["schemas"]["ComprasMedicao"][];
+                        meta?: components["schemas"]["PaginationMeta"];
                     };
                 };
             };
@@ -21206,14 +21260,20 @@ export interface operations {
     };
     getComprasOrdens: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: components["parameters"]["Page"];
+                page_size?: components["parameters"]["PageSize"];
+                status?: string;
+                requisicao_id?: string;
+                ordem_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Sucesso — payload em `data`. */
+            /** @description Página de itens em `data`, paginação em `meta`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -21221,6 +21281,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
                         data?: components["schemas"]["ComprasOrdemFornecimento"][];
+                        meta?: components["schemas"]["PaginationMeta"];
                     };
                 };
             };
@@ -21270,14 +21331,20 @@ export interface operations {
     };
     getComprasRequisicoes: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: components["parameters"]["Page"];
+                page_size?: components["parameters"]["PageSize"];
+                status?: string;
+                q?: string;
+                entidade_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Sucesso — payload em `data`. */
+            /** @description Página de itens em `data`, paginação em `meta`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -21285,6 +21352,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
                         data?: components["schemas"]["ComprasRequisicao"][];
+                        meta?: components["schemas"]["PaginationMeta"];
                     };
                 };
             };
@@ -24142,14 +24210,20 @@ export interface operations {
     };
     getFinanceiroLancamentos: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: components["parameters"]["Page"];
+                page_size?: components["parameters"]["PageSize"];
+                de?: string;
+                ate?: string;
+                entidade_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Sucesso — payload em `data`. */
+            /** @description Página de itens em `data`, paginação em `meta`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -24157,6 +24231,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
                         data?: components["schemas"]["FinanceiroLancamento"][];
+                        meta?: components["schemas"]["PaginationMeta"];
                     };
                 };
             };
@@ -24270,14 +24345,23 @@ export interface operations {
     };
     getFinanceiroTitulos: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: components["parameters"]["Page"];
+                page_size?: components["parameters"]["PageSize"];
+                tipo?: string;
+                q?: string;
+                vencimento_de?: string;
+                vencimento_ate?: string;
+                status?: string;
+                entidade_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Sucesso — payload em `data`. */
+            /** @description Página de itens em `data`, paginação em `meta`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -24285,6 +24369,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
                         data?: components["schemas"]["FinanceiroTitulo"][];
+                        meta?: components["schemas"]["PaginationMeta"];
                     };
                 };
             };
@@ -25159,6 +25244,11 @@ export interface operations {
     getFrotaAbastecimentos: {
         parameters: {
             query?: {
+                page?: components["parameters"]["Page"];
+                page_size?: components["parameters"]["PageSize"];
+                de?: string;
+                ate?: string;
+                status?: string;
                 veiculo_id?: string;
             };
             header?: never;
@@ -25167,7 +25257,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Sucesso — payload em `data`. */
+            /** @description Página de itens em `data`, paginação em `meta`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -25175,6 +25265,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
                         data?: components["schemas"]["FrotaAbastecimento"][];
+                        meta?: components["schemas"]["PaginationMeta"];
                     };
                 };
             };
@@ -25225,6 +25316,11 @@ export interface operations {
     getFrotaDiarios: {
         parameters: {
             query?: {
+                page?: components["parameters"]["Page"];
+                page_size?: components["parameters"]["PageSize"];
+                de?: string;
+                ate?: string;
+                status?: string;
                 veiculo_id?: string;
             };
             header?: never;
@@ -25233,7 +25329,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Sucesso — payload em `data`. */
+            /** @description Página de itens em `data`, paginação em `meta`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -25241,6 +25337,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
                         data?: components["schemas"]["FrotaDiarioBordo"][];
+                        meta?: components["schemas"]["PaginationMeta"];
                     };
                 };
             };
@@ -25290,14 +25387,18 @@ export interface operations {
     };
     getFrotaMotoristas: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: components["parameters"]["Page"];
+                page_size?: components["parameters"]["PageSize"];
+                q?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Sucesso — payload em `data`. */
+            /** @description Página de itens em `data`, paginação em `meta`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -25305,6 +25406,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
                         data?: components["schemas"]["FrotaMotorista"][];
+                        meta?: components["schemas"]["PaginationMeta"];
                     };
                 };
             };
@@ -25355,6 +25457,11 @@ export interface operations {
     getFrotaMultas: {
         parameters: {
             query?: {
+                page?: components["parameters"]["Page"];
+                page_size?: components["parameters"]["PageSize"];
+                de?: string;
+                ate?: string;
+                status?: string;
                 veiculo_id?: string;
             };
             header?: never;
@@ -25363,7 +25470,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Sucesso — payload em `data`. */
+            /** @description Página de itens em `data`, paginação em `meta`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -25371,6 +25478,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
                         data?: components["schemas"]["FrotaMulta"][];
+                        meta?: components["schemas"]["PaginationMeta"];
                     };
                 };
             };
@@ -25421,6 +25529,11 @@ export interface operations {
     getFrotaTaxas: {
         parameters: {
             query?: {
+                page?: components["parameters"]["Page"];
+                page_size?: components["parameters"]["PageSize"];
+                de?: string;
+                ate?: string;
+                status?: string;
                 veiculo_id?: string;
             };
             header?: never;
@@ -25429,7 +25542,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Sucesso — payload em `data`. */
+            /** @description Página de itens em `data`, paginação em `meta`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -25437,6 +25550,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
                         data?: components["schemas"]["FrotaTaxa"][];
+                        meta?: components["schemas"]["PaginationMeta"];
                     };
                 };
             };
@@ -25486,14 +25600,21 @@ export interface operations {
     };
     getFrotaVeiculos: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: components["parameters"]["Page"];
+                page_size?: components["parameters"]["PageSize"];
+                q?: string;
+                situacao?: string;
+                tipo?: string;
+                entidade_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Sucesso — payload em `data`. */
+            /** @description Página de itens em `data`, paginação em `meta`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -25501,6 +25622,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
                         data?: components["schemas"]["FrotaVeiculo"][];
+                        meta?: components["schemas"]["PaginationMeta"];
                     };
                 };
             };
@@ -29006,14 +29128,21 @@ export interface operations {
     };
     getOficinaOs: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: components["parameters"]["Page"];
+                page_size?: components["parameters"]["PageSize"];
+                q?: string;
+                status?: string;
+                tipo?: string;
+                veiculo_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Sucesso — payload em `data`. */
+            /** @description Página de itens em `data`, paginação em `meta`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -29021,6 +29150,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
                         data?: components["schemas"]["OficinaOrdemServico"][];
+                        meta?: components["schemas"]["PaginationMeta"];
                     };
                 };
             };
@@ -29144,14 +29274,20 @@ export interface operations {
     };
     getOficinaPneus: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: components["parameters"]["Page"];
+                page_size?: components["parameters"]["PageSize"];
+                q?: string;
+                situacao?: string;
+                veiculo_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Sucesso — payload em `data`. */
+            /** @description Página de itens em `data`, paginação em `meta`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -29159,6 +29295,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
                         data?: components["schemas"]["OficinaPneu"][];
+                        meta?: components["schemas"]["PaginationMeta"];
                     };
                 };
             };
@@ -29272,14 +29409,22 @@ export interface operations {
     };
     getPatrimonioBens: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: components["parameters"]["Page"];
+                page_size?: components["parameters"]["PageSize"];
+                q?: string;
+                situacao?: string;
+                categoria?: string;
+                entidade_id?: string;
+                unidade_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Sucesso — payload em `data`. */
+            /** @description Página de itens em `data`, paginação em `meta`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -29287,6 +29432,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
                         data?: components["schemas"]["PatrimonioBem"][];
+                        meta?: components["schemas"]["PaginationMeta"];
                     };
                 };
             };
@@ -29366,6 +29512,9 @@ export interface operations {
     getPatrimonioMovimentacoes: {
         parameters: {
             query?: {
+                page?: components["parameters"]["Page"];
+                page_size?: components["parameters"]["PageSize"];
+                tipo?: string;
                 bem_id?: string;
             };
             header?: never;
@@ -29374,7 +29523,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Sucesso — payload em `data`. */
+            /** @description Página de itens em `data`, paginação em `meta`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -29382,6 +29531,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
                         data?: components["schemas"]["PatrimonioMovimentacao"][];
+                        meta?: components["schemas"]["PaginationMeta"];
                     };
                 };
             };
@@ -32878,6 +33028,9 @@ export interface operations {
     getRhAfastamentos: {
         parameters: {
             query?: {
+                page?: components["parameters"]["Page"];
+                page_size?: components["parameters"]["PageSize"];
+                status?: string;
                 vinculo_id?: string;
             };
             header?: never;
@@ -32886,7 +33039,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Sucesso — payload em `data`. */
+            /** @description Página de itens em `data`, paginação em `meta`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -32894,6 +33047,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
                         data?: components["schemas"]["RhAfastamento"][];
+                        meta?: components["schemas"]["PaginationMeta"];
                     };
                 };
             };
@@ -33152,6 +33306,10 @@ export interface operations {
     getRhVinculos: {
         parameters: {
             query?: {
+                page?: components["parameters"]["Page"];
+                page_size?: components["parameters"]["PageSize"];
+                q?: string;
+                situacao?: string;
                 entidade_id?: string;
             };
             header?: never;
@@ -33160,7 +33318,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Sucesso — payload em `data`. */
+            /** @description Página de itens em `data`, paginação em `meta`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -33168,6 +33326,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
                         data?: components["schemas"]["RhVinculo"][];
+                        meta?: components["schemas"]["PaginationMeta"];
                     };
                 };
             };

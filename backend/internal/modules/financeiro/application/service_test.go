@@ -12,9 +12,11 @@ import (
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
 	"github.com/yurythx/scap/internal/domain/events"
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/financeiro/application"
 	"github.com/yurythx/scap/internal/modules/financeiro/domain"
 	"github.com/yurythx/scap/internal/modules/financeiro/infrastructure"
+	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/database/dbtest"
 	"github.com/yurythx/scap/internal/platform/fuso"
 	"github.com/yurythx/scap/internal/platform/outbox"
@@ -119,7 +121,12 @@ func TestFalhaDoRepositorioPropaga(t *testing.T) {
 				return err
 			}
 		},
-		"ListTitulos": func() op { return func(s *application.Service) error { _, err := s.ListTitulos(e.ctx); return err } },
+		"ListTitulos": func() op {
+			return func(s *application.Service) error {
+				_, _, err := s.ListTitulos(e.ctx, domain.FiltroTitulos{}, pagination.New(1, 10, 0))
+				return err
+			}
+		},
 		"Baixa": func() op {
 			tt, c := e.titulo("pagar", 10), e.conta(100)
 			return func(s *application.Service) error {
@@ -128,7 +135,10 @@ func TestFalhaDoRepositorioPropaga(t *testing.T) {
 			}
 		},
 		"ListLanc": func() op {
-			return func(s *application.Service) error { _, err := s.ListLancamentos(e.ctx); return err }
+			return func(s *application.Service) error {
+				_, _, err := s.ListLancamentos(e.ctx, domain.FiltroLancamentos{}, pagination.New(1, 10, 0))
+				return err
+			}
 		},
 		"Lancamento": func() op {
 			l := e.lanc(e.plano(true).ID, e.plano(true).ID)
@@ -209,6 +219,99 @@ func TestBaixas(t *testing.T) {
 	if err := baixar(semEmpenho.ID, conta.ID, 2); err != nil {
 		t.Fatalf("empresa_estatal sem empenho deveria baixar: %v", err)
 	}
+
+	// A conta tem de ser da entidade do título e estar ativa.
+	outro := e.titulo("receber", 5)
+	outraEnt := dbtest.Entidade(t, e.pool)
+	contaOutra, err := s.CriarContaBancaria(e.ctx, domain.ContaBancaria{EntidadeID: outraEnt, Codigo: "CB-O-" + uuid.NewString()[:6], Nome: "outra", Ativo: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := baixar(outro.ID, contaOutra.ID, 1); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatalf("conta de outra entidade deveria ser recusada: %v", err)
+	}
+	inativa, err := s.CriarContaBancaria(e.ctx, domain.ContaBancaria{EntidadeID: e.ent, Codigo: "CB-I-" + uuid.NewString()[:6], Nome: "inativa", Ativo: false})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := baixar(outro.ID, inativa.ID, 1); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatalf("conta inativa deveria ser recusada: %v", err)
+	}
+
+	// ADR 013: quem paga só na outra entidade não baixa título desta.
+	soOutra := auth.WithIdentity(e.ctx, auth.Identity{Scopes: []auth.Scope{{Permissions: []string{"financeiro:pagar"}, EntidadeID: &outraEnt}}})
+	_, err = s.BaixarTitulo(soOutra, domain.Baixa{TituloID: outro.ID, ContaBancariaID: conta.ID, DataBaixa: "2026-01-10", Valor: 1})
+	var ae *apperrors.Error
+	if !errors.As(err, &ae) || ae.Status != 403 {
+		t.Fatalf("baixa fora do escopo deveria ser 403: %v", err)
+	}
+	nesta := auth.WithIdentity(e.ctx, auth.Identity{Scopes: []auth.Scope{{Permissions: []string{"financeiro:pagar"}, EntidadeID: &e.ent}}})
+	if _, err := s.BaixarTitulo(nesta, domain.Baixa{TituloID: outro.ID, ContaBancariaID: conta.ID, DataBaixa: "2026-01-10", Valor: 1}); err != nil {
+		t.Fatalf("baixa no próprio escopo: %v", err)
+	}
+}
+
+func TestListTitulosFiltrosEEscopo(t *testing.T) {
+	e := novoEnv(t)
+	s := e.real()
+	aberto, liquidar := e.titulo("pagar", 10), e.titulo("receber", 7)
+	conta := e.conta(0)
+	if _, err := s.BaixarTitulo(e.ctx, domain.Baixa{TituloID: liquidar.ID, ContaBancariaID: conta.ID, DataBaixa: "2026-01-10", Valor: 7}); err != nil {
+		t.Fatal(err)
+	}
+	outraEnt := dbtest.Entidade(t, e.pool)
+	p := dbtest.Pessoa(t, e.pool)
+	if _, err := s.CriarTitulo(e.ctx, domain.Titulo{EntidadeID: outraEnt, PessoaID: &p, Origem: "manual", Tipo: "pagar", Descricao: "da outra", ValorOriginal: 3, DataEmissao: "2026-01-10", DataVencimento: "2026-03-10"}); err != nil {
+		t.Fatal(err)
+	}
+	ids := func(l []domain.Titulo) map[uuid.UUID]domain.Titulo {
+		m := map[uuid.UUID]domain.Titulo{}
+		for _, x := range l {
+			m[x.ID] = x
+		}
+		return m
+	}
+	pg := pagination.New(1, 200, 0)
+
+	l, total, err := s.ListTitulos(e.ctx, domain.FiltroTitulos{Status: []string{"aberto", "parcial"}, EntidadeID: &e.ent}, pg)
+	m := ids(l)
+	if err != nil || total != int64(len(l)) || m[aberto.ID].ID == uuid.Nil || m[liquidar.ID].ID != uuid.Nil {
+		t.Fatalf("em aberto: total=%d %v", total, err)
+	}
+	if m[aberto.ID].PessoaNome == "" || m[aberto.ID].PessoaDocumento == "" {
+		t.Fatalf("listagem traz o nome e o documento da pessoa: %+v", m[aberto.ID])
+	}
+	l, _, _ = s.ListTitulos(e.ctx, domain.FiltroTitulos{Status: []string{"liquidado"}, Tipo: "receber", EntidadeID: &e.ent}, pg)
+	if m = ids(l); m[liquidar.ID].ID == uuid.Nil || m[aberto.ID].ID != uuid.Nil {
+		t.Fatal("histórico liquidado do tipo receber")
+	}
+	l, _, _ = s.ListTitulos(e.ctx, domain.FiltroTitulos{Texto: m[liquidar.ID].PessoaDocumento, EntidadeID: &e.ent}, pg)
+	if len(l) != 1 || l[0].ID != liquidar.ID {
+		t.Fatalf("busca pelo documento da pessoa: %d", len(l))
+	}
+	l, _, _ = s.ListTitulos(e.ctx, domain.FiltroTitulos{VencDe: "2026-02-10", VencAte: "2026-02-10", EntidadeID: &e.ent}, pg)
+	if len(l) != 2 {
+		t.Fatalf("por vencimento: %d", len(l))
+	}
+	l, total, _ = s.ListTitulos(e.ctx, domain.FiltroTitulos{EntidadeID: &e.ent}, pagination.New(2, 1, 0))
+	if len(l) != 1 || total != 2 {
+		t.Fatalf("paginação: %d de %d", len(l), total)
+	}
+
+	// Escopo no SQL: quem lê só a outra entidade não vê nada desta, e o total acompanha.
+	soOutra := auth.WithIdentity(e.ctx, auth.Identity{Scopes: []auth.Scope{{Permissions: []string{"financeiro:read"}, EntidadeID: &outraEnt}}})
+	l, total, err = s.ListTitulos(soOutra, domain.FiltroTitulos{}, pg)
+	if err != nil || len(l) != 1 || total != 1 || l[0].EntidadeID != outraEnt {
+		t.Fatalf("escopo: %d de %d %v", len(l), total, err)
+	}
+	contas, err := s.ListContasBancarias(soOutra)
+	if err != nil || len(contas) != 0 {
+		t.Fatalf("contas fora do escopo: %d %v", len(contas), err)
+	}
+	lan, total, err := s.ListLancamentos(soOutra, domain.FiltroLancamentos{De: "2026-01-01", Ate: "2026-12-31"}, pg)
+	if err != nil || len(lan) != 0 || total != 0 {
+		t.Fatalf("lançamentos fora do escopo: %d %v", len(lan), err)
+	}
 }
 
 func TestLancamentos(t *testing.T) {
@@ -273,7 +376,7 @@ func TestEventos(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	l, err := s.ListTitulos(e.ctx)
+	l, _, err := s.ListTitulos(e.ctx, domain.FiltroTitulos{}, pagination.New(1, 200, 0))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -315,7 +418,7 @@ func TestEventos(t *testing.T) {
 	if err := s.HandleFolhaFechadaEvent(e.ctx, ev13); err != nil {
 		t.Fatal(err)
 	}
-	l, err = s.ListTitulos(e.ctx)
+	l, _, err = s.ListTitulos(e.ctx, domain.FiltroTitulos{}, pagination.New(1, 200, 0))
 	if err != nil {
 		t.Fatal(err)
 	}

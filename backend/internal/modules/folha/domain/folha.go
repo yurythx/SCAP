@@ -102,6 +102,7 @@ type EventoESocial struct {
 type VinculoAtivo struct {
 	VinculoID           uuid.UUID
 	PessoaID            uuid.UUID
+	EntidadeID          uuid.UUID
 	Matricula           string
 	PessoaNome          string
 	RegimeTrabalho      string

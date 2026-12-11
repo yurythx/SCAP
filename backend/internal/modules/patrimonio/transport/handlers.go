@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/patrimonio/application"
 	"github.com/yurythx/scap/internal/modules/patrimonio/domain"
 	"github.com/yurythx/scap/internal/platform/auth"
@@ -68,14 +69,28 @@ type MovimentacaoRequest struct {
 	DataMovimento        string     `json:"data_movimento" validate:"required,len=10"`
 }
 
+var (
+	situacoesBem = map[string]bool{"": true, "em_uso": true, "ocioso": true, "manutencao": true, "baixado": true}
+	tiposMov     = map[string]bool{"": true, "transferencia": true, "depreciacao": true, "reavaliacao": true, "baixa": true, "inventario": true}
+)
+
 func (h *Handlers) ListBens(w http.ResponseWriter, r *http.Request) {
-	out, err := h.svc.ListBens(r.Context())
+	q := r.URL.Query()
+	f := domain.FiltroBens{Texto: httputil.Query(r, "q", 100), Situacao: q.Get("situacao"), Categoria: httputil.Query(r, "categoria", 60)}
+	ent, err1 := httputil.OptionalUUIDQuery(r, "entidade_id")
+	uni, err2 := httputil.OptionalUUIDQuery(r, "unidade_id")
+	if err1 != nil || err2 != nil || !situacoesBem[f.Situacao] {
+		h.fail(w, r, domain.ErrInvalid)
+		return
+	}
+	f.EntidadeID, f.UnidadeID = ent, uni
+	p := httputil.Page(r, pagination.AbsoluteMaxPageSize)
+	out, total, err := h.svc.ListBens(r.Context(), f, p)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	out = auth.FilterByScopeContext(r.Context(), PermRead, out, func(b domain.Bem) auth.Target { return auth.InEntidade(b.EntidadeID, b.UnidadeID) })
-	httputil.WriteOK(w, out)
+	httputil.WritePage(w, out, p, total)
 }
 
 func (h *Handlers) TombarBem(w http.ResponseWriter, r *http.Request) {
@@ -124,21 +139,20 @@ func (h *Handlers) GetBem(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) ListMovimentacoes(w http.ResponseWriter, r *http.Request) {
-	var bemID *uuid.UUID
-	if raw := r.URL.Query().Get("bem_id"); raw != "" {
-		id, err := uuid.Parse(raw)
-		if err != nil {
-			h.fail(w, r, domain.ErrInvalid)
-			return
-		}
-		bemID = &id
+	f := domain.FiltroMovimentacoes{Tipo: r.URL.Query().Get("tipo")}
+	bemID, err := httputil.OptionalUUIDQuery(r, "bem_id")
+	if err != nil || !tiposMov[f.Tipo] {
+		h.fail(w, r, domain.ErrInvalid)
+		return
 	}
-	out, err := h.svc.ListMovimentacoes(r.Context(), bemID)
+	f.BemID = bemID
+	p := httputil.Page(r, pagination.AbsoluteMaxPageSize)
+	out, total, err := h.svc.ListMovimentacoes(r.Context(), f, p)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	httputil.WriteOK(w, out)
+	httputil.WritePage(w, out, p, total)
 }
 
 func (h *Handlers) RegistrarMovimentacao(w http.ResponseWriter, r *http.Request) {

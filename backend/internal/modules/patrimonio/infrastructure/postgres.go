@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/patrimonio/domain"
 	"github.com/yurythx/scap/internal/platform/database"
 )
@@ -59,23 +60,33 @@ func (r *Repository) GetBem(ctx context.Context, db database.DBTX, id uuid.UUID,
 	return b, mapErr(err)
 }
 
-func (r *Repository) ListBens(ctx context.Context, db database.DBTX) ([]domain.Bem, error) {
+func (r *Repository) ListBens(ctx context.Context, db database.DBTX, f domain.FiltroBens, p pagination.Params) ([]domain.Bem, int64, error) {
+	like, _ := database.PadraoBusca(f.Texto)
 	rows, err := db.Query(ctx, `
-		SELECT id, entidade_id, unidade_id, responsavel_pessoa_id, tombamento, descricao, categoria, padrao_contabil, to_char(data_aquisicao, 'YYYY-MM-DD'), valor_aquisicao, valor_atual, taxa_depreciacao_anual, situacao, created_at, updated_at
-		FROM patrimonio_bens ORDER BY created_at DESC LIMIT 300`)
+		SELECT id, entidade_id, unidade_id, responsavel_pessoa_id, tombamento, descricao, categoria, padrao_contabil, to_char(data_aquisicao, 'YYYY-MM-DD'), valor_aquisicao, valor_atual, taxa_depreciacao_anual, situacao, created_at, updated_at, count(*) OVER ()
+		FROM patrimonio_bens
+		WHERE ($1 OR entidade_id = ANY($2) OR unidade_id = ANY($3))
+		  AND ($4 = '' OR tombamento ILIKE $4 OR descricao ILIKE $4)
+		  AND ($5 = '' OR situacao = $5)
+		  AND ($6 = '' OR categoria = $6)
+		  AND ($7::uuid IS NULL OR entidade_id = $7)
+		  AND ($8::uuid IS NULL OR unidade_id = $8)
+		ORDER BY tombamento, id
+		LIMIT $9 OFFSET $10`, f.Escopo.Todos, f.Escopo.Entidades, f.Escopo.Unidades, like, f.Situacao, f.Categoria, f.EntidadeID, f.UnidadeID, p.Limit(), p.Offset())
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, 0, mapErr(err)
 	}
 	defer rows.Close()
 	out := []domain.Bem{}
+	var total int64
 	for rows.Next() {
 		var b domain.Bem
-		if err := rows.Scan(&b.ID, &b.EntidadeID, &b.UnidadeID, &b.ResponsavelPessoaID, &b.Tombamento, &b.Descricao, &b.Categoria, &b.PadraoContabil, &b.DataAquisicao, &b.ValorAquisicao, &b.ValorAtual, &b.TaxaDepreciacaoAnual, &b.Situacao, &b.CreatedAt, &b.UpdatedAt); err != nil {
-			return nil, mapErr(err)
+		if err := rows.Scan(&b.ID, &b.EntidadeID, &b.UnidadeID, &b.ResponsavelPessoaID, &b.Tombamento, &b.Descricao, &b.Categoria, &b.PadraoContabil, &b.DataAquisicao, &b.ValorAquisicao, &b.ValorAtual, &b.TaxaDepreciacaoAnual, &b.Situacao, &b.CreatedAt, &b.UpdatedAt, &total); err != nil {
+			return nil, 0, mapErr(err)
 		}
 		out = append(out, b)
 	}
-	return out, mapErr(rows.Err())
+	return out, total, mapErr(rows.Err())
 }
 
 func (r *Repository) UpdateBemEstado(ctx context.Context, db database.DBTX, b domain.Bem) error {
@@ -96,25 +107,37 @@ func (r *Repository) CreateMovimentacao(ctx context.Context, db database.DBTX, m
 	return m, mapErr(err)
 }
 
-func (r *Repository) ListMovimentacoes(ctx context.Context, db database.DBTX, bemID *uuid.UUID) ([]domain.Movimentacao, error) {
+func (r *Repository) ListMovimentacoes(ctx context.Context, db database.DBTX, f domain.FiltroMovimentacoes, p pagination.Params) ([]domain.Movimentacao, int64, error) {
 	rows, err := db.Query(ctx, `
-		SELECT id, bem_id, tipo, unidade_destino_id, responsavel_destino_id, valor_ajuste, motivo, to_char(data_movimento, 'YYYY-MM-DD'), created_at
-		FROM patrimonio_movimentacoes
-		WHERE ($1::uuid IS NULL OR bem_id = $1)
-		ORDER BY data_movimento DESC LIMIT 200`, bemID)
+		SELECT m.id, m.bem_id, m.tipo, m.unidade_destino_id, m.responsavel_destino_id, m.valor_ajuste, m.motivo, to_char(m.data_movimento, 'YYYY-MM-DD'), m.created_at, count(*) OVER ()
+		FROM patrimonio_movimentacoes m
+		JOIN patrimonio_bens b ON b.id = m.bem_id
+		WHERE ($1 OR b.entidade_id = ANY($2) OR b.unidade_id = ANY($3))
+		  AND ($4::uuid IS NULL OR m.bem_id = $4)
+		  AND ($5 = '' OR m.tipo = $5)
+		ORDER BY m.data_movimento DESC, m.created_at DESC, m.id
+		LIMIT $6 OFFSET $7`, f.Escopo.Todos, f.Escopo.Entidades, f.Escopo.Unidades, f.BemID, f.Tipo, p.Limit(), p.Offset())
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, 0, mapErr(err)
 	}
 	defer rows.Close()
 	out := []domain.Movimentacao{}
+	var total int64
 	for rows.Next() {
 		var m domain.Movimentacao
-		if err := rows.Scan(&m.ID, &m.BemID, &m.Tipo, &m.UnidadeDestinoID, &m.ResponsavelDestinoID, &m.ValorAjuste, &m.Motivo, &m.DataMovimento, &m.CreatedAt); err != nil {
-			return nil, mapErr(err)
+		if err := rows.Scan(&m.ID, &m.BemID, &m.Tipo, &m.UnidadeDestinoID, &m.ResponsavelDestinoID, &m.ValorAjuste, &m.Motivo, &m.DataMovimento, &m.CreatedAt, &total); err != nil {
+			return nil, 0, mapErr(err)
 		}
 		out = append(out, m)
 	}
-	return out, mapErr(rows.Err())
+	return out, total, mapErr(rows.Err())
+}
+
+// UnidadeDaEntidade informa se a unidade existe e pertence à entidade.
+func (r *Repository) UnidadeDaEntidade(ctx context.Context, db database.DBTX, unidadeID, entidadeID uuid.UUID) (bool, error) {
+	var ok bool
+	err := db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM unidades WHERE id = $1 AND entidade_id = $2)`, unidadeID, entidadeID).Scan(&ok)
+	return ok, mapErr(err)
 }
 
 // DepreciacaoNoMes informa se o bem já tem quota de depreciação lançada no

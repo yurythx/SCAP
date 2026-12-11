@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/rh"
 	"github.com/yurythx/scap/internal/modules/rh/application"
 	"github.com/yurythx/scap/internal/modules/rh/domain"
@@ -35,11 +36,11 @@ type quebrado struct{ *infrastructure.Repository }
 func (quebrado) ListCargos(context.Context, database.DBTX) ([]domain.Cargo, error) {
 	return nil, errFora
 }
-func (quebrado) ListVinculos(context.Context, database.DBTX, *uuid.UUID) ([]domain.Vinculo, error) {
-	return nil, errFora
+func (quebrado) ListVinculos(context.Context, database.DBTX, domain.FiltroVinculos, pagination.Params) ([]domain.Vinculo, int64, error) {
+	return nil, 0, errFora
 }
-func (quebrado) ListAfastamentos(context.Context, database.DBTX, *uuid.UUID) ([]domain.Afastamento, error) {
-	return nil, errFora
+func (quebrado) ListAfastamentos(context.Context, database.DBTX, domain.FiltroAfastamentos, pagination.Params) ([]domain.Afastamento, int64, error) {
+	return nil, 0, errFora
 }
 func (quebrado) ListDependentes(context.Context, database.DBTX, uuid.UUID) ([]domain.Dependente, error) {
 	return nil, errFora
@@ -108,8 +109,9 @@ func TestRotas(t *testing.T) {
 	espera(201, pedir(r, "POST", "/rh/cargos", `{"codigo":"I-`+sfx+`","nome":"Inativo","ativo":false}`), "cargo inativo")
 	cargo := id(t, pedir(r, "POST", "/rh/cargos", `{"codigo":"C-`+sfx+`","nome":"Cargo"}`))
 
-	espera(400, pedir(r, "GET", "/rh/vinculos?entidade_id=x", ""), "vínculos query")
-	espera(200, pedir(r, "GET", "/rh/vinculos?entidade_id="+ent.String(), ""), "vínculos")
+	espera(422, pedir(r, "GET", "/rh/vinculos?entidade_id=x", ""), "vínculos query")
+	espera(422, pedir(r, "GET", "/rh/vinculos?situacao=x", ""), "vínculos situação inválida")
+	espera(200, pedir(r, "GET", "/rh/vinculos?entidade_id="+ent.String()+"&situacao=ativo&q=M-&page_size=5", ""), "vínculos")
 	espera(500, pedir(fora, "GET", "/rh/vinculos", ""), "vínculos fora")
 	espera(400, pedir(r, "POST", "/rh/vinculos", "{"), "vínculo json")
 	corpo := `{"pessoa_id":"` + pes.String() + `","entidade_id":"` + ent.String() + `","cargo_id":"` + cargo + `","matricula":"M-` + sfx + `","regime_trabalho":"clt","regime_previdencia":"%s","data_admissao":"2026-01-01"}`
@@ -122,8 +124,9 @@ func TestRotas(t *testing.T) {
 	espera(403, pedirOutraEntidade(r, "GET", "/rh/vinculos/"+vinc, ""), "get vínculo fora escopo")
 	espera(200, pedirOutraEntidade(r, "GET", "/rh/vinculos", ""), "list vínculos filtrado")
 
-	espera(400, pedir(r, "GET", "/rh/afastamentos?vinculo_id=x", ""), "afastamentos query")
-	espera(200, pedir(r, "GET", "/rh/afastamentos?vinculo_id="+vinc, ""), "afastamentos")
+	espera(422, pedir(r, "GET", "/rh/afastamentos?vinculo_id=x", ""), "afastamentos query")
+	espera(422, pedir(r, "GET", "/rh/afastamentos?status=x", ""), "afastamentos status inválido")
+	espera(200, pedir(r, "GET", "/rh/afastamentos?vinculo_id="+vinc+"&status=solicitado", ""), "afastamentos")
 	espera(500, pedir(fora, "GET", "/rh/afastamentos", ""), "afastamentos fora")
 	espera(400, pedir(r, "POST", "/rh/afastamentos", "{"), "afastamento json")
 	espera(404, pedir(r, "POST", "/rh/afastamentos", `{"vinculo_id":"`+uuid.NewString()+`","tipo":"outro","inicio":"2030-01-01","fim":"2030-01-02"}`), "afastamento sem vínculo")

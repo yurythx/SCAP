@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/almoxarifado"
 	"github.com/yurythx/scap/internal/modules/almoxarifado/application"
 	"github.com/yurythx/scap/internal/modules/almoxarifado/domain"
@@ -31,12 +32,14 @@ var errFora = errors.New("banco fora")
 
 type quebrado struct{ *infrastructure.Repository }
 
-func (quebrado) ListItens(context.Context, database.DBTX) ([]domain.Item, error) { return nil, errFora }
-func (quebrado) ListMovimentacoes(context.Context, database.DBTX, *uuid.UUID) ([]domain.Movimentacao, error) {
-	return nil, errFora
+func (quebrado) ListItens(context.Context, database.DBTX, domain.FiltroItens, pagination.Params) ([]domain.Item, int64, error) {
+	return nil, 0, errFora
 }
-func (quebrado) ListEPIEntregas(context.Context, database.DBTX) ([]domain.EPIEntrega, error) {
-	return nil, errFora
+func (quebrado) ListMovimentacoes(context.Context, database.DBTX, domain.FiltroMovimentacoes, pagination.Params) ([]domain.Movimentacao, int64, error) {
+	return nil, 0, errFora
+}
+func (quebrado) ListEPIEntregas(context.Context, database.DBTX, domain.FiltroEPIEntregas, pagination.Params) ([]domain.EPIEntrega, int64, error) {
+	return nil, 0, errFora
 }
 
 func roteador(svc *application.Service) http.Handler {
@@ -85,8 +88,24 @@ func TestRotas(t *testing.T) {
 	espera(201, pedir(r, "POST", "/almoxarifado/movimentacoes", `{"item_id":"`+env.Data.ID+`","tipo":"entrada","quantidade":5,"valor_unitario":2}`), "entrada")
 	espera(201, pedir(r, "POST", "/almoxarifado/epis-entregas", `{"item_id":"`+env.Data.ID+`","pessoa_id":"`+pes.String()+`","quantidade":1,"data_entrega":"2026-12-01"}`), "entrega")
 	espera(422, pedir(r, "GET", "/almoxarifado/movimentacoes?item_id=x", ""), "query")
+	for _, q := range []string{"tipo=x", "de=x", "ate=2026-13-01"} {
+		espera(422, pedir(r, "GET", "/almoxarifado/movimentacoes?"+q, ""), "movimentações "+q)
+	}
+	espera(200, pedir(r, "GET", "/almoxarifado/movimentacoes?tipo=entrada&de=2026-01-01&ate=2026-12-31", ""), "movimentações filtradas")
+	for _, q := range []string{"categoria=x", "eh_epi=x", "ativo=talvez"} {
+		espera(422, pedir(r, "GET", "/almoxarifado/itens?"+q, ""), "itens "+q)
+	}
+	espera(200, pedir(r, "GET", "/almoxarifado/itens?q=Luva&categoria=epi&eh_epi=true&ativo=false&abaixo_minimo=true&page_size=5", ""), "itens filtrados")
+	for _, q := range []string{"item_id=x", "pessoa_id=x"} {
+		espera(422, pedir(r, "GET", "/almoxarifado/epis-entregas?"+q, ""), "entregas "+q)
+	}
+	espera(200, pedir(r, "GET", "/almoxarifado/epis-entregas?pessoa_id="+pes.String()+"&item_id="+env.Data.ID, ""), "entregas filtradas")
 	espera(200, pedir(r, "GET", "/almoxarifado/movimentacoes?item_id="+uuid.NewString(), ""), "query ok")
 	espera(404, pedir(r, "POST", "/almoxarifado/movimentacoes", `{"item_id":"`+uuid.NewString()+`","tipo":"entrada","quantidade":1}`), "mov sem item")
+	espera(422, pedir(r, "PUT", "/almoxarifado/itens/x", `{}`), "editar id")
+	espera(400, pedir(r, "PUT", "/almoxarifado/itens/"+env.Data.ID, "{"), "editar json")
+	espera(404, pedir(r, "PUT", "/almoxarifado/itens/"+uuid.NewString(), `{"codigo":"X","descricao":"x"}`), "editar inexistente")
+	espera(200, pedir(r, "PUT", "/almoxarifado/itens/"+env.Data.ID, `{"codigo":"E-`+uuid.NewString()[:8]+`","descricao":"Luva nitrílica","categoria":"epi","ca_numero":"1","ca_validade":"2099-12-31","ativo":true}`), "editar")
 	espera(404, pedir(r, "POST", "/almoxarifado/epis-entregas", `{"item_id":"`+uuid.NewString()+`","pessoa_id":"`+pes.String()+`","data_entrega":"2026-12-01"}`), "entrega sem item")
 }
 

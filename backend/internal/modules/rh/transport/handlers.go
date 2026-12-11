@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/rh/application"
 	"github.com/yurythx/scap/internal/modules/rh/domain"
 	"github.com/yurythx/scap/internal/platform/auth"
@@ -117,19 +118,27 @@ func (h *Handlers) CreateCargo(w http.ResponseWriter, r *http.Request) {
 	httputil.WriteCreated(w, out)
 }
 
+var situacoesVinculo = map[string]bool{"": true, domain.SituacaoAtivo: true, domain.SituacaoAfastado: true, domain.SituacaoFerias: true, domain.SituacaoDesligado: true}
+
+var statusAfastamento = map[string]bool{"": true, domain.AfastamentoSolicitado: true, domain.AfastamentoAprovado: true, domain.AfastamentoRecusado: true, domain.AfastamentoCancelado: true}
+
+// ListVinculos aceita q (nome, matrícula ou CPF), situacao, entidade_id e
+// paginação; o escopo da identidade é aplicado no banco.
 func (h *Handlers) ListVinculos(w http.ResponseWriter, r *http.Request) {
+	f := domain.FiltroVinculos{Texto: httputil.Query(r, "q", 100), Situacao: r.URL.Query().Get("situacao")}
 	ent, err := httputil.OptionalUUIDQuery(r, "entidade_id")
+	if err != nil || !situacoesVinculo[f.Situacao] {
+		h.fail(w, r, domain.ErrInvalido)
+		return
+	}
+	f.EntidadeID = ent
+	p := httputil.Page(r, pagination.AbsoluteMaxPageSize)
+	out, total, err := h.svc.ListVinculos(r.Context(), f, p)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	out, err := h.svc.ListVinculos(r.Context(), ent)
-	if err != nil {
-		h.fail(w, r, err)
-		return
-	}
-	out = auth.FilterByScopeContext(r.Context(), PermRead, out, func(v domain.Vinculo) auth.Target { return auth.InEntidade(v.EntidadeID, v.UnidadeID) })
-	httputil.WriteOK(w, out)
+	httputil.WritePage(w, out, p, total)
 }
 
 func (h *Handlers) GetVinculo(w http.ResponseWriter, r *http.Request) {
@@ -174,18 +183,22 @@ func (h *Handlers) CreateVinculo(w http.ResponseWriter, r *http.Request) {
 	httputil.WriteCreated(w, out)
 }
 
+// ListAfastamentos aceita vinculo_id, status e paginação.
 func (h *Handlers) ListAfastamentos(w http.ResponseWriter, r *http.Request) {
+	f := domain.FiltroAfastamentos{Status: r.URL.Query().Get("status")}
 	vid, err := httputil.OptionalUUIDQuery(r, "vinculo_id")
+	if err != nil || !statusAfastamento[f.Status] {
+		h.fail(w, r, domain.ErrInvalido)
+		return
+	}
+	f.VinculoID = vid
+	p := httputil.Page(r, pagination.AbsoluteMaxPageSize)
+	out, total, err := h.svc.ListAfastamentos(r.Context(), f, p)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	out, err := h.svc.ListAfastamentos(r.Context(), vid)
-	if err != nil {
-		h.fail(w, r, err)
-		return
-	}
-	httputil.WriteOK(w, out)
+	httputil.WritePage(w, out, p, total)
 }
 
 func (h *Handlers) SolicitarAfastamento(w http.ResponseWriter, r *http.Request) {

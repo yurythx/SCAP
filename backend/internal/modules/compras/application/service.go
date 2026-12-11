@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/compras/domain"
 	"github.com/yurythx/scap/internal/platform/audit"
 	"github.com/yurythx/scap/internal/platform/auth"
@@ -81,8 +82,23 @@ func actorIDFrom(ctx context.Context) uuid.UUID {
 	return uuid.Nil
 }
 
-func (s *Service) ListRequisicoes(ctx context.Context) ([]domain.Requisicao, error) {
-	return s.repo.ListRequisicoes(ctx, s.pool)
+func (s *Service) ListRequisicoes(ctx context.Context, f domain.FiltroRequisicoes, p pagination.Params) ([]domain.Requisicao, int64, error) {
+	f.Escopo = auth.EscopoDoContexto(ctx, auth.PermComprasRead)
+	return s.repo.ListRequisicoes(ctx, s.pool, f, p)
+}
+
+// escopoRequisicao exige permission na entidade/unidade da requisição (ADR 013).
+func escopoRequisicao(ctx context.Context, permission auth.Permission, req domain.Requisicao) error {
+	return auth.ExigirEscopo(ctx, permission, auth.InEntidade(req.EntidadeID, req.UnidadeID))
+}
+
+// escopoOrdem exige permission na entidade/unidade da requisição da ordem.
+func (s *Service) escopoOrdem(ctx context.Context, tx pgx.Tx, permission auth.Permission, ordemID uuid.UUID) error {
+	ent, un, err := s.repo.AlvoDaOrdem(ctx, tx, ordemID)
+	if err != nil {
+		return err
+	}
+	return auth.ExigirEscopo(ctx, permission, auth.InEntidade(ent, un))
 }
 
 func (s *Service) CriarRequisicao(ctx context.Context, req domain.Requisicao) (domain.Requisicao, error) {
@@ -139,6 +155,9 @@ func (s *Service) DecidirRequisicao(ctx context.Context, id uuid.UUID, status st
 		if err != nil {
 			return err
 		}
+		if err := escopoRequisicao(ctx, auth.PermComprasAprovar, atual); err != nil {
+			return err
+		}
 		if atual.Status != "rascunho" && atual.Status != "em_aprovacao" {
 			return domain.ErrConflict
 		}
@@ -188,8 +207,9 @@ func (s *Service) DecidirRequisicao(ctx context.Context, id uuid.UUID, status st
 	return out, err
 }
 
-func (s *Service) ListCotacoes(ctx context.Context, reqID *uuid.UUID) ([]domain.Cotacao, error) {
-	return s.repo.ListCotacoes(ctx, s.pool, reqID)
+func (s *Service) ListCotacoes(ctx context.Context, f domain.FiltroCompras, p pagination.Params) ([]domain.Cotacao, int64, error) {
+	f.Escopo = auth.EscopoDoContexto(ctx, auth.PermComprasRead)
+	return s.repo.ListCotacoes(ctx, s.pool, f, p)
 }
 
 func (s *Service) RegistrarCotacao(ctx context.Context, c domain.Cotacao) (domain.Cotacao, error) {
@@ -200,6 +220,9 @@ func (s *Service) RegistrarCotacao(ctx context.Context, c domain.Cotacao) (domai
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
 		req, err := s.repo.GetRequisicaoForUpdate(ctx, tx, c.RequisicaoID)
 		if err != nil {
+			return err
+		}
+		if err := escopoRequisicao(ctx, auth.PermComprasManage, req); err != nil {
 			return err
 		}
 		if req.Status == "recusada" || req.Status == "cancelada" {
@@ -214,8 +237,9 @@ func (s *Service) RegistrarCotacao(ctx context.Context, c domain.Cotacao) (domai
 	return out, err
 }
 
-func (s *Service) ListOrdens(ctx context.Context) ([]domain.OrdemFornecimento, error) {
-	return s.repo.ListOrdens(ctx, s.pool)
+func (s *Service) ListOrdens(ctx context.Context, f domain.FiltroCompras, p pagination.Params) ([]domain.OrdemFornecimento, int64, error) {
+	f.Escopo = auth.EscopoDoContexto(ctx, auth.PermComprasRead)
+	return s.repo.ListOrdens(ctx, s.pool, f, p)
 }
 
 func (s *Service) EmitirOrdem(ctx context.Context, o domain.OrdemFornecimento) (domain.OrdemFornecimento, error) {
@@ -226,6 +250,9 @@ func (s *Service) EmitirOrdem(ctx context.Context, o domain.OrdemFornecimento) (
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
 		req, err := s.repo.GetRequisicaoForUpdate(ctx, tx, o.RequisicaoID)
 		if err != nil {
+			return err
+		}
+		if err := escopoRequisicao(ctx, auth.PermComprasManage, req); err != nil {
 			return err
 		}
 		if req.Status != "aprovada" {
@@ -289,8 +316,9 @@ func (s *Service) EmitirOrdem(ctx context.Context, o domain.OrdemFornecimento) (
 	return out, err
 }
 
-func (s *Service) ListMedicoes(ctx context.Context, ordemID *uuid.UUID) ([]domain.Medicao, error) {
-	return s.repo.ListMedicoes(ctx, s.pool, ordemID)
+func (s *Service) ListMedicoes(ctx context.Context, f domain.FiltroCompras, p pagination.Params) ([]domain.Medicao, int64, error) {
+	f.Escopo = auth.EscopoDoContexto(ctx, auth.PermComprasRead)
+	return s.repo.ListMedicoes(ctx, s.pool, f, p)
 }
 
 func (s *Service) RegistrarMedicao(ctx context.Context, m domain.Medicao) (domain.Medicao, error) {
@@ -306,6 +334,9 @@ func (s *Service) RegistrarMedicao(ctx context.Context, m domain.Medicao) (domai
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
 		ord, err := s.repo.GetOrdemForUpdate(ctx, tx, m.OrdemID)
 		if err != nil {
+			return err
+		}
+		if err := s.escopoOrdem(ctx, tx, auth.PermComprasManage, ord.ID); err != nil {
 			return err
 		}
 		if ord.Status == "concluida" || ord.Status == "cancelada" {
@@ -345,6 +376,9 @@ func (s *Service) AtestarMedicao(ctx context.Context, id uuid.UUID, status strin
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
 		med, err := s.repo.GetMedicaoForUpdate(ctx, tx, id)
 		if err != nil {
+			return err
+		}
+		if err := s.escopoOrdem(ctx, tx, auth.PermComprasAprovar, med.OrdemID); err != nil {
 			return err
 		}
 		if med.Status != "aguardando_atesto" {

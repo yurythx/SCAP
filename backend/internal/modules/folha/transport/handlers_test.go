@@ -34,7 +34,7 @@ type quebrado struct{ *infrastructure.Repository }
 func (quebrado) ListRubricas(context.Context, database.DBTX) ([]domain.Rubrica, error) {
 	return nil, errFora
 }
-func (quebrado) ListCompetencias(context.Context, database.DBTX) ([]domain.Competencia, error) {
+func (quebrado) ListCompetencias(context.Context, database.DBTX, auth.EscopoSQL) ([]domain.Competencia, error) {
 	return nil, errFora
 }
 func (quebrado) ListContracheques(context.Context, database.DBTX, uuid.UUID) ([]domain.Contracheque, error) {
@@ -149,6 +149,11 @@ func TestRotas(t *testing.T) {
 	espera(403, pedirOutraEntidade(r, "GET", "/folha/parametros/"+v.EntidadeID.String(), ""), "parametros get fora escopo")
 	espera(403, pedirOutraEntidade(r, "PUT", "/folha/parametros/"+v.EntidadeID.String(), paramBody), "parametros put fora escopo")
 	espera(200, pedirOutraEntidade(r, "GET", "/folha/competencias", ""), "list competências filtrado")
+	for _, suf := range []string{"contracheques", "esocial"} {
+		espera(403, pedirOutraEntidade(r, "GET", "/folha/competencias/"+c+"/"+suf, ""), suf+" fora escopo")
+		espera(404, pedir(r, "GET", "/folha/competencias/"+uuid.NewString()+"/"+suf, ""), suf+" inexistente")
+	}
+	espera(403, pedirOutraEntidade(r, "POST", "/folha/competencias/"+c+"/calcular", ""), "calcular fora escopo")
 }
 
 func TestFecharSemIdentidade(t *testing.T) {

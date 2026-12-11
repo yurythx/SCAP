@@ -10,9 +10,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/rh/application"
 	"github.com/yurythx/scap/internal/modules/rh/domain"
 	"github.com/yurythx/scap/internal/modules/rh/infrastructure"
+	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/database"
 	"github.com/yurythx/scap/internal/platform/database/dbtest"
 	"github.com/yurythx/scap/internal/platform/fuso"
@@ -105,8 +107,15 @@ func (e *env) dependente() domain.Dependente {
 func TestToDaFalhaDoRepositorioPropaga(t *testing.T) {
 	e := novoEnv(t)
 	ctx := context.Background()
+	pg := pagination.New(1, 20, 0)
+	nesta := auth.WithIdentity(ctx, auth.Identity{Scopes: []auth.Scope{{Permissions: []string{"rh:read", "rh:manage"}, EntidadeID: &e.ent}}})
 	type op = func() func(*application.Service) error
 	ops := map[string]op{
+		"CreateDependente escopado": func() func(*application.Service) error {
+			v := e.vinculo()
+			d := domain.Dependente{ServidorPessoaID: v.PessoaID, DependentePessoaID: e.filho(), Parentesco: domain.ParentescoFilho, Inicio: "2026-01-01"}
+			return func(s *application.Service) error { _, err := s.CreateDependente(nesta, d); return err }
+		},
 		"ListCargos": func() func(*application.Service) error {
 			return func(s *application.Service) error { _, err := s.ListCargos(ctx); return err }
 		},
@@ -117,7 +126,10 @@ func TestToDaFalhaDoRepositorioPropaga(t *testing.T) {
 			}
 		},
 		"ListVinculos": func() func(*application.Service) error {
-			return func(s *application.Service) error { _, err := s.ListVinculos(ctx, &e.ent); return err }
+			return func(s *application.Service) error {
+				_, _, err := s.ListVinculos(ctx, domain.FiltroVinculos{EntidadeID: &e.ent}, pg)
+				return err
+			}
 		},
 		"GetVinculo": func() func(*application.Service) error {
 			v := e.vinculo()
@@ -128,7 +140,10 @@ func TestToDaFalhaDoRepositorioPropaga(t *testing.T) {
 			return func(s *application.Service) error { _, err := s.CreateVinculo(ctx, v); return err }
 		},
 		"ListAfastamentos": func() func(*application.Service) error {
-			return func(s *application.Service) error { _, err := s.ListAfastamentos(ctx, nil); return err }
+			return func(s *application.Service) error {
+				_, _, err := s.ListAfastamentos(ctx, domain.FiltroAfastamentos{}, pg)
+				return err
+			}
 		},
 		"SolicitarAfastamento": func() func(*application.Service) error {
 			v := e.vinculo()
@@ -334,5 +349,93 @@ func TestSincronizacaoDiariaAfastamentos(t *testing.T) {
 	defer cancel()
 	if err := s.RunSincronizacaoDiaria(runCtx, 5*time.Millisecond); err != nil {
 		t.Fatalf("RunSincronizacaoDiaria: %v", err)
+	}
+}
+
+func proibido(err error) bool {
+	var ae *apperrors.Error
+	return errors.As(err, &ae) && ae.Status == 403
+}
+
+// TestEscopoEFiltrosDoRH: ADR 013 nas listagens (no banco) e nas mutações de
+// afastamento e dependente; busca por nome/matrícula/CPF e filtros.
+func TestEscopoEFiltrosDoRH(t *testing.T) {
+	e := novoEnv(t)
+	ctx := context.Background()
+	s := e.svc(infrastructure.NewRepository())
+	pg := pagination.New(1, 50, 0)
+	perms := []string{"rh:read", "rh:manage"}
+	outra := dbtest.Entidade(t, e.pool)
+	fora := auth.WithIdentity(ctx, auth.Identity{Scopes: []auth.Scope{{Permissions: perms, EntidadeID: &outra}}})
+	nesta := auth.WithIdentity(ctx, auth.Identity{Scopes: []auth.Scope{{Permissions: perms, EntidadeID: &e.ent}}})
+
+	v := e.vinculo()
+	var nome, doc string
+	if err := e.pool.QueryRow(ctx, `SELECT nome, documento FROM pessoas WHERE id = $1`, v.PessoaID).Scan(&nome, &doc); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{v.Matricula, nome, doc} {
+		l, total, err := s.ListVinculos(nesta, domain.FiltroVinculos{Texto: q, EntidadeID: &e.ent, Situacao: domain.SituacaoAtivo}, pg)
+		if err != nil || len(l) != 1 || total != 1 || l[0].ID != v.ID || l[0].PessoaNome != nome {
+			t.Errorf("busca %q: %+v %d %v", q, l, total, err)
+		}
+	}
+	if l, _, _ := s.ListVinculos(nesta, domain.FiltroVinculos{Texto: v.Matricula, Situacao: domain.SituacaoDesligado}, pg); len(l) != 0 {
+		t.Errorf("filtro de situação: %d", len(l))
+	}
+	if l, total, err := s.ListVinculos(fora, domain.FiltroVinculos{Texto: v.Matricula}, pg); err != nil || len(l) != 0 || total != 0 {
+		t.Errorf("outra entidade vê o vínculo: %d %v", len(l), err)
+	}
+
+	if _, err := s.SolicitarAfastamento(fora, domain.Afastamento{VinculoID: v.ID, Tipo: "outro", Inicio: e.dia(5), Fim: e.dia(6)}); !proibido(err) {
+		t.Errorf("solicitar fora do escopo: %v", err)
+	}
+	a, err := s.SolicitarAfastamento(nesta, domain.Afastamento{VinculoID: v.ID, Tipo: "outro", Inicio: e.dia(5), Fim: e.dia(6)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DecidirAfastamento(fora, a.ID, domain.AfastamentoAprovado, ""); !proibido(err) {
+		t.Errorf("decidir fora do escopo: %v", err)
+	}
+	if _, err := s.DecidirAfastamento(nesta, uuid.New(), domain.AfastamentoAprovado, ""); !errors.Is(err, domain.ErrNaoEncontrado) {
+		t.Errorf("decidir inexistente: %v", err)
+	}
+	if l, total, err := s.ListAfastamentos(nesta, domain.FiltroAfastamentos{VinculoID: &v.ID, Status: domain.AfastamentoSolicitado}, pg); err != nil || len(l) != 1 || total != 1 || l[0].PessoaNome != nome || l[0].VinculoMatricula != v.Matricula {
+		t.Errorf("afastamentos filtrados: %+v %v", l, err)
+	}
+	if l, _, _ := s.ListAfastamentos(nesta, domain.FiltroAfastamentos{VinculoID: &v.ID, Status: domain.AfastamentoAprovado}, pg); len(l) != 0 {
+		t.Errorf("filtro de status: %d", len(l))
+	}
+	if l, _, _ := s.ListAfastamentos(fora, domain.FiltroAfastamentos{VinculoID: &v.ID}, pg); len(l) != 0 {
+		t.Errorf("outra entidade vê o afastamento: %d", len(l))
+	}
+	if _, err := s.DecidirAfastamento(nesta, a.ID, domain.AfastamentoAprovado, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	// Dependentes: o escopo é o de algum vínculo do servidor.
+	novo := domain.Dependente{ServidorPessoaID: v.PessoaID, DependentePessoaID: e.filho(), Parentesco: domain.ParentescoFilho, Inicio: "2026-01-01"}
+	if _, err := s.CreateDependente(fora, novo); !proibido(err) {
+		t.Errorf("dependente fora do escopo: %v", err)
+	}
+	d, err := s.CreateDependente(nesta, novo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ListDependentes(fora, v.PessoaID); !proibido(err) {
+		t.Errorf("listar dependentes fora do escopo: %v", err)
+	}
+	if l, err := s.ListDependentes(nesta, v.PessoaID); err != nil || len(l) != 1 {
+		t.Errorf("listar dependentes: %+v %v", l, err)
+	}
+	if _, err := s.EncerrarDependente(fora, d.ID, "2026-06-30"); !proibido(err) {
+		t.Errorf("encerrar fora do escopo: %v", err)
+	}
+	if _, err := s.EncerrarDependente(nesta, d.ID, "2026-06-30"); err != nil {
+		t.Errorf("encerrar: %v", err)
+	}
+	semVinculo := domain.Dependente{ServidorPessoaID: dbtest.Pessoa(t, e.pool), DependentePessoaID: e.filho(), Parentesco: domain.ParentescoFilho, Inicio: "2026-01-01"}
+	if _, err := s.CreateDependente(nesta, semVinculo); !proibido(err) {
+		t.Errorf("servidor sem vínculo exige escopo global: %v", err)
 	}
 }

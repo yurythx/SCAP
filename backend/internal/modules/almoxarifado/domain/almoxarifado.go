@@ -49,6 +49,8 @@ type Movimentacao struct {
 	UnidadeDestinoID *uuid.UUID `json:"unidade_destino_id,omitempty"`
 	Observacao       string     `json:"observacao,omitempty"`
 	DataMovimento    string     `json:"data_movimento"`
+	ItemCodigo       string     `json:"item_codigo,omitempty"`
+	ItemDescricao    string     `json:"item_descricao,omitempty"`
 	CreatedAt        time.Time  `json:"created_at"`
 }
 
@@ -62,7 +64,34 @@ type EPIEntrega struct {
 	CAValidade    *string   `json:"ca_validade,omitempty"`
 	Tamanho       string    `json:"tamanho,omitempty"`
 	TermoAssinado bool      `json:"termo_assinado"`
+	ItemDescricao string    `json:"item_descricao,omitempty"`
+	PessoaNome    string    `json:"pessoa_nome,omitempty"`
 	CreatedAt     time.Time `json:"created_at"`
+}
+
+// FiltroItens restringe a listagem do catálogo. Texto busca por código,
+// descrição, código de barras ou grupo.
+type FiltroItens struct {
+	Texto        string
+	Categoria    string
+	EhEPI        *bool
+	Ativo        *bool
+	AbaixoMinimo bool
+}
+
+// FiltroMovimentacoes restringe o extrato de movimentações (datas AAAA-MM-DD,
+// inclusive).
+type FiltroMovimentacoes struct {
+	ItemID *uuid.UUID
+	Tipo   string
+	De     string
+	Ate    string
+}
+
+// FiltroEPIEntregas restringe a listagem de entregas de EPI.
+type FiltroEPIEntregas struct {
+	ItemID   *uuid.UUID
+	PessoaID *uuid.UUID
 }
 
 var (

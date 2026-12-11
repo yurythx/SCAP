@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/rh/domain"
 	"github.com/yurythx/scap/internal/platform/database"
 )
@@ -81,10 +82,56 @@ func scanVinculo(row interface{ Scan(...any) error }) (domain.Vinculo, error) {
 	return v, err
 }
 
-func (r *Repository) ListVinculos(ctx context.Context, db database.DBTX, entidadeID *uuid.UUID) ([]domain.Vinculo, error) {
-	rows, err := db.Query(ctx, `SELECT `+vinculoCols+` FROM public.rh_vinculos WHERE ($1::uuid IS NULL OR entidade_id = $1) ORDER BY matricula`, entidadeID)
+// ListVinculos lista os vínculos no escopo da identidade, com busca por nome,
+// matrícula ou CPF do servidor, filtro de situação e entidade, paginado.
+func (r *Repository) ListVinculos(ctx context.Context, db database.DBTX, f domain.FiltroVinculos, p pagination.Params) ([]domain.Vinculo, int64, error) {
+	like, doc := database.PadraoBusca(f.Texto)
+	rows, err := db.Query(ctx, `
+		SELECT v.id, v.pessoa_id, v.entidade_id, v.unidade_id, v.departamento_id, v.cargo_id, v.matricula,
+			v.regime_trabalho, v.regime_previdencia, v.carga_horaria_semanal, v.salario_mensal, v.data_admissao,
+			v.data_desligamento, v.situacao, v.ctps_numero, v.ctps_serie, v.nit_pis, v.created_at, v.updated_at,
+			COALESCE(p.nome, ''), COALESCE(p.documento, ''), count(*) OVER ()
+		FROM public.rh_vinculos v
+		LEFT JOIN public.pessoas p ON p.id = v.pessoa_id
+		WHERE ($1 OR v.entidade_id = ANY($2) OR v.unidade_id = ANY($3))
+		  AND ($4::uuid IS NULL OR v.entidade_id = $4)
+		  AND ($5 = '' OR v.situacao = $5)
+		  AND ($6 = '' OR p.nome ILIKE $6 OR v.matricula ILIKE $6 OR ($7 <> '' AND p.documento = $7))
+		ORDER BY lower(p.nome), v.matricula, v.id
+		LIMIT $8 OFFSET $9`,
+		f.Escopo.Todos, f.Escopo.Entidades, f.Escopo.Unidades, f.EntidadeID, f.Situacao, like, doc, p.Limit(), p.Offset())
 	if err != nil {
-		return nil, wrap("list vinculos", err)
+		return nil, 0, wrap("list vinculos", err)
+	}
+	defer rows.Close()
+	out := []domain.Vinculo{}
+	var total int64
+	for rows.Next() {
+		var v domain.Vinculo
+		var adm time.Time
+		var desl *time.Time
+		if err := rows.Scan(&v.ID, &v.PessoaID, &v.EntidadeID, &v.UnidadeID, &v.DepartamentoID, &v.CargoID, &v.Matricula,
+			&v.RegimeTrabalho, &v.RegimePrevidencia, &v.CargaHorariaSemanal, &v.SalarioMensal, &adm,
+			&desl, &v.Situacao, &v.CTPSNumero, &v.CTPSSerie, &v.NITPIS, &v.CreatedAt, &v.UpdatedAt,
+			&v.PessoaNome, &v.PessoaDocumento, &total); err != nil {
+			return nil, 0, wrap("scan vinculo", err)
+		}
+		v.DataAdmissao = adm.Format("2006-01-02")
+		if desl != nil {
+			d := desl.Format("2006-01-02")
+			v.DataDesligamento = &d
+		}
+		out = append(out, v)
+	}
+	return out, total, wrap("list vinculos", rows.Err())
+}
+
+// ListVinculosDaPessoa devolve todos os vínculos de uma pessoa (o escopo de
+// operações por servidor, como dependentes, é decidido sobre eles).
+func (r *Repository) ListVinculosDaPessoa(ctx context.Context, db database.DBTX, pessoaID uuid.UUID) ([]domain.Vinculo, error) {
+	rows, err := db.Query(ctx, `SELECT `+vinculoCols+` FROM public.rh_vinculos WHERE pessoa_id = $1 ORDER BY data_admissao, id`, pessoaID)
+	if err != nil {
+		return nil, wrap("list vinculos da pessoa", err)
 	}
 	defer rows.Close()
 	out := []domain.Vinculo{}
@@ -95,7 +142,7 @@ func (r *Repository) ListVinculos(ctx context.Context, db database.DBTX, entidad
 		}
 		out = append(out, v)
 	}
-	return out, rows.Err()
+	return out, wrap("list vinculos da pessoa", rows.Err())
 }
 
 func (r *Repository) GetVinculo(ctx context.Context, db database.DBTX, id uuid.UUID) (domain.Vinculo, error) {
@@ -127,23 +174,47 @@ func scanAfastamento(row interface{ Scan(...any) error }) (domain.Afastamento, e
 	return a, err
 }
 
-func (r *Repository) ListAfastamentos(ctx context.Context, db database.DBTX, vinculoID *uuid.UUID) ([]domain.Afastamento, error) {
+// ListAfastamentos lista os afastamentos cujo vínculo está no escopo da
+// identidade, mais recentes primeiro, paginado.
+func (r *Repository) ListAfastamentos(ctx context.Context, db database.DBTX, f domain.FiltroAfastamentos, p pagination.Params) ([]domain.Afastamento, int64, error) {
 	rows, err := db.Query(ctx, `
-		SELECT id, vinculo_id, tipo, inicio, fim, status, observacao, fluxo_instancia_id, created_at, updated_at
-		FROM public.rh_afastamentos WHERE ($1::uuid IS NULL OR vinculo_id = $1) ORDER BY inicio DESC`, vinculoID)
+		SELECT a.id, a.vinculo_id, a.tipo, a.inicio, a.fim, a.status, a.observacao, a.fluxo_instancia_id, a.created_at, a.updated_at,
+			v.matricula, COALESCE(p.nome, ''), count(*) OVER ()
+		FROM public.rh_afastamentos a
+		JOIN public.rh_vinculos v ON v.id = a.vinculo_id
+		LEFT JOIN public.pessoas p ON p.id = v.pessoa_id
+		WHERE ($1 OR v.entidade_id = ANY($2) OR v.unidade_id = ANY($3))
+		  AND ($4::uuid IS NULL OR a.vinculo_id = $4)
+		  AND ($5 = '' OR a.status = $5)
+		ORDER BY a.inicio DESC, a.id
+		LIMIT $6 OFFSET $7`,
+		f.Escopo.Todos, f.Escopo.Entidades, f.Escopo.Unidades, f.VinculoID, f.Status, p.Limit(), p.Offset())
 	if err != nil {
-		return nil, wrap("list afastamentos", err)
+		return nil, 0, wrap("list afastamentos", err)
 	}
 	defer rows.Close()
 	out := []domain.Afastamento{}
+	var total int64
 	for rows.Next() {
-		a, err := scanAfastamento(rows)
-		if err != nil {
-			return nil, wrap("scan afastamento", err)
+		var a domain.Afastamento
+		var ini, fim time.Time
+		if err := rows.Scan(&a.ID, &a.VinculoID, &a.Tipo, &ini, &fim, &a.Status, &a.Observacao, &a.FluxoInstanciaID, &a.CreatedAt, &a.UpdatedAt,
+			&a.VinculoMatricula, &a.PessoaNome, &total); err != nil {
+			return nil, 0, wrap("scan afastamento", err)
 		}
+		a.Inicio = ini.Format("2006-01-02")
+		a.Fim = fim.Format("2006-01-02")
 		out = append(out, a)
 	}
-	return out, rows.Err()
+	return out, total, wrap("list afastamentos", rows.Err())
+}
+
+// GetAfastamento lê um afastamento pelo id.
+func (r *Repository) GetAfastamento(ctx context.Context, db database.DBTX, id uuid.UUID) (domain.Afastamento, error) {
+	a, err := scanAfastamento(db.QueryRow(ctx, `
+		SELECT id, vinculo_id, tipo, inicio, fim, status, observacao, fluxo_instancia_id, created_at, updated_at
+		FROM public.rh_afastamentos WHERE id = $1`, id))
+	return a, wrap("get afastamento", err)
 }
 
 func (r *Repository) CreateAfastamento(ctx context.Context, db database.DBTX, a domain.Afastamento) (domain.Afastamento, error) {

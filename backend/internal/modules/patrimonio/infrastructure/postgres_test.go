@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/patrimonio/domain"
 	"github.com/yurythx/scap/internal/modules/patrimonio/infrastructure"
 	"github.com/yurythx/scap/internal/platform/database"
@@ -21,9 +22,10 @@ func TestFalhasDoBanco(t *testing.T) {
 		erros := map[string]error{}
 		_, erros["CreateBem"] = r.CreateBem(ctx, db, domain.Bem{})
 		_, erros["GetBem"] = r.GetBem(ctx, db, id, true)
-		_, erros["ListBens"] = r.ListBens(ctx, db)
+		_, _, erros["ListBens"] = r.ListBens(ctx, db, domain.FiltroBens{}, pagination.New(1, 10, 0))
 		_, erros["CreateMovimentacao"] = r.CreateMovimentacao(ctx, db, domain.Movimentacao{})
-		_, erros["ListMovimentacoes"] = r.ListMovimentacoes(ctx, db, &id)
+		_, _, erros["ListMovimentacoes"] = r.ListMovimentacoes(ctx, db, domain.FiltroMovimentacoes{BemID: &id}, pagination.New(1, 10, 0))
+		_, erros["UnidadeDaEntidade"] = r.UnidadeDaEntidade(ctx, db, id, id)
 		_, erros["DepreciacaoNoMes"] = r.DepreciacaoNoMes(ctx, db, id, "2026-01-01")
 		if nome == "fail" {
 			erros["UpdateBemEstado"] = r.UpdateBemEstado(ctx, db, domain.Bem{})

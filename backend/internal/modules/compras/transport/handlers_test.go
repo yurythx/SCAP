@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/compras"
 	"github.com/yurythx/scap/internal/modules/compras/application"
 	"github.com/yurythx/scap/internal/modules/compras/domain"
@@ -31,17 +32,20 @@ var errFora = errors.New("banco fora")
 
 type quebrado struct{ *infrastructure.Repository }
 
-func (quebrado) ListRequisicoes(context.Context, database.DBTX) ([]domain.Requisicao, error) {
-	return nil, errFora
+// global é a concessão sem escopo (ADR 013) das identidades de teste.
+var global = []auth.Scope{{Permissions: []string{"*"}}}
+
+func (quebrado) ListRequisicoes(context.Context, database.DBTX, domain.FiltroRequisicoes, pagination.Params) ([]domain.Requisicao, int64, error) {
+	return nil, 0, errFora
 }
-func (quebrado) ListCotacoes(context.Context, database.DBTX, *uuid.UUID) ([]domain.Cotacao, error) {
-	return nil, errFora
+func (quebrado) ListCotacoes(context.Context, database.DBTX, domain.FiltroCompras, pagination.Params) ([]domain.Cotacao, int64, error) {
+	return nil, 0, errFora
 }
-func (quebrado) ListOrdens(context.Context, database.DBTX) ([]domain.OrdemFornecimento, error) {
-	return nil, errFora
+func (quebrado) ListOrdens(context.Context, database.DBTX, domain.FiltroCompras, pagination.Params) ([]domain.OrdemFornecimento, int64, error) {
+	return nil, 0, errFora
 }
-func (quebrado) ListMedicoes(context.Context, database.DBTX, *uuid.UUID) ([]domain.Medicao, error) {
-	return nil, errFora
+func (quebrado) ListMedicoes(context.Context, database.DBTX, domain.FiltroCompras, pagination.Params) ([]domain.Medicao, int64, error) {
+	return nil, 0, errFora
 }
 
 func roteador(svc *application.Service) http.Handler {
@@ -121,7 +125,7 @@ func TestRotas(t *testing.T) {
 	espera(403, pedir(r, "POST", "/compras/requisicoes/"+idDe(t, propria)+"/decidir", `{"status":"aprovada"}`), "segregação")
 	espera(404, pedir(r, "POST", "/compras/requisicoes/"+uuid.NewString()+"/decidir", `{"status":"aprovada"}`), "decidir inexistente")
 
-	outro := auth.WithIdentity(context.Background(), auth.Identity{Subject: "o", UserID: uuid.New()})
+	outro := auth.WithIdentity(context.Background(), auth.Identity{Subject: "o", UserID: uuid.New(), Scopes: global})
 	req, err := svc.CriarRequisicao(outro, domain.Requisicao{EntidadeID: uuid.MustParse(ent), PerfilContratacao: "privado", Objeto: "x", ValorEstimado: 100})
 	if err != nil {
 		t.Fatal(err)
@@ -146,6 +150,19 @@ func TestRotas(t *testing.T) {
 	}
 	espera(200, pedir(r, "POST", "/compras/medicoes/"+medOutro.ID.String()+"/atestar", `{"status":"aprovada"}`), "atestar medição")
 	espera(409, pedir(r, "POST", "/compras/medicoes", `{"ordem_id":"`+ordID+`","data_medicao":"2026-01-10","valor_medido":1}`), "medição em ordem concluída")
+	for _, u := range []string{
+		"/compras/requisicoes?status=aprovada&q=x&entidade_id=" + uuid.NewString() + "&page_size=5",
+		"/compras/cotacoes?requisicao_id=" + req.ID.String(), "/compras/ordens?status=concluida&requisicao_id=" + req.ID.String(),
+		"/compras/medicoes?status=aprovada&ordem_id=" + ordID,
+	} {
+		espera(200, pedir(r, "GET", u, ""), u)
+	}
+	for _, u := range []string{
+		"/compras/requisicoes?status=x", "/compras/requisicoes?entidade_id=x", "/compras/cotacoes?requisicao_id=x",
+		"/compras/ordens?status=x", "/compras/medicoes?ordem_id=x", "/compras/medicoes?status=emitida",
+	} {
+		espera(422, pedir(r, "GET", u, ""), u)
+	}
 }
 
 func TestModulo(t *testing.T) {

@@ -3,12 +3,14 @@ package application
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/oficina/domain"
 	"github.com/yurythx/scap/internal/platform/audit"
 	"github.com/yurythx/scap/internal/platform/database"
@@ -40,8 +42,8 @@ func MapError(err error) error {
 	}
 }
 
-func (s *Service) ListOS(ctx context.Context) ([]domain.OrdemServico, error) {
-	return s.repo.ListOS(ctx, s.pool)
+func (s *Service) ListOS(ctx context.Context, f domain.FiltroOS, p pagination.Params) ([]domain.OrdemServico, int64, error) {
+	return s.repo.ListOS(ctx, s.pool, f, p)
 }
 
 func (s *Service) AbrirOS(ctx context.Context, os domain.OrdemServico) (domain.OrdemServico, error) {
@@ -50,7 +52,13 @@ func (s *Service) AbrirOS(ctx context.Context, os domain.OrdemServico) (domain.O
 	}
 	var out domain.OrdemServico
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
-		var err error
+		sit, err := s.repo.SituacaoVeiculo(ctx, tx, os.VeiculoID)
+		if err != nil {
+			return err
+		}
+		if sit == "baixado" {
+			return fmt.Errorf("%w: veículo baixado não recebe ordem de serviço", domain.ErrInvalid)
+		}
 		out, err = s.repo.CreateOS(ctx, tx, os)
 		if err != nil {
 			return err
@@ -118,8 +126,8 @@ func (s *Service) ConcluirOS(ctx context.Context, id uuid.UUID) (domain.OrdemSer
 	return out, err
 }
 
-func (s *Service) ListPneus(ctx context.Context) ([]domain.Pneu, error) {
-	return s.repo.ListPneus(ctx, s.pool)
+func (s *Service) ListPneus(ctx context.Context, f domain.FiltroPneus, p pagination.Params) ([]domain.Pneu, int64, error) {
+	return s.repo.ListPneus(ctx, s.pool, f, p)
 }
 
 func (s *Service) CadastrarPneu(ctx context.Context, p domain.Pneu) (domain.Pneu, error) {

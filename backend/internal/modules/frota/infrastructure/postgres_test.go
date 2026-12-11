@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/frota/domain"
 	"github.com/yurythx/scap/internal/modules/frota/infrastructure"
 	"github.com/yurythx/scap/internal/platform/database"
@@ -26,19 +27,19 @@ func TestFalhasDoBanco(t *testing.T) {
 	for nome, db := range map[string]database.DBTX{"fail": dbtest.Fail{}, "scan": dbtest.ScanFail{}, "rows": dbtest.RowsErr{}} {
 		erros := map[string]error{}
 		_, erros["CreateVeiculo"] = r.CreateVeiculo(ctx, db, domain.Veiculo{})
-		_, erros["ListVeiculos"] = r.ListVeiculos(ctx, db)
+		_, _, erros["ListVeiculos"] = r.ListVeiculos(ctx, db, domain.FiltroVeiculos{}, pagination.New(1, 10, 0))
 		_, erros["CreateMotorista"] = r.CreateMotorista(ctx, db, domain.Motorista{})
-		_, erros["ListMotoristas"] = r.ListMotoristas(ctx, db)
+		_, _, erros["ListMotoristas"] = r.ListMotoristas(ctx, db, "", pagination.New(1, 10, 0))
 		_, erros["GetVeiculoForUpdate"] = r.GetVeiculoForUpdate(ctx, db, id)
 		_, erros["GetMotorista"] = r.GetMotorista(ctx, db, id)
 		_, erros["CreateAbastecimento"] = r.CreateAbastecimento(ctx, db, domain.Abastecimento{})
-		_, erros["ListAbastecimentos"] = r.ListAbastecimentos(ctx, db, &id)
+		_, _, erros["ListAbastecimentos"] = r.ListAbastecimentos(ctx, db, domain.FiltroRegistros{VeiculoID: &id}, pagination.New(1, 10, 0))
 		_, erros["CreateMulta"] = r.CreateMulta(ctx, db, domain.Multa{})
-		_, erros["ListMultas"] = r.ListMultas(ctx, db, &id)
+		_, _, erros["ListMultas"] = r.ListMultas(ctx, db, domain.FiltroRegistros{VeiculoID: &id}, pagination.New(1, 10, 0))
 		_, erros["CreateTaxa"] = r.CreateTaxa(ctx, db, domain.Taxa{})
-		_, erros["ListTaxas"] = r.ListTaxas(ctx, db, &id)
+		_, _, erros["ListTaxas"] = r.ListTaxas(ctx, db, domain.FiltroRegistros{VeiculoID: &id}, pagination.New(1, 10, 0))
 		_, erros["CreateDiario"] = r.CreateDiario(ctx, db, domain.DiarioBordo{})
-		_, erros["ListDiarios"] = r.ListDiarios(ctx, db, &id)
+		_, _, erros["ListDiarios"] = r.ListDiarios(ctx, db, domain.FiltroRegistros{VeiculoID: &id}, pagination.New(1, 10, 0))
 		for op, err := range erros {
 			if err == nil {
 				t.Errorf("%s/%s: erro engolido", nome, op)

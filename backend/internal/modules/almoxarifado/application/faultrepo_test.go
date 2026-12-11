@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/almoxarifado/domain"
 	"github.com/yurythx/scap/internal/platform/database"
 )
@@ -84,13 +85,14 @@ func (fr *faultRepo) UpdateSaldoCusto(ctx context.Context, db database.DBTX, id 
 	return fr.inner.UpdateSaldoCusto(ctx, db, id, saldo, custoMedio)
 }
 
-func (fr *faultRepo) ListItens(ctx context.Context, db database.DBTX) ([]domain.Item, error) {
+func (fr *faultRepo) ListItens(ctx context.Context, db database.DBTX, f domain.FiltroItens, p pagination.Params) ([]domain.Item, int64, error) {
 	if err := fr.hook("ListItens"); err != nil {
 		var z0 []domain.Item
-		return z0, err
+		var z1 int64
+		return z0, z1, err
 	}
 	defer fr.post(ctx, db)
-	return fr.inner.ListItens(ctx, db)
+	return fr.inner.ListItens(ctx, db, f, p)
 }
 
 func (fr *faultRepo) CreateMovimentacao(ctx context.Context, db database.DBTX, m domain.Movimentacao) (domain.Movimentacao, error) {
@@ -102,13 +104,14 @@ func (fr *faultRepo) CreateMovimentacao(ctx context.Context, db database.DBTX, m
 	return fr.inner.CreateMovimentacao(ctx, db, m)
 }
 
-func (fr *faultRepo) ListMovimentacoes(ctx context.Context, db database.DBTX, itemID *uuid.UUID) ([]domain.Movimentacao, error) {
+func (fr *faultRepo) ListMovimentacoes(ctx context.Context, db database.DBTX, f domain.FiltroMovimentacoes, p pagination.Params) ([]domain.Movimentacao, int64, error) {
 	if err := fr.hook("ListMovimentacoes"); err != nil {
 		var z0 []domain.Movimentacao
-		return z0, err
+		var z1 int64
+		return z0, z1, err
 	}
 	defer fr.post(ctx, db)
-	return fr.inner.ListMovimentacoes(ctx, db, itemID)
+	return fr.inner.ListMovimentacoes(ctx, db, f, p)
 }
 
 func (fr *faultRepo) CreateEPIEntrega(ctx context.Context, db database.DBTX, e domain.EPIEntrega) (domain.EPIEntrega, error) {
@@ -120,11 +123,12 @@ func (fr *faultRepo) CreateEPIEntrega(ctx context.Context, db database.DBTX, e d
 	return fr.inner.CreateEPIEntrega(ctx, db, e)
 }
 
-func (fr *faultRepo) ListEPIEntregas(ctx context.Context, db database.DBTX) ([]domain.EPIEntrega, error) {
+func (fr *faultRepo) ListEPIEntregas(ctx context.Context, db database.DBTX, f domain.FiltroEPIEntregas, p pagination.Params) ([]domain.EPIEntrega, int64, error) {
 	if err := fr.hook("ListEPIEntregas"); err != nil {
 		var z0 []domain.EPIEntrega
-		return z0, err
+		var z1 int64
+		return z0, z1, err
 	}
 	defer fr.post(ctx, db)
-	return fr.inner.ListEPIEntregas(ctx, db)
+	return fr.inner.ListEPIEntregas(ctx, db, f, p)
 }

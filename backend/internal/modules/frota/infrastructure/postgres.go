@@ -8,8 +8,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/frota/domain"
 	"github.com/yurythx/scap/internal/platform/database"
+	"github.com/yurythx/scap/internal/platform/fuso"
 )
 
 type Repository struct{}
@@ -47,23 +49,33 @@ func (r *Repository) CreateVeiculo(ctx context.Context, db database.DBTX, v doma
 	return v, mapErr(err)
 }
 
-func (r *Repository) ListVeiculos(ctx context.Context, db database.DBTX) ([]domain.Veiculo, error) {
+func (r *Repository) ListVeiculos(ctx context.Context, db database.DBTX, f domain.FiltroVeiculos, p pagination.Params) ([]domain.Veiculo, int64, error) {
+	like, _ := database.PadraoBusca(f.Texto)
+	placa := database.PlacaBusca(f.Texto)
 	rows, err := db.Query(ctx, `
-		SELECT id, entidade_id, codigo_frota, placa, tipo, marca_modelo, ano_fabricacao, medidor_tipo, medidor_atual, situacao, created_at, updated_at
-		FROM frota_veiculos ORDER BY codigo_frota LIMIT 300`)
+		SELECT id, entidade_id, codigo_frota, placa, tipo, marca_modelo, ano_fabricacao, medidor_tipo, medidor_atual, situacao, created_at, updated_at, count(*) OVER ()
+		FROM frota_veiculos
+		WHERE ($1 OR entidade_id = ANY($2))
+		  AND ($3 = '' OR codigo_frota ILIKE $3 OR marca_modelo ILIKE $3 OR ($4 <> '' AND upper(regexp_replace(placa, '[^A-Za-z0-9]', '', 'g')) LIKE $4))
+		  AND ($5 = '' OR situacao = $5)
+		  AND ($6 = '' OR tipo = $6)
+		  AND ($7::uuid IS NULL OR entidade_id = $7)
+		ORDER BY codigo_frota, id
+		LIMIT $8 OFFSET $9`, f.Escopo.Todos, f.Escopo.Entidades, like, placa, f.Situacao, f.Tipo, f.EntidadeID, p.Limit(), p.Offset())
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, 0, mapErr(err)
 	}
 	defer rows.Close()
 	out := []domain.Veiculo{}
+	var total int64
 	for rows.Next() {
 		var v domain.Veiculo
-		if err := rows.Scan(&v.ID, &v.EntidadeID, &v.CodigoFrota, &v.Placa, &v.Tipo, &v.MarcaModelo, &v.AnoFabricacao, &v.MedidorTipo, &v.MedidorAtual, &v.Situacao, &v.CreatedAt, &v.UpdatedAt); err != nil {
-			return nil, mapErr(err)
+		if err := rows.Scan(&v.ID, &v.EntidadeID, &v.CodigoFrota, &v.Placa, &v.Tipo, &v.MarcaModelo, &v.AnoFabricacao, &v.MedidorTipo, &v.MedidorAtual, &v.Situacao, &v.CreatedAt, &v.UpdatedAt, &total); err != nil {
+			return nil, 0, mapErr(err)
 		}
 		out = append(out, v)
 	}
-	return out, mapErr(rows.Err())
+	return out, total, mapErr(rows.Err())
 }
 
 func (r *Repository) CreateMotorista(ctx context.Context, db database.DBTX, m domain.Motorista) (domain.Motorista, error) {
@@ -76,23 +88,30 @@ func (r *Repository) CreateMotorista(ctx context.Context, db database.DBTX, m do
 	return m, mapErr(err)
 }
 
-func (r *Repository) ListMotoristas(ctx context.Context, db database.DBTX) ([]domain.Motorista, error) {
+func (r *Repository) ListMotoristas(ctx context.Context, db database.DBTX, texto string, p pagination.Params) ([]domain.Motorista, int64, error) {
+	like, doc := database.PadraoBusca(texto)
 	rows, err := db.Query(ctx, `
-		SELECT id, pessoa_id, cnh_numero, cnh_categoria, to_char(cnh_validade, 'YYYY-MM-DD'), ativo, created_at
-		FROM frota_motoristas ORDER BY created_at DESC LIMIT 200`)
+		SELECT m.id, m.pessoa_id, m.cnh_numero, m.cnh_categoria, to_char(m.cnh_validade, 'YYYY-MM-DD'), m.ativo,
+			COALESCE(p.nome, ''), COALESCE(p.documento, ''), m.created_at, count(*) OVER ()
+		FROM frota_motoristas m
+		LEFT JOIN pessoas p ON p.id = m.pessoa_id
+		WHERE ($1 = '' OR p.nome ILIKE $1 OR m.cnh_numero ILIKE $1 OR ($2 <> '' AND p.documento = $2))
+		ORDER BY m.ativo DESC, lower(p.nome), m.id
+		LIMIT $3 OFFSET $4`, like, doc, p.Limit(), p.Offset())
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, 0, mapErr(err)
 	}
 	defer rows.Close()
 	out := []domain.Motorista{}
+	var total int64
 	for rows.Next() {
 		var m domain.Motorista
-		if err := rows.Scan(&m.ID, &m.PessoaID, &m.CNHNumero, &m.CNHCategoria, &m.CNHValidade, &m.Ativo, &m.CreatedAt); err != nil {
-			return nil, mapErr(err)
+		if err := rows.Scan(&m.ID, &m.PessoaID, &m.CNHNumero, &m.CNHCategoria, &m.CNHValidade, &m.Ativo, &m.PessoaNome, &m.PessoaDocumento, &m.CreatedAt, &total); err != nil {
+			return nil, 0, mapErr(err)
 		}
 		out = append(out, m)
 	}
-	return out, mapErr(rows.Err())
+	return out, total, mapErr(rows.Err())
 }
 
 func (r *Repository) GetVeiculoForUpdate(ctx context.Context, db database.DBTX, id uuid.UUID) (domain.Veiculo, error) {
@@ -129,25 +148,35 @@ func (r *Repository) CreateAbastecimento(ctx context.Context, db database.DBTX, 
 	return a, mapErr(err)
 }
 
-func (r *Repository) ListAbastecimentos(ctx context.Context, db database.DBTX, veiculoID *uuid.UUID) ([]domain.Abastecimento, error) {
+func (r *Repository) ListAbastecimentos(ctx context.Context, db database.DBTX, f domain.FiltroRegistros, p pagination.Params) ([]domain.Abastecimento, int64, error) {
 	rows, err := db.Query(ctx, `
-		SELECT id, veiculo_id, motorista_id, data_hora, combustivel, litros, valor_total, medidor_leitura, created_at
-		FROM frota_abastecimentos
-		WHERE ($1::uuid IS NULL OR veiculo_id = $1)
-		ORDER BY data_hora DESC LIMIT 200`, veiculoID)
+		SELECT x.id, x.veiculo_id, x.motorista_id, x.data_hora, x.combustivel, x.litros, x.valor_total, x.medidor_leitura,
+			COALESCE(v.placa, ''), v.codigo_frota, COALESCE(pm.nome, ''), x.created_at, count(*) OVER ()
+		FROM frota_abastecimentos x
+		JOIN frota_veiculos v ON v.id = x.veiculo_id
+		LEFT JOIN frota_motoristas mo ON mo.id = x.motorista_id
+		LEFT JOIN pessoas pm ON pm.id = mo.pessoa_id
+		WHERE ($1 OR v.entidade_id = ANY($2))
+		  AND ($3::uuid IS NULL OR x.veiculo_id = $3)
+		  AND ($4 = '' OR (x.data_hora AT TIME ZONE $6)::date >= $4::date)
+		  AND ($5 = '' OR (x.data_hora AT TIME ZONE $6)::date <= $5::date)
+		ORDER BY x.data_hora DESC, x.id
+		LIMIT $7 OFFSET $8`, f.Escopo.Todos, f.Escopo.Entidades, f.VeiculoID, f.De, f.Ate, fuso.Nome(), p.Limit(), p.Offset())
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, 0, mapErr(err)
 	}
 	defer rows.Close()
 	out := []domain.Abastecimento{}
+	var total int64
 	for rows.Next() {
 		var a domain.Abastecimento
-		if err := rows.Scan(&a.ID, &a.VeiculoID, &a.MotoristaID, &a.DataHora, &a.Combustivel, &a.Litros, &a.ValorTotal, &a.MedidorLeitura, &a.CreatedAt); err != nil {
-			return nil, mapErr(err)
+		if err := rows.Scan(&a.ID, &a.VeiculoID, &a.MotoristaID, &a.DataHora, &a.Combustivel, &a.Litros, &a.ValorTotal, &a.MedidorLeitura,
+			&a.VeiculoPlaca, &a.VeiculoCodigo, &a.MotoristaNome, &a.CreatedAt, &total); err != nil {
+			return nil, 0, mapErr(err)
 		}
 		out = append(out, a)
 	}
-	return out, mapErr(rows.Err())
+	return out, total, mapErr(rows.Err())
 }
 
 func (r *Repository) CreateMulta(ctx context.Context, db database.DBTX, m domain.Multa) (domain.Multa, error) {
@@ -160,25 +189,36 @@ func (r *Repository) CreateMulta(ctx context.Context, db database.DBTX, m domain
 	return m, mapErr(err)
 }
 
-func (r *Repository) ListMultas(ctx context.Context, db database.DBTX, veiculoID *uuid.UUID) ([]domain.Multa, error) {
+func (r *Repository) ListMultas(ctx context.Context, db database.DBTX, f domain.FiltroRegistros, p pagination.Params) ([]domain.Multa, int64, error) {
 	rows, err := db.Query(ctx, `
-		SELECT id, veiculo_id, motorista_id, auto_infracao, to_char(data_infracao, 'YYYY-MM-DD'), to_char(vencimento, 'YYYY-MM-DD'), descricao, local_infracao, pontos, valor, status, created_at
-		FROM frota_multas
-		WHERE ($1::uuid IS NULL OR veiculo_id = $1)
-		ORDER BY data_infracao DESC LIMIT 200`, veiculoID)
+		SELECT x.id, x.veiculo_id, x.motorista_id, x.auto_infracao, to_char(x.data_infracao, 'YYYY-MM-DD'), to_char(x.vencimento, 'YYYY-MM-DD'), x.descricao, x.local_infracao, x.pontos, x.valor, x.status,
+			COALESCE(v.placa, ''), v.codigo_frota, COALESCE(pm.nome, ''), x.created_at, count(*) OVER ()
+		FROM frota_multas x
+		JOIN frota_veiculos v ON v.id = x.veiculo_id
+		LEFT JOIN frota_motoristas mo ON mo.id = x.motorista_id
+		LEFT JOIN pessoas pm ON pm.id = mo.pessoa_id
+		WHERE ($1 OR v.entidade_id = ANY($2))
+		  AND ($3::uuid IS NULL OR x.veiculo_id = $3)
+		  AND ($4 = '' OR x.data_infracao >= $4::date)
+		  AND ($5 = '' OR x.data_infracao <= $5::date)
+		  AND ($6 = '' OR x.status = $6)
+		ORDER BY x.data_infracao DESC, x.id
+		LIMIT $7 OFFSET $8`, f.Escopo.Todos, f.Escopo.Entidades, f.VeiculoID, f.De, f.Ate, f.Status, p.Limit(), p.Offset())
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, 0, mapErr(err)
 	}
 	defer rows.Close()
 	out := []domain.Multa{}
+	var total int64
 	for rows.Next() {
 		var m domain.Multa
-		if err := rows.Scan(&m.ID, &m.VeiculoID, &m.MotoristaID, &m.AutoInfracao, &m.DataInfracao, &m.Vencimento, &m.Descricao, &m.LocalInfracao, &m.Pontos, &m.Valor, &m.Status, &m.CreatedAt); err != nil {
-			return nil, mapErr(err)
+		if err := rows.Scan(&m.ID, &m.VeiculoID, &m.MotoristaID, &m.AutoInfracao, &m.DataInfracao, &m.Vencimento, &m.Descricao, &m.LocalInfracao, &m.Pontos, &m.Valor, &m.Status,
+			&m.VeiculoPlaca, &m.VeiculoCodigo, &m.MotoristaNome, &m.CreatedAt, &total); err != nil {
+			return nil, 0, mapErr(err)
 		}
 		out = append(out, m)
 	}
-	return out, mapErr(rows.Err())
+	return out, total, mapErr(rows.Err())
 }
 
 func (r *Repository) CreateTaxa(ctx context.Context, db database.DBTX, t domain.Taxa) (domain.Taxa, error) {
@@ -191,25 +231,34 @@ func (r *Repository) CreateTaxa(ctx context.Context, db database.DBTX, t domain.
 	return t, mapErr(err)
 }
 
-func (r *Repository) ListTaxas(ctx context.Context, db database.DBTX, veiculoID *uuid.UUID) ([]domain.Taxa, error) {
+func (r *Repository) ListTaxas(ctx context.Context, db database.DBTX, f domain.FiltroRegistros, p pagination.Params) ([]domain.Taxa, int64, error) {
 	rows, err := db.Query(ctx, `
-		SELECT id, veiculo_id, tipo, exercicio, to_char(vencimento, 'YYYY-MM-DD'), valor, status, observacao, created_at
-		FROM frota_taxas
-		WHERE ($1::uuid IS NULL OR veiculo_id = $1)
-		ORDER BY vencimento DESC LIMIT 200`, veiculoID)
+		SELECT x.id, x.veiculo_id, x.tipo, x.exercicio, to_char(x.vencimento, 'YYYY-MM-DD'), x.valor, x.status, x.observacao,
+			COALESCE(v.placa, ''), v.codigo_frota, x.created_at, count(*) OVER ()
+		FROM frota_taxas x
+		JOIN frota_veiculos v ON v.id = x.veiculo_id
+		WHERE ($1 OR v.entidade_id = ANY($2))
+		  AND ($3::uuid IS NULL OR x.veiculo_id = $3)
+		  AND ($4 = '' OR x.vencimento >= $4::date)
+		  AND ($5 = '' OR x.vencimento <= $5::date)
+		  AND ($6 = '' OR x.status = $6)
+		ORDER BY x.vencimento DESC, x.id
+		LIMIT $7 OFFSET $8`, f.Escopo.Todos, f.Escopo.Entidades, f.VeiculoID, f.De, f.Ate, f.Status, p.Limit(), p.Offset())
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, 0, mapErr(err)
 	}
 	defer rows.Close()
 	out := []domain.Taxa{}
+	var total int64
 	for rows.Next() {
 		var t domain.Taxa
-		if err := rows.Scan(&t.ID, &t.VeiculoID, &t.Tipo, &t.Exercicio, &t.Vencimento, &t.Valor, &t.Status, &t.Observacao, &t.CreatedAt); err != nil {
-			return nil, mapErr(err)
+		if err := rows.Scan(&t.ID, &t.VeiculoID, &t.Tipo, &t.Exercicio, &t.Vencimento, &t.Valor, &t.Status, &t.Observacao,
+			&t.VeiculoPlaca, &t.VeiculoCodigo, &t.CreatedAt, &total); err != nil {
+			return nil, 0, mapErr(err)
 		}
 		out = append(out, t)
 	}
-	return out, mapErr(rows.Err())
+	return out, total, mapErr(rows.Err())
 }
 
 func (r *Repository) CreateDiario(ctx context.Context, db database.DBTX, d domain.DiarioBordo) (domain.DiarioBordo, error) {
@@ -230,23 +279,33 @@ func (r *Repository) CreateDiario(ctx context.Context, db database.DBTX, d domai
 	return d, mapErr(err)
 }
 
-func (r *Repository) ListDiarios(ctx context.Context, db database.DBTX, veiculoID *uuid.UUID) ([]domain.DiarioBordo, error) {
+func (r *Repository) ListDiarios(ctx context.Context, db database.DBTX, f domain.FiltroRegistros, p pagination.Params) ([]domain.DiarioBordo, int64, error) {
 	rows, err := db.Query(ctx, `
-		SELECT id, veiculo_id, motorista_id, saida_em, chegada_em, medidor_inicial, medidor_final, origem, destino, observacao, created_at
-		FROM frota_diarios
-		WHERE ($1::uuid IS NULL OR veiculo_id = $1)
-		ORDER BY saida_em DESC LIMIT 200`, veiculoID)
+		SELECT x.id, x.veiculo_id, x.motorista_id, x.saida_em, x.chegada_em, x.medidor_inicial, x.medidor_final, x.origem, x.destino, x.observacao,
+			COALESCE(v.placa, ''), v.codigo_frota, COALESCE(pm.nome, ''), x.created_at, count(*) OVER ()
+		FROM frota_diarios x
+		JOIN frota_veiculos v ON v.id = x.veiculo_id
+		LEFT JOIN frota_motoristas mo ON mo.id = x.motorista_id
+		LEFT JOIN pessoas pm ON pm.id = mo.pessoa_id
+		WHERE ($1 OR v.entidade_id = ANY($2))
+		  AND ($3::uuid IS NULL OR x.veiculo_id = $3)
+		  AND ($4 = '' OR (x.saida_em AT TIME ZONE $6)::date >= $4::date)
+		  AND ($5 = '' OR (x.saida_em AT TIME ZONE $6)::date <= $5::date)
+		ORDER BY x.saida_em DESC, x.id
+		LIMIT $7 OFFSET $8`, f.Escopo.Todos, f.Escopo.Entidades, f.VeiculoID, f.De, f.Ate, fuso.Nome(), p.Limit(), p.Offset())
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, 0, mapErr(err)
 	}
 	defer rows.Close()
 	out := []domain.DiarioBordo{}
+	var total int64
 	for rows.Next() {
 		var d domain.DiarioBordo
-		if err := rows.Scan(&d.ID, &d.VeiculoID, &d.MotoristaID, &d.SaidaEm, &d.ChegadaEm, &d.MedidorInicial, &d.MedidorFinal, &d.Origem, &d.Destino, &d.Observacao, &d.CreatedAt); err != nil {
-			return nil, mapErr(err)
+		if err := rows.Scan(&d.ID, &d.VeiculoID, &d.MotoristaID, &d.SaidaEm, &d.ChegadaEm, &d.MedidorInicial, &d.MedidorFinal, &d.Origem, &d.Destino, &d.Observacao,
+			&d.VeiculoPlaca, &d.VeiculoCodigo, &d.MotoristaNome, &d.CreatedAt, &total); err != nil {
+			return nil, 0, mapErr(err)
 		}
 		out = append(out, d)
 	}
-	return out, mapErr(rows.Err())
+	return out, total, mapErr(rows.Err())
 }

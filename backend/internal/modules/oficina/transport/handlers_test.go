@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/oficina"
 	"github.com/yurythx/scap/internal/modules/oficina/application"
 	"github.com/yurythx/scap/internal/modules/oficina/domain"
@@ -31,10 +32,12 @@ var errFora = errors.New("banco fora")
 
 type quebrado struct{ *infrastructure.Repository }
 
-func (quebrado) ListOS(context.Context, database.DBTX) ([]domain.OrdemServico, error) {
-	return nil, errFora
+func (quebrado) ListOS(context.Context, database.DBTX, domain.FiltroOS, pagination.Params) ([]domain.OrdemServico, int64, error) {
+	return nil, 0, errFora
 }
-func (quebrado) ListPneus(context.Context, database.DBTX) ([]domain.Pneu, error) { return nil, errFora }
+func (quebrado) ListPneus(context.Context, database.DBTX, domain.FiltroPneus, pagination.Params) ([]domain.Pneu, int64, error) {
+	return nil, 0, errFora
+}
 
 func roteador(svc *application.Service) http.Handler {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -73,7 +76,12 @@ func TestRotas(t *testing.T) {
 		espera(500, pedir(fora, "GET", p, ""), p+" fora")
 		espera(400, pedir(r, "POST", p, "{"), p+" json")
 	}
-	espera(422, pedir(r, "POST", "/oficina/os", `{"veiculo_id":"`+uuid.NewString()+`","numero":"1","descricao_problema":"x"}`), "OS sem veículo")
+	espera(404, pedir(r, "POST", "/oficina/os", `{"veiculo_id":"`+uuid.NewString()+`","numero":"1","descricao_problema":"x"}`), "OS sem veículo")
+	for _, q := range []string{"os?status=x", "os?tipo=x", "os?veiculo_id=x", "pneus?situacao=x", "pneus?veiculo_id=x"} {
+		espera(422, pedir(r, "GET", "/oficina/"+q, ""), q)
+	}
+	espera(200, pedir(r, "GET", "/oficina/os?q=OS-&status=aberta&tipo=corretiva&veiculo_id="+veic.String()+"&page_size=5", ""), "OS filtradas")
+	espera(200, pedir(r, "GET", "/oficina/pneus?q=P-&situacao=estoque&veiculo_id="+veic.String(), ""), "pneus filtrados")
 	os := pedir(r, "POST", "/oficina/os", `{"veiculo_id":"`+veic.String()+`","numero":"OS-`+uuid.NewString()[:8]+`","descricao_problema":"x"}`)
 	espera(201, os, "OS")
 	var env struct {

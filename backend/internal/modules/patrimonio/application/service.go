@@ -5,14 +5,17 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/patrimonio/domain"
 	"github.com/yurythx/scap/internal/platform/audit"
+	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/database"
 	"github.com/yurythx/scap/internal/platform/outbox"
 )
@@ -42,8 +45,9 @@ func MapError(err error) error {
 	}
 }
 
-func (s *Service) ListBens(ctx context.Context) ([]domain.Bem, error) {
-	return s.repo.ListBens(ctx, s.pool)
+func (s *Service) ListBens(ctx context.Context, f domain.FiltroBens, p pagination.Params) ([]domain.Bem, int64, error) {
+	f.Escopo = auth.EscopoDoContexto(ctx, auth.PermPatrimonioRead)
+	return s.repo.ListBens(ctx, s.pool, f, p)
 }
 
 func (s *Service) GetBem(ctx context.Context, id uuid.UUID) (domain.Bem, error) {
@@ -65,6 +69,9 @@ func (s *Service) TombarBem(ctx context.Context, b domain.Bem, valorAtualInforma
 	}
 	var out domain.Bem
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		if err := s.unidadeValida(ctx, tx, b.UnidadeID, b.EntidadeID); err != nil {
+			return err
+		}
 		var err error
 		out, err = s.repo.CreateBem(ctx, tx, b)
 		if err != nil {
@@ -78,22 +85,57 @@ func (s *Service) TombarBem(ctx context.Context, b domain.Bem, valorAtualInforma
 	return out, err
 }
 
-func (s *Service) ListMovimentacoes(ctx context.Context, bemID *uuid.UUID) ([]domain.Movimentacao, error) {
-	return s.repo.ListMovimentacoes(ctx, s.pool, bemID)
+func (s *Service) ListMovimentacoes(ctx context.Context, f domain.FiltroMovimentacoes, p pagination.Params) ([]domain.Movimentacao, int64, error) {
+	f.Escopo = auth.EscopoDoContexto(ctx, auth.PermPatrimonioRead)
+	return s.repo.ListMovimentacoes(ctx, s.pool, f, p)
+}
+
+// unidadeValida exige que a unidade (quando informada) seja da entidade.
+func (s *Service) unidadeValida(ctx context.Context, db database.DBTX, unidade *uuid.UUID, entidade uuid.UUID) error {
+	if unidade == nil {
+		return nil
+	}
+	ok, err := s.repo.UnidadeDaEntidade(ctx, db, *unidade, entidade)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("%w: a unidade não pertence à entidade do bem", domain.ErrInvalid)
+	}
+	return nil
 }
 
 func (s *Service) RegistrarMovimentacao(ctx context.Context, m domain.Movimentacao) (domain.Movimentacao, error) {
+	if _, err := time.Parse(time.DateOnly, m.DataMovimento); err != nil {
+		return domain.Movimentacao{}, fmt.Errorf("%w: data_movimento inválida (AAAA-MM-DD)", domain.ErrInvalid)
+	}
 	var out domain.Movimentacao
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
 		bem, err := s.repo.GetBem(ctx, tx, m.BemID, true)
 		if err != nil {
 			return err
 		}
+		if err := auth.ExigirEscopo(ctx, auth.PermPatrimonioManage, auth.InEntidade(bem.EntidadeID, bem.UnidadeID)); err != nil {
+			return err
+		}
 		if bem.Situacao == "baixado" {
 			return domain.ErrConflict
 		}
+		if m.DataMovimento < bem.DataAquisicao {
+			return fmt.Errorf("%w: movimentação anterior à aquisição do bem", domain.ErrInvalid)
+		}
 		switch m.Tipo {
 		case "transferencia":
+			if m.UnidadeDestinoID == nil && m.ResponsavelDestinoID == nil {
+				return fmt.Errorf("%w: transferência exige unidade ou responsável de destino", domain.ErrInvalid)
+			}
+			if err := s.unidadeValida(ctx, tx, m.UnidadeDestinoID, bem.EntidadeID); err != nil {
+				return err
+			}
+			// Quem transfere precisa de gestão também no destino.
+			if err := auth.ExigirEscopo(ctx, auth.PermPatrimonioManage, auth.InEntidade(bem.EntidadeID, m.UnidadeDestinoID)); err != nil {
+				return err
+			}
 			if m.UnidadeDestinoID != nil {
 				bem.UnidadeID = m.UnidadeDestinoID
 			}

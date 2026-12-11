@@ -148,7 +148,6 @@ func (h *Handlers) ListCompetencias(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	items = auth.FilterByScopeContext(r.Context(), PermRead, items, func(c domain.Competencia) auth.Target { return auth.InEntidade(c.EntidadeID) })
 	httputil.WriteOK(w, items)
 }
 

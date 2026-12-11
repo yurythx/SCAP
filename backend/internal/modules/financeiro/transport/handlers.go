@@ -3,11 +3,14 @@ package transport
 import (
 	"log/slog"
 	"net/http"
+	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/financeiro/application"
 	"github.com/yurythx/scap/internal/modules/financeiro/domain"
 	"github.com/yurythx/scap/internal/platform/auth"
@@ -108,7 +111,6 @@ func (h *Handlers) ListContas(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	out = auth.FilterByScopeContext(r.Context(), PermRead, out, func(c domain.ContaBancaria) auth.Target { return auth.InEntidade(c.EntidadeID) })
 	httputil.WriteOK(w, out)
 }
 
@@ -168,14 +170,59 @@ func (h *Handlers) CriarPlano(w http.ResponseWriter, r *http.Request) {
 	httputil.WriteCreated(w, out)
 }
 
+// statusTitulo aceita os status separados por vírgula; "todos" (ou vazio)
+// não filtra.
+var statusTitulo = map[string]bool{"aberto": true, "parcial": true, "liquidado": true, "cancelado": true}
+
 func (h *Handlers) ListTitulos(w http.ResponseWriter, r *http.Request) {
-	out, err := h.svc.ListTitulos(r.Context())
+	q := r.URL.Query()
+	f := domain.FiltroTitulos{
+		Tipo:    q.Get("tipo"),
+		Texto:   httputil.Query(r, "q", 100),
+		VencDe:  q.Get("vencimento_de"),
+		VencAte: q.Get("vencimento_ate"),
+	}
+	if f.Tipo != "" && f.Tipo != "pagar" && f.Tipo != "receber" {
+		h.fail(w, r, domain.ErrInvalid)
+		return
+	}
+	for _, st := range strings.Split(q.Get("status"), ",") {
+		st = strings.TrimSpace(st)
+		switch {
+		case st == "" || st == "todos":
+		case statusTitulo[st]:
+			f.Status = append(f.Status, st)
+		default:
+			h.fail(w, r, domain.ErrInvalid)
+			return
+		}
+	}
+	if !dataOpcional(f.VencDe) || !dataOpcional(f.VencAte) {
+		h.fail(w, r, domain.ErrInvalid)
+		return
+	}
+	ent, err := httputil.OptionalUUIDQuery(r, "entidade_id")
+	if err != nil {
+		h.fail(w, r, domain.ErrInvalid)
+		return
+	}
+	f.EntidadeID = ent
+	p := httputil.Page(r, pagination.AbsoluteMaxPageSize)
+	out, total, err := h.svc.ListTitulos(r.Context(), f, p)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	out = auth.FilterByScopeContext(r.Context(), PermRead, out, func(t domain.Titulo) auth.Target { return auth.InEntidade(t.EntidadeID) })
-	httputil.WriteOK(w, out)
+	httputil.WritePage(w, out, p, total)
+}
+
+// dataOpcional aceita vazio ou AAAA-MM-DD.
+func dataOpcional(s string) bool {
+	if s == "" {
+		return true
+	}
+	_, err := time.Parse(time.DateOnly, s)
+	return err == nil
 }
 
 func (h *Handlers) CriarTitulo(w http.ResponseWriter, r *http.Request) {
@@ -223,13 +270,25 @@ func (h *Handlers) BaixarTitulo(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) ListLancamentos(w http.ResponseWriter, r *http.Request) {
-	out, err := h.svc.ListLancamentos(r.Context())
+	q := r.URL.Query()
+	f := domain.FiltroLancamentos{De: q.Get("de"), Ate: q.Get("ate")}
+	if !dataOpcional(f.De) || !dataOpcional(f.Ate) {
+		h.fail(w, r, domain.ErrInvalid)
+		return
+	}
+	ent, err := httputil.OptionalUUIDQuery(r, "entidade_id")
+	if err != nil {
+		h.fail(w, r, domain.ErrInvalid)
+		return
+	}
+	f.EntidadeID = ent
+	p := httputil.Page(r, pagination.AbsoluteMaxPageSize)
+	out, total, err := h.svc.ListLancamentos(r.Context(), f, p)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	out = auth.FilterByScopeContext(r.Context(), PermRead, out, func(l domain.Lancamento) auth.Target { return auth.InEntidade(l.EntidadeID) })
-	httputil.WriteOK(w, out)
+	httputil.WritePage(w, out, p, total)
 }
 
 func (h *Handlers) RegistrarLancamento(w http.ResponseWriter, r *http.Request) {

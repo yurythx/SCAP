@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/yurythx/scap/internal/modules/folha/domain"
+	"github.com/yurythx/scap/internal/platform/auth"
 )
 
 type Repository struct{}
@@ -79,12 +80,15 @@ func (r *Repository) EnsureRubricaSistema(ctx context.Context, tx database.DBTX,
 	return id, err
 }
 
-func (r *Repository) ListCompetencias(ctx context.Context, pool database.DBTX) ([]domain.Competencia, error) {
+// ListCompetencias lista as competências das entidades no escopo (ADR 013).
+func (r *Repository) ListCompetencias(ctx context.Context, pool database.DBTX, escopo auth.EscopoSQL) ([]domain.Competencia, error) {
 	rows, err := pool.Query(ctx, `
 		SELECT id, entidade_id, ano, mes, tipo, status, total_bruto::float8, total_descontos::float8,
 		       total_liquido::float8, total_fgts::float8, total_inss_patronal::float8, total_rpps_patronal::float8,
 		       fechada_em, fechada_por, created_at, updated_at
-		FROM folha_competencias ORDER BY ano DESC, mes DESC, created_at DESC`)
+		FROM folha_competencias
+		WHERE ($1 OR entidade_id = ANY($2))
+		ORDER BY ano DESC, mes DESC, created_at DESC`, escopo.Todos, escopo.Entidades)
 	if err != nil {
 		return nil, err
 	}
@@ -123,6 +127,32 @@ func (r *Repository) CriarCompetencia(ctx context.Context, tx database.DBTX, x d
 		return out, fmt.Errorf("%w: entidade inexistente", domain.ErrValidation)
 	}
 	return out, err
+}
+
+// GetCompetencia lê a competência sem bloqueio (consultas).
+func (r *Repository) GetCompetencia(ctx context.Context, db database.DBTX, id uuid.UUID) (domain.Competencia, error) {
+	var out domain.Competencia
+	err := db.QueryRow(ctx, `
+		SELECT id, entidade_id, ano, mes, tipo, status, total_bruto::float8, total_descontos::float8,
+		       total_liquido::float8, total_fgts::float8, total_inss_patronal::float8, total_rpps_patronal::float8,
+		       fechada_em, fechada_por, created_at, updated_at
+		FROM folha_competencias WHERE id = $1`, id,
+	).Scan(&out.ID, &out.EntidadeID, &out.Ano, &out.Mes, &out.Tipo, &out.Status,
+		&out.TotalBruto, &out.TotalDescontos, &out.TotalLiquido, &out.TotalFGTS,
+		&out.TotalINSSPatronal, &out.TotalRPPSPatronal,
+		&out.FechadaEm, &out.FechadaPor, &out.CreatedAt, &out.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return out, domain.ErrNotFound
+	}
+	return out, err
+}
+
+// ReabrirCompetencia devolve a competência calculada a 'aberta': um
+// lançamento manual depois do cálculo invalida os totais, e o fechamento
+// passa a exigir novo cálculo.
+func (r *Repository) ReabrirCompetencia(ctx context.Context, db database.DBTX, id uuid.UUID) error {
+	_, err := db.Exec(ctx, `UPDATE folha_competencias SET status = 'aberta', updated_at = now() WHERE id = $1 AND status = 'calculada'`, id)
+	return err
 }
 
 func (r *Repository) GetCompetenciaForUpdate(ctx context.Context, tx database.DBTX, id uuid.UUID) (domain.Competencia, error) {
@@ -366,10 +396,10 @@ func (r *Repository) ListContracheques(ctx context.Context, pool database.DBTX, 
 func (r *Repository) GetVinculo(ctx context.Context, tx database.DBTX, vinculoID uuid.UUID) (domain.VinculoAtivo, error) {
 	var x domain.VinculoAtivo
 	err := tx.QueryRow(ctx, `
-		SELECT v.id, v.pessoa_id, v.matricula, p.nome, v.regime_trabalho, v.regime_previdencia, v.salario_mensal::float8
+		SELECT v.id, v.pessoa_id, v.entidade_id, v.matricula, p.nome, v.regime_trabalho, v.regime_previdencia, v.salario_mensal::float8
 		FROM rh_vinculos v JOIN pessoas p ON p.id = v.pessoa_id
 		WHERE v.id = $1`, vinculoID,
-	).Scan(&x.VinculoID, &x.PessoaID, &x.Matricula, &x.PessoaNome, &x.RegimeTrabalho, &x.RegimePrevidencia, &x.SalarioMensal)
+	).Scan(&x.VinculoID, &x.PessoaID, &x.EntidadeID, &x.Matricula, &x.PessoaNome, &x.RegimeTrabalho, &x.RegimePrevidencia, &x.SalarioMensal)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return x, domain.ErrNotFound
 	}

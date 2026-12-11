@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/compras/domain"
 	"github.com/yurythx/scap/internal/modules/compras/infrastructure"
 	"github.com/yurythx/scap/internal/platform/database"
@@ -25,18 +26,19 @@ func TestFalhasDoBanco(t *testing.T) {
 		erros := map[string]error{}
 		_, erros["CreateRequisicao"] = r.CreateRequisicao(ctx, db, domain.Requisicao{})
 		_, erros["GetRequisicaoForUpdate"] = r.GetRequisicaoForUpdate(ctx, db, id)
-		_, erros["ListRequisicoes"] = r.ListRequisicoes(ctx, db)
+		_, _, erros["ListRequisicoes"] = r.ListRequisicoes(ctx, db, domain.FiltroRequisicoes{}, pagination.New(1, 10, 0))
 		_, erros["DecidirRequisicao"] = r.DecidirRequisicao(ctx, db, id, "aprovada", id)
 		_, erros["CreateCotacao"] = r.CreateCotacao(ctx, db, domain.Cotacao{})
-		_, erros["ListCotacoes"] = r.ListCotacoes(ctx, db, nil)
+		_, _, erros["ListCotacoes"] = r.ListCotacoes(ctx, db, domain.FiltroCompras{}, pagination.New(1, 10, 0))
 		_, erros["CreateOrdem"] = r.CreateOrdem(ctx, db, domain.OrdemFornecimento{})
 		_, erros["GetOrdemForUpdate"] = r.GetOrdemForUpdate(ctx, db, id)
-		_, erros["ListOrdens"] = r.ListOrdens(ctx, db)
+		_, _, erros["ListOrdens"] = r.ListOrdens(ctx, db, domain.FiltroCompras{}, pagination.New(1, 10, 0))
 		_, erros["NextNumeroMedicao"] = r.NextNumeroMedicao(ctx, db, id)
 		_, erros["CreateMedicao"] = r.CreateMedicao(ctx, db, domain.Medicao{})
 		_, erros["GetMedicaoForUpdate"] = r.GetMedicaoForUpdate(ctx, db, id)
 		_, erros["AtestarMedicao"] = r.AtestarMedicao(ctx, db, id, "aprovada", id, id, "em_execucao", 1)
-		_, erros["ListMedicoes"] = r.ListMedicoes(ctx, db, nil)
+		_, _, erros["ListMedicoes"] = r.ListMedicoes(ctx, db, domain.FiltroCompras{}, pagination.New(1, 10, 0))
+		_, _, erros["AlvoDaOrdem"] = r.AlvoDaOrdem(ctx, db, uuid.New())
 		_, erros["CountCotacoes"] = r.CountCotacoes(ctx, db, id)
 		_, _, erros["CotacaoDoFornecedor"] = r.CotacaoDoFornecedor(ctx, db, id, id)
 		_, erros["OutraVencedora"] = r.OutraVencedora(ctx, db, id, id)

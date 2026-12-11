@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -11,9 +12,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/frota/domain"
 	"github.com/yurythx/scap/internal/platform/audit"
+	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/database"
+	"github.com/yurythx/scap/internal/platform/fuso"
 	"github.com/yurythx/scap/internal/platform/outbox"
 )
 
@@ -42,8 +46,9 @@ func MapError(err error) error {
 	}
 }
 
-func (s *Service) ListVeiculos(ctx context.Context) ([]domain.Veiculo, error) {
-	return s.repo.ListVeiculos(ctx, s.pool)
+func (s *Service) ListVeiculos(ctx context.Context, f domain.FiltroVeiculos, p pagination.Params) ([]domain.Veiculo, int64, error) {
+	f.Escopo = auth.EscopoDoContexto(ctx, auth.PermFrotaRead)
+	return s.repo.ListVeiculos(ctx, s.pool, f, p)
 }
 
 func (s *Service) CreateVeiculo(ctx context.Context, v domain.Veiculo) (domain.Veiculo, error) {
@@ -72,8 +77,8 @@ func (s *Service) CreateVeiculo(ctx context.Context, v domain.Veiculo) (domain.V
 	return out, err
 }
 
-func (s *Service) ListMotoristas(ctx context.Context) ([]domain.Motorista, error) {
-	return s.repo.ListMotoristas(ctx, s.pool)
+func (s *Service) ListMotoristas(ctx context.Context, texto string, p pagination.Params) ([]domain.Motorista, int64, error) {
+	return s.repo.ListMotoristas(ctx, s.pool, texto, p)
 }
 
 // categoriasCNH interpreta a categoria da CNH (CTB art. 143): "A" habilita
@@ -133,28 +138,56 @@ func (s *Service) CreateMotorista(ctx context.Context, m domain.Motorista) (doma
 	return out, err
 }
 
-func (s *Service) ListAbastecimentos(ctx context.Context, veiculoID *uuid.UUID) ([]domain.Abastecimento, error) {
-	return s.repo.ListAbastecimentos(ctx, s.pool, veiculoID)
+func (s *Service) ListAbastecimentos(ctx context.Context, f domain.FiltroRegistros, p pagination.Params) ([]domain.Abastecimento, int64, error) {
+	f.Escopo = auth.EscopoDoContexto(ctx, auth.PermFrotaRead)
+	return s.repo.ListAbastecimentos(ctx, s.pool, f, p)
+}
+
+// veiculoParaRegistro carrega o veículo travado e exige frota:manage na
+// entidade dele (ADR 013). Pela RLS, veículo de outro cliente não existe.
+func (s *Service) veiculoParaRegistro(ctx context.Context, tx pgx.Tx, id uuid.UUID) (domain.Veiculo, error) {
+	v, err := s.repo.GetVeiculoForUpdate(ctx, tx, id)
+	if err != nil {
+		return v, err
+	}
+	return v, auth.ExigirEscopo(ctx, auth.PermFrotaManage, auth.InEntidade(v.EntidadeID))
+}
+
+// motoristaApto exige quem dirige ativo, com a CNH válida no dia (no fuso
+// da instituição) e da categoria do veículo (CTB art. 143).
+func (s *Service) motoristaApto(ctx context.Context, tx pgx.Tx, id uuid.UUID, veic domain.Veiculo, quando time.Time) error {
+	mot, err := s.repo.GetMotorista(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	if !mot.Ativo {
+		return fmt.Errorf("%w: motorista inativo", domain.ErrInvalid)
+	}
+	if mot.CNHValidade < quando.In(fuso.Local()).Format(time.DateOnly) {
+		return fmt.Errorf("%w: CNH vencida na data", domain.ErrInvalid)
+	}
+	if !cnhCompativel(veic.Tipo, mot.CNHCategoria) {
+		return fmt.Errorf("%w: categoria da CNH incompatível com o veículo", domain.ErrInvalid)
+	}
+	return nil
 }
 
 func (s *Service) RegistrarAbastecimento(ctx context.Context, a domain.Abastecimento) (domain.Abastecimento, error) {
 	var out domain.Abastecimento
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
-		veic, err := s.repo.GetVeiculoForUpdate(ctx, tx, a.VeiculoID)
+		veic, err := s.veiculoParaRegistro(ctx, tx, a.VeiculoID)
 		if err != nil {
 			return err
+		}
+		if veic.Situacao == "baixado" {
+			return fmt.Errorf("%w: veículo baixado", domain.ErrInvalid)
 		}
 		if a.MedidorLeitura < veic.MedidorAtual {
 			return domain.ErrInvalid
 		}
 		if a.MotoristaID != nil {
-			mot, err := s.repo.GetMotorista(ctx, tx, *a.MotoristaID)
-			if err != nil {
+			if err := s.motoristaApto(ctx, tx, *a.MotoristaID, veic, a.DataHora); err != nil {
 				return err
-			}
-			val, verr := time.Parse("2006-01-02", mot.CNHValidade)
-			if verr != nil || val.Before(a.DataHora.Truncate(24*time.Hour)) || !cnhCompativel(veic.Tipo, mot.CNHCategoria) {
-				return domain.ErrInvalid
 			}
 		}
 		out, err = s.repo.CreateAbastecimento(ctx, tx, a)
@@ -169,10 +202,13 @@ func (s *Service) RegistrarAbastecimento(ctx context.Context, a domain.Abastecim
 	return out, err
 }
 
-func (s *Service) ListMultas(ctx context.Context, veiculoID *uuid.UUID) ([]domain.Multa, error) {
-	return s.repo.ListMultas(ctx, s.pool, veiculoID)
+func (s *Service) ListMultas(ctx context.Context, f domain.FiltroRegistros, p pagination.Params) ([]domain.Multa, int64, error) {
+	f.Escopo = auth.EscopoDoContexto(ctx, auth.PermFrotaRead)
+	return s.repo.ListMultas(ctx, s.pool, f, p)
 }
 
+// RegistrarMulta aceita veículo baixado (a notificação chega depois) e não
+// exige CNH válida do condutor — a infração pode ser justamente essa.
 func (s *Service) RegistrarMulta(ctx context.Context, m domain.Multa) (domain.Multa, error) {
 	if m.Status == "" {
 		m.Status = "aberta"
@@ -182,6 +218,14 @@ func (s *Service) RegistrarMulta(ctx context.Context, m domain.Multa) (domain.Mu
 	}
 	var out domain.Multa
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		if _, err := s.veiculoParaRegistro(ctx, tx, m.VeiculoID); err != nil {
+			return err
+		}
+		if m.MotoristaID != nil {
+			if _, err := s.repo.GetMotorista(ctx, tx, *m.MotoristaID); err != nil {
+				return err
+			}
+		}
 		var err error
 		out, err = s.repo.CreateMulta(ctx, tx, m)
 		if err != nil {
@@ -192,8 +236,9 @@ func (s *Service) RegistrarMulta(ctx context.Context, m domain.Multa) (domain.Mu
 	return out, err
 }
 
-func (s *Service) ListTaxas(ctx context.Context, veiculoID *uuid.UUID) ([]domain.Taxa, error) {
-	return s.repo.ListTaxas(ctx, s.pool, veiculoID)
+func (s *Service) ListTaxas(ctx context.Context, f domain.FiltroRegistros, p pagination.Params) ([]domain.Taxa, int64, error) {
+	f.Escopo = auth.EscopoDoContexto(ctx, auth.PermFrotaRead)
+	return s.repo.ListTaxas(ctx, s.pool, f, p)
 }
 
 func (s *Service) RegistrarTaxa(ctx context.Context, t domain.Taxa) (domain.Taxa, error) {
@@ -205,6 +250,9 @@ func (s *Service) RegistrarTaxa(ctx context.Context, t domain.Taxa) (domain.Taxa
 	}
 	var out domain.Taxa
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		if _, err := s.veiculoParaRegistro(ctx, tx, t.VeiculoID); err != nil {
+			return err
+		}
 		var err error
 		out, err = s.repo.CreateTaxa(ctx, tx, t)
 		if err != nil {
@@ -215,10 +263,13 @@ func (s *Service) RegistrarTaxa(ctx context.Context, t domain.Taxa) (domain.Taxa
 	return out, err
 }
 
-func (s *Service) ListDiarios(ctx context.Context, veiculoID *uuid.UUID) ([]domain.DiarioBordo, error) {
-	return s.repo.ListDiarios(ctx, s.pool, veiculoID)
+func (s *Service) ListDiarios(ctx context.Context, f domain.FiltroRegistros, p pagination.Params) ([]domain.DiarioBordo, int64, error) {
+	f.Escopo = auth.EscopoDoContexto(ctx, auth.PermFrotaRead)
+	return s.repo.ListDiarios(ctx, s.pool, f, p)
 }
 
+// RegistrarDiario exige o veículo em uso (não baixado), o medidor inicial a
+// partir do atual e, com motorista, CNH válida e compatível na saída.
 func (s *Service) RegistrarDiario(ctx context.Context, d domain.DiarioBordo) (domain.DiarioBordo, error) {
 	if d.MedidorInicial < 0 || (d.MedidorFinal != nil && *d.MedidorFinal < d.MedidorInicial) {
 		return domain.DiarioBordo{}, domain.ErrInvalid
@@ -228,7 +279,21 @@ func (s *Service) RegistrarDiario(ctx context.Context, d domain.DiarioBordo) (do
 	}
 	var out domain.DiarioBordo
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
-		var err error
+		veic, err := s.veiculoParaRegistro(ctx, tx, d.VeiculoID)
+		if err != nil {
+			return err
+		}
+		if veic.Situacao == "baixado" {
+			return fmt.Errorf("%w: veículo baixado", domain.ErrInvalid)
+		}
+		if d.MedidorInicial < veic.MedidorAtual {
+			return fmt.Errorf("%w: medidor inicial abaixo do atual do veículo", domain.ErrInvalid)
+		}
+		if d.MotoristaID != nil {
+			if err := s.motoristaApto(ctx, tx, *d.MotoristaID, veic, d.SaidaEm); err != nil {
+				return err
+			}
+		}
 		out, err = s.repo.CreateDiario(ctx, tx, d)
 		if err != nil {
 			return err

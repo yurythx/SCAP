@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/almoxarifado/domain"
 	"github.com/yurythx/scap/internal/modules/almoxarifado/infrastructure"
 	"github.com/yurythx/scap/internal/platform/database"
@@ -21,11 +22,11 @@ func TestFalhasDoBanco(t *testing.T) {
 		erros := map[string]error{}
 		_, erros["CreateItem"] = r.CreateItem(ctx, db, domain.Item{})
 		_, erros["GetItemForUpdate"] = r.GetItemForUpdate(ctx, db, id)
-		_, erros["ListItens"] = r.ListItens(ctx, db)
+		_, _, erros["ListItens"] = r.ListItens(ctx, db, domain.FiltroItens{}, pagination.New(1, 20, 0))
 		_, erros["CreateMovimentacao"] = r.CreateMovimentacao(ctx, db, domain.Movimentacao{})
-		_, erros["ListMovimentacoes"] = r.ListMovimentacoes(ctx, db, &id)
+		_, _, erros["ListMovimentacoes"] = r.ListMovimentacoes(ctx, db, domain.FiltroMovimentacoes{ItemID: &id}, pagination.New(1, 20, 0))
 		_, erros["CreateEPIEntrega"] = r.CreateEPIEntrega(ctx, db, domain.EPIEntrega{})
-		_, erros["ListEPIEntregas"] = r.ListEPIEntregas(ctx, db)
+		_, _, erros["ListEPIEntregas"] = r.ListEPIEntregas(ctx, db, domain.FiltroEPIEntregas{}, pagination.New(1, 20, 0))
 		if nome == "fail" {
 			erros["UpdateSaldoCusto"] = r.UpdateSaldoCusto(ctx, db, id, 1, 1)
 		}

@@ -119,7 +119,7 @@ describe("Gestão de Pessoas — RH (Fase 1)", () => {
     renderApp(<RHPage />);
     await screen.findByRole("list");
     await userEvent.click(screen.getByRole("tab", { name: /Dependentes/ }));
-    await userEvent.selectOptions(screen.getByLabelText("Servidor"), "p1");
+    await userEvent.selectOptions(screen.getByLabelText("Servidor"), "v1");
     expect(await screen.findByText(/Filha do Servidor · Filho\(a\)/)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: /Novo dependente/ }));

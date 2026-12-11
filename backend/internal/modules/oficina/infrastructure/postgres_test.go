@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/oficina/domain"
 	"github.com/yurythx/scap/internal/modules/oficina/infrastructure"
 	"github.com/yurythx/scap/internal/platform/database"
@@ -24,13 +25,14 @@ func TestFalhasDoBanco(t *testing.T) {
 	for nome, db := range map[string]database.DBTX{"fail": dbtest.Fail{}, "scan": dbtest.ScanFail{}, "rows": dbtest.RowsErr{}} {
 		erros := map[string]error{}
 		_, erros["CreateOS"] = r.CreateOS(ctx, db, domain.OrdemServico{})
-		_, erros["ListOS"] = r.ListOS(ctx, db)
+		_, _, erros["ListOS"] = r.ListOS(ctx, db, domain.FiltroOS{}, pagination.New(1, 20, 0))
+		_, erros["SituacaoVeiculo"] = r.SituacaoVeiculo(ctx, db, uuid.New())
 		_, erros["GetOSForUpdate"] = r.GetOSForUpdate(ctx, db, id)
 		_, erros["LookupAlmoxCustoMedio"] = r.LookupAlmoxCustoMedio(ctx, db, id)
 		_, erros["AddOSItem"] = r.AddOSItem(ctx, db, domain.OSItem{})
 		_, erros["ConcluirOS"] = r.ConcluirOS(ctx, db, id)
 		_, erros["CreatePneu"] = r.CreatePneu(ctx, db, domain.Pneu{})
-		_, erros["ListPneus"] = r.ListPneus(ctx, db)
+		_, _, erros["ListPneus"] = r.ListPneus(ctx, db, domain.FiltroPneus{}, pagination.New(1, 20, 0))
 		for op, err := range erros {
 			if err == nil {
 				t.Errorf("%s/%s: erro engolido", nome, op)

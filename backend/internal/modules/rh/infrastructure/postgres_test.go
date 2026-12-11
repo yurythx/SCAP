@@ -8,8 +8,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/rh/domain"
 	"github.com/yurythx/scap/internal/modules/rh/infrastructure"
+	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/database"
 	"github.com/yurythx/scap/internal/platform/database/dbtest"
 )
@@ -22,10 +24,12 @@ func TestFalhasDoBanco(t *testing.T) {
 		chamadas := map[string]error{}
 		_, chamadas["ListCargos"] = r.ListCargos(ctx, db)
 		_, chamadas["CreateCargo"] = r.CreateCargo(ctx, db, domain.Cargo{})
-		_, chamadas["ListVinculos"] = r.ListVinculos(ctx, db, nil)
+		_, _, chamadas["ListVinculos"] = r.ListVinculos(ctx, db, domain.FiltroVinculos{}, pagination.New(1, 20, 0))
+		_, chamadas["ListVinculosDaPessoa"] = r.ListVinculosDaPessoa(ctx, db, id)
+		_, chamadas["GetAfastamento"] = r.GetAfastamento(ctx, db, id)
 		_, chamadas["GetVinculo"] = r.GetVinculo(ctx, db, id)
 		_, chamadas["CreateVinculo"] = r.CreateVinculo(ctx, db, domain.Vinculo{})
-		_, chamadas["ListAfastamentos"] = r.ListAfastamentos(ctx, db, nil)
+		_, _, chamadas["ListAfastamentos"] = r.ListAfastamentos(ctx, db, domain.FiltroAfastamentos{}, pagination.New(1, 20, 0))
 		_, chamadas["CreateAfastamento"] = r.CreateAfastamento(ctx, db, domain.Afastamento{})
 		_, chamadas["HasAfastamentoSobreposto"] = r.HasAfastamentoSobreposto(ctx, db, id, "2026-01-01", "2026-01-02")
 		_, chamadas["DecidirAfastamento"] = r.DecidirAfastamento(ctx, db, id, "aprovado", "")
@@ -109,6 +113,10 @@ func TestErrosTraduzidosEDesligamento(t *testing.T) {
 	got, err := r.GetVinculo(ctx, pool, v.ID)
 	if err != nil || got.DataDesligamento == nil || *got.DataDesligamento != "2026-06-30" {
 		t.Fatalf("desligamento: %+v %v", got, err)
+	}
+	lista, total, err := r.ListVinculos(ctx, pool, domain.FiltroVinculos{Escopo: auth.EscopoSQL{Todos: true}, Texto: base.Matricula, Situacao: "desligado"}, pagination.New(1, 20, 0))
+	if err != nil || total != 1 || len(lista) != 1 || lista[0].DataDesligamento == nil || *lista[0].DataDesligamento != "2026-06-30" {
+		t.Fatalf("listar desligado: %+v %d %v", lista, total, err)
 	}
 	if _, err := r.GetVinculo(ctx, pool, uuid.New()); !errors.Is(err, domain.ErrNaoEncontrado) {
 		t.Fatalf("sem linha: %v", err)

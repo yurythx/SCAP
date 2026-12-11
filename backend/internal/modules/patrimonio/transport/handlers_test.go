@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/patrimonio"
 	"github.com/yurythx/scap/internal/modules/patrimonio/application"
 	"github.com/yurythx/scap/internal/modules/patrimonio/domain"
@@ -31,9 +32,11 @@ var errFora = errors.New("banco fora")
 
 type quebrado struct{ *infrastructure.Repository }
 
-func (quebrado) ListBens(context.Context, database.DBTX) ([]domain.Bem, error) { return nil, errFora }
-func (quebrado) ListMovimentacoes(context.Context, database.DBTX, *uuid.UUID) ([]domain.Movimentacao, error) {
-	return nil, errFora
+func (quebrado) ListBens(context.Context, database.DBTX, domain.FiltroBens, pagination.Params) ([]domain.Bem, int64, error) {
+	return nil, 0, errFora
+}
+func (quebrado) ListMovimentacoes(context.Context, database.DBTX, domain.FiltroMovimentacoes, pagination.Params) ([]domain.Movimentacao, int64, error) {
+	return nil, 0, errFora
 }
 
 func roteador(svc *application.Service) http.Handler {
@@ -105,6 +108,16 @@ func TestRotas(t *testing.T) {
 	espera(400, pedir(r, "POST", "/patrimonio/movimentacoes", "{"), "mov json")
 	espera(404, pedir(r, "POST", "/patrimonio/movimentacoes", `{"bem_id":"`+uuid.NewString()+`","tipo":"inventario","data_movimento":"2026-01-01"}`), "mov sem bem")
 	espera(201, pedir(r, "POST", "/patrimonio/movimentacoes", `{"bem_id":"`+bem+`","tipo":"inventario","data_movimento":"2026-01-01"}`), "mov")
+	espera(403, pedirOutraEntidade(r, "POST", "/patrimonio/movimentacoes", `{"bem_id":"`+bem+`","tipo":"inventario","data_movimento":"2026-01-02"}`), "mov fora escopo")
+	for _, u := range []string{
+		"/patrimonio/bens?q=t-&situacao=em_uso&categoria=moveis_equipamentos&entidade_id=" + ent.String() + "&unidade_id=" + uuid.NewString() + "&page_size=5",
+		"/patrimonio/movimentacoes?tipo=inventario&page=2",
+	} {
+		espera(200, pedir(r, "GET", u, ""), u)
+	}
+	for _, u := range []string{"/patrimonio/bens?situacao=x", "/patrimonio/bens?entidade_id=x", "/patrimonio/bens?unidade_id=x", "/patrimonio/movimentacoes?tipo=x"} {
+		espera(422, pedir(r, "GET", u, ""), u)
+	}
 }
 
 func TestModulo(t *testing.T) {

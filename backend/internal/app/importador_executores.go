@@ -13,6 +13,7 @@ import (
 	almoxdomain "github.com/yurythx/scap/internal/modules/almoxarifado/domain"
 	pessoasdomain "github.com/yurythx/scap/internal/modules/pessoas/domain"
 	rhdomain "github.com/yurythx/scap/internal/modules/rh/domain"
+	"github.com/yurythx/scap/internal/platform/fuso"
 	"github.com/yurythx/scap/internal/platform/importador"
 )
 
@@ -519,15 +520,7 @@ func importarOS(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (str
 	case status != "aberta" && status != "em_execucao" && status != "concluida" && status != "cancelada":
 		return "", fmt.Errorf("%w: status de OS inválido", importador.ErrInvalido)
 	}
-	var veiculoID uuid.UUID
-	placa := placaNormalizada(strField(m, "placa"))
-	codFrota := strField(m, "codigo_frota")
-	err := tx.QueryRow(ctx, `SELECT id FROM public.frota_veiculos
-		WHERE ($1 <> '' AND upper(regexp_replace(placa, '[^A-Za-z0-9]', '', 'g')) = $1) OR ($2 <> '' AND codigo_frota = $2)
-		ORDER BY (upper(regexp_replace(placa, '[^A-Za-z0-9]', '', 'g')) = $1) DESC LIMIT 1`, placa, codFrota).Scan(&veiculoID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", fmt.Errorf("%w: veículo não encontrado pela placa ou código de frota", importador.ErrInvalido)
-	}
+	veiculoID, err := resolverVeiculoImportacao(ctx, tx, m)
 	if err != nil {
 		return "", err
 	}
@@ -891,13 +884,7 @@ func importarAbastecimento(ctx context.Context, tx pgx.Tx, _ string, m map[strin
 	if err != nil {
 		return "", fmt.Errorf("%w: data_hora inválida", importador.ErrInvalido)
 	}
-	var veiculoID uuid.UUID
-	err = tx.QueryRow(ctx, `SELECT id FROM public.frota_veiculos
-		WHERE ($1 <> '' AND upper(regexp_replace(placa, '[^A-Za-z0-9]', '', 'g')) = $1) OR ($2 <> '' AND codigo_frota = $2)
-		ORDER BY (upper(regexp_replace(placa, '[^A-Za-z0-9]', '', 'g')) = $1) DESC LIMIT 1`, placa, codFrota).Scan(&veiculoID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", fmt.Errorf("%w: veículo não encontrado pela placa ou código de frota", importador.ErrInvalido)
-	}
+	veiculoID, err := veiculoDaImportacao(ctx, tx, placa, codFrota)
 	if err != nil {
 		return "", err
 	}
@@ -930,13 +917,28 @@ func importarAbastecimento(ctx context.Context, tx pgx.Tx, _ string, m map[strin
 	return id.String(), nil
 }
 
+// parseDataHoraImportacao lê a data/hora do sistema de origem. Sem fuso
+// explícito, a hora é a da instituição (fuso.Local), não UTC. Meia-noite em
+// ponto é tratada como "só a data" (o sistema de origem guardava a data num
+// campo datetime): vira 12:00 no fuso da instituição, que fica no mesmo dia
+// em qualquer fuso brasileiro, em vez de 21h/22h do dia anterior.
 func parseDataHoraImportacao(raw string) (time.Time, error) {
-	for _, layout := range []string{time.RFC3339, "2006-01-02 15:04:05", time.DateOnly} {
-		if t, err := time.Parse(layout, raw); err == nil {
-			return t.UTC(), nil
+	raw = strings.TrimSpace(raw)
+	t, err := time.Parse(time.RFC3339, raw)
+	if err != nil {
+		for _, layout := range []string{"2006-01-02 15:04:05", "2006-01-02T15:04:05", time.DateOnly} {
+			if t, err = time.ParseInLocation(layout, raw, fuso.Local()); err == nil {
+				break
+			}
 		}
 	}
-	return time.Time{}, errors.New("data_hora inválida")
+	if err != nil {
+		return time.Time{}, errors.New("data_hora inválida")
+	}
+	if h, m, sec := t.Clock(); h == 0 && m == 0 && sec == 0 && t.Nanosecond() == 0 {
+		t = time.Date(t.Year(), t.Month(), t.Day(), 12, 0, 0, 0, fuso.Local())
+	}
+	return t.UTC(), nil
 }
 
 // importarPneu carrega ou enriquece um pneu da oficina pelo número de fogo,
@@ -964,13 +966,7 @@ func importarPneu(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (s
 	placa := placaNormalizada(strField(m, "placa"))
 	codFrota := strField(m, "codigo_frota")
 	if placa != "" || codFrota != "" {
-		var vid uuid.UUID
-		err := tx.QueryRow(ctx, `SELECT id FROM public.frota_veiculos
-			WHERE ($1 <> '' AND upper(regexp_replace(placa, '[^A-Za-z0-9]', '', 'g')) = $1) OR ($2 <> '' AND codigo_frota = $2)
-			ORDER BY (upper(regexp_replace(placa, '[^A-Za-z0-9]', '', 'g')) = $1) DESC LIMIT 1`, placa, codFrota).Scan(&vid)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return "", fmt.Errorf("%w: veículo não encontrado pela placa ou código de frota", importador.ErrInvalido)
-		}
+		vid, err := veiculoDaImportacao(ctx, tx, placa, codFrota)
 		if err != nil {
 			return "", err
 		}
@@ -995,19 +991,79 @@ func importarPneu(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (s
 }
 
 func resolverVeiculoImportacao(ctx context.Context, tx pgx.Tx, m map[string]any) (uuid.UUID, error) {
-	placa := placaNormalizada(strField(m, "placa"))
-	codFrota := strField(m, "codigo_frota")
+	return veiculoDaImportacao(ctx, tx, placaNormalizada(strField(m, "placa")), strField(m, "codigo_frota"))
+}
+
+// mercosulEquivalente devolve a outra grafia da mesma placa: a antiga
+// LLLNNNN e a Mercosul LLLNLNN diferem só no 5º caractere (0..9 <-> A..J).
+// Placa fora desses formatos devolve "".
+func mercosulEquivalente(p string) string {
+	if len(p) != 7 {
+		return ""
+	}
+	letra := func(c byte) bool { return c >= 'A' && c <= 'Z' }
+	digito := func(c byte) bool { return c >= '0' && c <= '9' }
+	if !letra(p[0]) || !letra(p[1]) || !letra(p[2]) || !digito(p[3]) || !digito(p[5]) || !digito(p[6]) {
+		return ""
+	}
+	b := []byte(p)
+	switch c := p[4]; {
+	case digito(c):
+		b[4] = 'A' + (c - '0')
+	case c >= 'A' && c <= 'J':
+		b[4] = '0' + (c - 'A')
+	default:
+		return ""
+	}
+	return string(b)
+}
+
+// veiculoDaImportacao associa a linha importada a um veículo da frota. A
+// placa (normalizada, aceitando a grafia Mercosul equivalente) tem
+// prioridade; o código de frota só é usado quando a placa não foi informada
+// ou não existe no SCAP, e desde que o veículo achado pelo código não tenha
+// outra placa: códigos reaproveitados no sistema de origem não podem mandar
+// o histórico para o veículo errado (vai para a quarentena).
+//
+// O veículo achado fica travado (pg_advisory_xact_lock) até o fim da
+// transação: a idempotência por chave natural dos registros de frota
+// (SELECT e depois INSERT) não duplica linhas com lotes concorrentes.
+func veiculoDaImportacao(ctx context.Context, tx pgx.Tx, placa, codFrota string) (uuid.UUID, error) {
 	if placa == "" && codFrota == "" {
 		return uuid.Nil, fmt.Errorf("%w: exige placa ou codigo_frota", importador.ErrInvalido)
 	}
-	var vid uuid.UUID
-	err := tx.QueryRow(ctx, `SELECT id FROM public.frota_veiculos
-		WHERE ($1 <> '' AND upper(regexp_replace(placa, '[^A-Za-z0-9]', '', 'g')) = $1) OR ($2 <> '' AND codigo_frota = $2)
-		ORDER BY (upper(regexp_replace(placa, '[^A-Za-z0-9]', '', 'g')) = $1) DESC LIMIT 1`, placa, codFrota).Scan(&vid)
-	if errors.Is(err, pgx.ErrNoRows) {
+	alt := mercosulEquivalente(placa)
+	var n int
+	var vid *uuid.UUID
+	var placaAchada string
+	err := tx.QueryRow(ctx, `
+		WITH por_placa AS (
+			SELECT id FROM public.frota_veiculos
+			WHERE $1 <> '' AND (upper(regexp_replace(placa, '[^A-Za-z0-9]', '', 'g')) = $1
+			                     OR ($2 <> '' AND upper(regexp_replace(placa, '[^A-Za-z0-9]', '', 'g')) = $2))
+			ORDER BY (upper(regexp_replace(placa, '[^A-Za-z0-9]', '', 'g')) = $1) DESC, (situacao <> 'baixado') DESC, id
+			LIMIT 1
+		), candidatos AS (
+			SELECT id, '' AS placa FROM por_placa
+			UNION ALL
+			SELECT id, upper(regexp_replace(placa, '[^A-Za-z0-9]', '', 'g')) FROM public.frota_veiculos
+			WHERE $3 <> '' AND codigo_frota = $3 AND NOT EXISTS (SELECT 1 FROM por_placa)
+		)
+		SELECT count(*), (array_agg(c.id ORDER BY c.id))[1], COALESCE((array_agg(c.placa ORDER BY c.id))[1], '')
+		FROM candidatos c
+		CROSS JOIN LATERAL (SELECT pg_advisory_xact_lock(hashtextextended('importacao_frota:' || c.id::text, 0))) trava`,
+		placa, alt, codFrota).Scan(&n, &vid, &placaAchada)
+	switch {
+	case err != nil:
+		return uuid.Nil, err
+	case n == 0:
 		return uuid.Nil, fmt.Errorf("%w: veículo não encontrado pela placa ou código de frota", importador.ErrInvalido)
+	case n > 1:
+		return uuid.Nil, fmt.Errorf("%w: código de frota %s ambíguo (mais de uma entidade)", importador.ErrInvalido, codFrota)
+	case placa != "" && placaAchada != "" && placaAchada != placa && placaAchada != alt:
+		return uuid.Nil, fmt.Errorf("%w: código de frota %s pertence a veículo de outra placa", importador.ErrInvalido, codFrota)
 	}
-	return vid, err
+	return *vid, nil
 }
 
 func importarMultaFrota(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (string, error) {

@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/compras/domain"
 	"github.com/yurythx/scap/internal/platform/database"
 )
@@ -67,13 +68,14 @@ func (fr *faultRepo) GetRequisicaoForUpdate(ctx context.Context, db database.DBT
 	return fr.inner.GetRequisicaoForUpdate(ctx, db, id)
 }
 
-func (fr *faultRepo) ListRequisicoes(ctx context.Context, db database.DBTX) ([]domain.Requisicao, error) {
+func (fr *faultRepo) ListRequisicoes(ctx context.Context, db database.DBTX, f domain.FiltroRequisicoes, p pagination.Params) ([]domain.Requisicao, int64, error) {
 	if err := fr.hook("ListRequisicoes"); err != nil {
 		var z0 []domain.Requisicao
-		return z0, err
+		var z1 int64
+		return z0, z1, err
 	}
 	defer fr.post(ctx, db)
-	return fr.inner.ListRequisicoes(ctx, db)
+	return fr.inner.ListRequisicoes(ctx, db, f, p)
 }
 
 func (fr *faultRepo) VincularFluxoRequisicao(ctx context.Context, db database.DBTX, id uuid.UUID, instanciaID uuid.UUID) error {
@@ -102,13 +104,14 @@ func (fr *faultRepo) CreateCotacao(ctx context.Context, db database.DBTX, c doma
 	return fr.inner.CreateCotacao(ctx, db, c)
 }
 
-func (fr *faultRepo) ListCotacoes(ctx context.Context, db database.DBTX, reqID *uuid.UUID) ([]domain.Cotacao, error) {
+func (fr *faultRepo) ListCotacoes(ctx context.Context, db database.DBTX, f domain.FiltroCompras, p pagination.Params) ([]domain.Cotacao, int64, error) {
 	if err := fr.hook("ListCotacoes"); err != nil {
 		var z0 []domain.Cotacao
-		return z0, err
+		var z1 int64
+		return z0, z1, err
 	}
 	defer fr.post(ctx, db)
-	return fr.inner.ListCotacoes(ctx, db, reqID)
+	return fr.inner.ListCotacoes(ctx, db, f, p)
 }
 
 func (fr *faultRepo) CreateOrdem(ctx context.Context, db database.DBTX, o domain.OrdemFornecimento) (domain.OrdemFornecimento, error) {
@@ -129,13 +132,14 @@ func (fr *faultRepo) GetOrdemForUpdate(ctx context.Context, db database.DBTX, id
 	return fr.inner.GetOrdemForUpdate(ctx, db, id)
 }
 
-func (fr *faultRepo) ListOrdens(ctx context.Context, db database.DBTX) ([]domain.OrdemFornecimento, error) {
+func (fr *faultRepo) ListOrdens(ctx context.Context, db database.DBTX, f domain.FiltroCompras, p pagination.Params) ([]domain.OrdemFornecimento, int64, error) {
 	if err := fr.hook("ListOrdens"); err != nil {
 		var z0 []domain.OrdemFornecimento
-		return z0, err
+		var z1 int64
+		return z0, z1, err
 	}
 	defer fr.post(ctx, db)
-	return fr.inner.ListOrdens(ctx, db)
+	return fr.inner.ListOrdens(ctx, db, f, p)
 }
 
 func (fr *faultRepo) NextNumeroMedicao(ctx context.Context, db database.DBTX, ordemID uuid.UUID) (int, error) {
@@ -174,13 +178,24 @@ func (fr *faultRepo) AtestarMedicao(ctx context.Context, db database.DBTX, id uu
 	return fr.inner.AtestarMedicao(ctx, db, id, status, atestadorID, ordemID, novoStatusOrdem, novoValorMedido)
 }
 
-func (fr *faultRepo) ListMedicoes(ctx context.Context, db database.DBTX, ordemID *uuid.UUID) ([]domain.Medicao, error) {
+func (fr *faultRepo) ListMedicoes(ctx context.Context, db database.DBTX, f domain.FiltroCompras, p pagination.Params) ([]domain.Medicao, int64, error) {
 	if err := fr.hook("ListMedicoes"); err != nil {
 		var z0 []domain.Medicao
-		return z0, err
+		var z1 int64
+		return z0, z1, err
 	}
 	defer fr.post(ctx, db)
-	return fr.inner.ListMedicoes(ctx, db, ordemID)
+	return fr.inner.ListMedicoes(ctx, db, f, p)
+}
+
+func (fr *faultRepo) AlvoDaOrdem(ctx context.Context, db database.DBTX, ordemID uuid.UUID) (uuid.UUID, *uuid.UUID, error) {
+	if err := fr.hook("AlvoDaOrdem"); err != nil {
+		var z0 uuid.UUID
+		var z1 *uuid.UUID
+		return z0, z1, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.AlvoDaOrdem(ctx, db, ordemID)
 }
 
 func (fr *faultRepo) CountCotacoes(ctx context.Context, db database.DBTX, reqID uuid.UUID) (int, error) {

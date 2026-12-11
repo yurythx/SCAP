@@ -3,10 +3,12 @@ package transport
 import (
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/almoxarifado/application"
 	"github.com/yurythx/scap/internal/modules/almoxarifado/domain"
 	"github.com/yurythx/scap/internal/platform/auth"
@@ -96,13 +98,66 @@ type EPIEntregaRequest struct {
 	TermoAssinado bool      `json:"termo_assinado"`
 }
 
+var categoriasItem = map[string]bool{"": true, "consumo": true, "peca_oficina": true, "epi": true, "combustivel": true, "outro": true}
+
+var tiposMovimentacao = map[string]bool{"": true, "entrada": true, "saida": true, "ajuste_entrada": true, "ajuste_saida": true, "baixa_oficina": true}
+
+// boolOpcional lê um filtro booleano: ausente é nil; só "true"/"false".
+func boolOpcional(r *http.Request, nome string) (*bool, bool) {
+	switch r.URL.Query().Get(nome) {
+	case "":
+		return nil, true
+	case "true":
+		v := true
+		return &v, true
+	case "false":
+		v := false
+		return &v, true
+	}
+	return nil, false
+}
+
+// dataOpcional aceita vazio ou AAAA-MM-DD.
+func dataOpcional(v string) bool {
+	if v == "" {
+		return true
+	}
+	_, err := time.Parse(time.DateOnly, v)
+	return err == nil
+}
+
+// uuidOpcional lê um filtro UUID: ausente é nil.
+func uuidOpcional(r *http.Request, nome string) (*uuid.UUID, bool) {
+	raw := r.URL.Query().Get(nome)
+	if raw == "" {
+		return nil, true
+	}
+	id, err := uuid.Parse(raw)
+	if err != nil {
+		return nil, false
+	}
+	return &id, true
+}
+
+// ListItens aceita q (código, descrição, código de barras ou grupo),
+// categoria, eh_epi, ativo, abaixo_minimo=true e paginação.
 func (h *Handlers) ListItens(w http.ResponseWriter, r *http.Request) {
-	out, err := h.svc.ListItens(r.Context())
+	q := r.URL.Query()
+	f := domain.FiltroItens{Texto: httputil.Query(r, "q", 100), Categoria: q.Get("categoria"), AbaixoMinimo: q.Get("abaixo_minimo") == "true"}
+	var okEPI, okAtivo bool
+	f.EhEPI, okEPI = boolOpcional(r, "eh_epi")
+	f.Ativo, okAtivo = boolOpcional(r, "ativo")
+	if !okEPI || !okAtivo || !categoriasItem[f.Categoria] {
+		h.fail(w, r, domain.ErrInvalid)
+		return
+	}
+	p := httputil.Page(r, pagination.AbsoluteMaxPageSize)
+	out, total, err := h.svc.ListItens(r.Context(), f, p)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	httputil.WriteOK(w, out)
+	httputil.WritePage(w, out, p, total)
 }
 
 func (h *Handlers) CreateItem(w http.ResponseWriter, r *http.Request) {
@@ -138,22 +193,22 @@ func (h *Handlers) UpdateItem(w http.ResponseWriter, r *http.Request) {
 	httputil.WriteOK(w, out)
 }
 
+// ListMovimentacoes aceita item_id, tipo, de, ate (AAAA-MM-DD) e paginação.
 func (h *Handlers) ListMovimentacoes(w http.ResponseWriter, r *http.Request) {
-	var itemID *uuid.UUID
-	if raw := r.URL.Query().Get("item_id"); raw != "" {
-		id, err := uuid.Parse(raw)
-		if err != nil {
-			h.fail(w, r, domain.ErrInvalid)
-			return
-		}
-		itemID = &id
+	q := r.URL.Query()
+	f := domain.FiltroMovimentacoes{Tipo: q.Get("tipo"), De: q.Get("de"), Ate: q.Get("ate")}
+	var ok bool
+	if f.ItemID, ok = uuidOpcional(r, "item_id"); !ok || !tiposMovimentacao[f.Tipo] || !dataOpcional(f.De) || !dataOpcional(f.Ate) {
+		h.fail(w, r, domain.ErrInvalid)
+		return
 	}
-	out, err := h.svc.ListMovimentacoes(r.Context(), itemID)
+	p := httputil.Page(r, pagination.AbsoluteMaxPageSize)
+	out, total, err := h.svc.ListMovimentacoes(r.Context(), f, p)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	httputil.WriteOK(w, out)
+	httputil.WritePage(w, out, p, total)
 }
 
 func (h *Handlers) RegistrarMovimentacao(w http.ResponseWriter, r *http.Request) {
@@ -174,13 +229,23 @@ func (h *Handlers) RegistrarMovimentacao(w http.ResponseWriter, r *http.Request)
 	httputil.WriteCreated(w, out)
 }
 
+// ListEPIEntregas aceita item_id, pessoa_id e paginação.
 func (h *Handlers) ListEPIEntregas(w http.ResponseWriter, r *http.Request) {
-	out, err := h.svc.ListEPIEntregas(r.Context())
+	var f domain.FiltroEPIEntregas
+	var okItem, okPessoa bool
+	f.ItemID, okItem = uuidOpcional(r, "item_id")
+	f.PessoaID, okPessoa = uuidOpcional(r, "pessoa_id")
+	if !okItem || !okPessoa {
+		h.fail(w, r, domain.ErrInvalid)
+		return
+	}
+	p := httputil.Page(r, pagination.AbsoluteMaxPageSize)
+	out, total, err := h.svc.ListEPIEntregas(r.Context(), f, p)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	httputil.WriteOK(w, out)
+	httputil.WritePage(w, out, p, total)
 }
 
 func (h *Handlers) EntregarEPI(w http.ResponseWriter, r *http.Request) {

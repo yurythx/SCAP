@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/rh/domain"
 	"github.com/yurythx/scap/internal/platform/database"
 )
@@ -68,13 +69,23 @@ func (fr *faultRepo) CreateCargo(ctx context.Context, db database.DBTX, c domain
 	return fr.inner.CreateCargo(ctx, db, c)
 }
 
-func (fr *faultRepo) ListVinculos(ctx context.Context, db database.DBTX, entidadeID *uuid.UUID) ([]domain.Vinculo, error) {
+func (fr *faultRepo) ListVinculos(ctx context.Context, db database.DBTX, f domain.FiltroVinculos, p pagination.Params) ([]domain.Vinculo, int64, error) {
 	if err := fr.hook("ListVinculos"); err != nil {
+		var z0 []domain.Vinculo
+		var z1 int64
+		return z0, z1, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.ListVinculos(ctx, db, f, p)
+}
+
+func (fr *faultRepo) ListVinculosDaPessoa(ctx context.Context, db database.DBTX, pessoaID uuid.UUID) ([]domain.Vinculo, error) {
+	if err := fr.hook("ListVinculosDaPessoa"); err != nil {
 		var z0 []domain.Vinculo
 		return z0, err
 	}
 	defer fr.post(ctx, db)
-	return fr.inner.ListVinculos(ctx, db, entidadeID)
+	return fr.inner.ListVinculosDaPessoa(ctx, db, pessoaID)
 }
 
 func (fr *faultRepo) GetVinculo(ctx context.Context, db database.DBTX, id uuid.UUID) (domain.Vinculo, error) {
@@ -95,13 +106,23 @@ func (fr *faultRepo) CreateVinculo(ctx context.Context, db database.DBTX, v doma
 	return fr.inner.CreateVinculo(ctx, db, v)
 }
 
-func (fr *faultRepo) ListAfastamentos(ctx context.Context, db database.DBTX, vinculoID *uuid.UUID) ([]domain.Afastamento, error) {
+func (fr *faultRepo) ListAfastamentos(ctx context.Context, db database.DBTX, f domain.FiltroAfastamentos, p pagination.Params) ([]domain.Afastamento, int64, error) {
 	if err := fr.hook("ListAfastamentos"); err != nil {
 		var z0 []domain.Afastamento
+		var z1 int64
+		return z0, z1, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.ListAfastamentos(ctx, db, f, p)
+}
+
+func (fr *faultRepo) GetAfastamento(ctx context.Context, db database.DBTX, id uuid.UUID) (domain.Afastamento, error) {
+	if err := fr.hook("GetAfastamento"); err != nil {
+		var z0 domain.Afastamento
 		return z0, err
 	}
 	defer fr.post(ctx, db)
-	return fr.inner.ListAfastamentos(ctx, db, vinculoID)
+	return fr.inner.GetAfastamento(ctx, db, id)
 }
 
 func (fr *faultRepo) HasAfastamentoSobreposto(ctx context.Context, db database.DBTX, vinculoID uuid.UUID, inicio string, fim string) (bool, error) {

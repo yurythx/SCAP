@@ -53,7 +53,7 @@ func TestImportadorHTTP(t *testing.T) {
 	vincPayload := `{"origem":"legado","entidade_destino":"rh_vinculos","itens":[{"chave_origem":"V-` + sfx + `","dados":{"entidade_id":"` + ent.ID + `","cpf":"` + cpf + `","codigo_cargo":"CGIMP-` + sfx + `","matricula":"MATIMP-` + sfx + `","regime_trabalho":"clt","regime_previdencia":"rgps","salario_mensal":3200,"data_admissao":"2024-03-01"}}]}`
 	loteVinc := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/importador/lotes", admin, vincPayload))
 	h.expect(http.StatusOK, http.MethodPost, "/api/v1/importador/lotes/"+loteVinc.ID+"/efetivar", admin, "")
-	vincBody := h.expect(http.StatusOK, http.MethodGet, "/api/v1/rh/vinculos", admin, "").Body.String()
+	vincBody := h.expect(http.StatusOK, http.MethodGet, "/api/v1/rh/vinculos?q=MATIMP-"+sfx, admin, "").Body.String()
 	if !strings.Contains(vincBody, "MATIMP-"+sfx) {
 		t.Fatalf("vínculo efetivado deveria aparecer em /api/v1/rh/vinculos: %s", vincBody)
 	}
@@ -62,7 +62,7 @@ func TestImportadorHTTP(t *testing.T) {
 	almoxPayload := `{"origem":"legado","entidade_destino":"almox_itens","itens":[{"chave_origem":"IT-` + sfx + `","dados":{"codigo":"IMP-` + sfx + `","descricao":"Luva Nitrílica","categoria":"epi","eh_epi":true,"ca_numero":"12345"}}]}`
 	loteAlmox := data[idResp](t, h.expect(http.StatusCreated, http.MethodPost, "/api/v1/importador/lotes", admin, almoxPayload))
 	h.expect(http.StatusOK, http.MethodPost, "/api/v1/importador/lotes/"+loteAlmox.ID+"/efetivar", admin, "")
-	itensBody := h.expect(http.StatusOK, http.MethodGet, "/api/v1/almoxarifado/itens", admin, "").Body.String()
+	itensBody := h.expect(http.StatusOK, http.MethodGet, "/api/v1/almoxarifado/itens?q=IMP-"+sfx, admin, "").Body.String()
 	if !strings.Contains(itensBody, "IMP-"+sfx) {
 		t.Fatalf("item efetivado deveria aparecer em /api/v1/almoxarifado/itens: %s", itensBody)
 	}

@@ -14,6 +14,7 @@ import (
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
 	"github.com/yurythx/scap/internal/modules/folha/domain"
 	"github.com/yurythx/scap/internal/platform/audit"
+	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/database"
 	"github.com/yurythx/scap/internal/platform/outbox"
 )
@@ -65,8 +66,10 @@ func (s *Service) CriarRubrica(ctx context.Context, r domain.Rubrica) (domain.Ru
 	return out, err
 }
 
+// ListCompetencias lista as competências das entidades em que a identidade
+// tem folha:read (ADR 013, filtro no banco).
 func (s *Service) ListCompetencias(ctx context.Context) ([]domain.Competencia, error) {
-	return s.repo.ListCompetencias(ctx, s.pool)
+	return s.repo.ListCompetencias(ctx, s.pool, auth.EscopoDoContexto(ctx, auth.PermFolhaRead))
 }
 
 func (s *Service) CriarCompetencia(ctx context.Context, c domain.Competencia) (domain.Competencia, error) {
@@ -99,12 +102,24 @@ func (s *Service) LancarManual(ctx context.Context, compID, vinculoID, rubricaID
 		if err != nil {
 			return err
 		}
+		if err := auth.ExigirEscopo(ctx, auth.PermFolhaManage, auth.InEntidade(comp.EntidadeID)); err != nil {
+			return err
+		}
 		if comp.Status == "fechada" {
 			return domain.ErrCompetenciaClosed
 		}
 		vinc, err := s.repo.GetVinculo(ctx, tx, vinculoID)
 		if err != nil {
 			return err
+		}
+		if vinc.EntidadeID != comp.EntidadeID {
+			return fmt.Errorf("%w: o vínculo é de outra entidade", domain.ErrValidation)
+		}
+		if comp.Status == "calculada" {
+			// Os totais calculados deixam de valer: o fechamento exige recálculo.
+			if err := s.repo.ReabrirCompetencia(ctx, tx, compID); err != nil {
+				return err
+			}
 		}
 		cc, err := s.repo.UpsertContracheque(ctx, tx, domain.Contracheque{
 			CompetenciaID:     compID,
@@ -138,6 +153,9 @@ func (s *Service) CalcularCompetencia(ctx context.Context, compID uuid.UUID) (do
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
 		comp, err := s.repo.GetCompetenciaForUpdate(ctx, tx, compID)
 		if err != nil {
+			return err
+		}
+		if err := auth.ExigirEscopo(ctx, auth.PermFolhaManage, auth.InEntidade(comp.EntidadeID)); err != nil {
 			return err
 		}
 		if comp.Status == "fechada" {
@@ -201,6 +219,9 @@ func (s *Service) FecharCompetencia(ctx context.Context, compID uuid.UUID, ator 
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
 		comp, err := s.repo.GetCompetenciaForUpdate(ctx, tx, compID)
 		if err != nil {
+			return err
+		}
+		if err := auth.ExigirEscopo(ctx, auth.PermFolhaFechar, auth.InEntidade(comp.EntidadeID)); err != nil {
 			return err
 		}
 		if comp.Status == "fechada" {
@@ -326,11 +347,26 @@ func (s *Service) FecharCompetencia(ctx context.Context, compID uuid.UUID, ator 
 	return out, err
 }
 
+// lerCompetencia exige folha:read na entidade da competência.
+func (s *Service) lerCompetencia(ctx context.Context, compID uuid.UUID) error {
+	comp, err := s.repo.GetCompetencia(ctx, s.pool, compID)
+	if err != nil {
+		return err
+	}
+	return auth.ExigirEscopo(ctx, auth.PermFolhaRead, auth.InEntidade(comp.EntidadeID))
+}
+
 func (s *Service) ListContracheques(ctx context.Context, compID uuid.UUID) ([]domain.Contracheque, error) {
+	if err := s.lerCompetencia(ctx, compID); err != nil {
+		return nil, err
+	}
 	return s.repo.ListContracheques(ctx, s.pool, compID)
 }
 
 func (s *Service) ListEventosESocial(ctx context.Context, compID uuid.UUID) ([]domain.EventoESocial, error) {
+	if err := s.lerCompetencia(ctx, compID); err != nil {
+		return nil, err
+	}
 	return s.repo.ListEventosESocial(ctx, s.pool, compID)
 }
 

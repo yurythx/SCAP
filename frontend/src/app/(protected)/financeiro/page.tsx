@@ -4,6 +4,10 @@ import { BookOpen, Landmark, Plus, Receipt, Scale, Wallet } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { DataState } from "@/components/plataforma/DataState";
+import { BarraBusca } from "@/components/plataforma/BarraBusca";
+import { BuscaSelect } from "@/components/plataforma/BuscaSelect";
+import { Pagination } from "@/components/plataforma/Pagination";
+import { useBuscaPaginada } from "@/components/plataforma/useBuscaPaginada";
 import { PageHeader } from "@/components/plataforma/PageHeader";
 import { useAction } from "@/components/plataforma/useAction";
 import { Badge } from "@/components/ui/Badge";
@@ -47,6 +51,8 @@ interface Titulo {
   data_vencimento: string;
   status: string;
   origem?: string;
+  pessoa_nome?: string;
+  pessoa_documento?: string;
 }
 
 // Títulos gerados por outros módulos (o credor fica na descrição: Receita
@@ -80,21 +86,30 @@ export default function FinanceiroPage() {
 
   const [aba, setAba] = useState<"titulos" | "contas" | "plano" | "lancamentos">("titulos");
   const [dialog, setDialog] = useState<"titulo" | "conta" | "plano" | "lancamento" | null>(null);
+  // Por padrão, só o que ainda está a pagar/receber (o histórico liquidado
+  // importado tem dezenas de milhares de títulos).
+  const [statusTit, setStatusTit] = useState("aberto,parcial");
+  const [tipoTit, setTipoTit] = useState("");
+  const [vencDe, setVencDe] = useState("");
+  const [vencAte, setVencAte] = useState("");
   const [baixarTituloId, setBaixarTituloId] = useState<string | null>(null);
 
-  const titQ = useApiQuery<Titulo[]>("v1/financeiro/titulos");
+  const titQ = useBuscaPaginada<Titulo>("v1/financeiro/titulos", {
+    status: statusTit,
+    tipo: tipoTit,
+    vencimento_de: vencDe,
+    vencimento_ate: vencAte,
+  });
   const conQ = useApiQuery<ContaBancaria[]>("v1/financeiro/contas");
   const plaQ = useApiQuery<ContaContabil[]>("v1/financeiro/plano-contas");
-  const lanQ = useApiQuery<Lancamento[]>("v1/financeiro/lancamentos");
+  const lanQ = useBuscaPaginada<Lancamento>("v1/financeiro/lancamentos");
   const orgQ = useApiQuery<OrgTree[]>("v1/iam/org-tree");
-  const pesQ = useApiQuery<Pessoa[]>("v1/pessoas");
 
-  const titulos = titQ.data ?? [];
+  const titulos = titQ.itens;
   const contas = conQ.data ?? [];
   const plano = plaQ.data ?? [];
-  const lancamentos = lanQ.data ?? [];
+  const lancamentos = lanQ.itens;
   const entidades = orgQ.data ?? [];
-  const pessoas = pesQ.data ?? [];
 
   const entOpts = [
     {
@@ -102,10 +117,6 @@ export default function FinanceiroPage() {
       label: entidades.length ? "Selecione uma entidade..." : "Cadastre em Organização",
     },
     ...entidades.map((e) => ({ value: e.id, label: `${e.sigla} — ${e.nome}` })),
-  ];
-  const pesOpts = [
-    { value: "", label: pessoas.length ? "Selecione uma pessoa..." : "Cadastre em /pessoas" },
-    ...pessoas.map((p) => ({ value: p.id, label: `${p.nome} (${p.documento})` })),
   ];
   const analiticasOpts = plano
     .filter((c) => c.aceita_lancamento)
@@ -132,7 +143,7 @@ export default function FinanceiroPage() {
     );
     if (ok) {
       setDialog(null);
-      void titQ.mutate();
+      void titQ.lista.mutate();
     }
   }
 
@@ -153,7 +164,7 @@ export default function FinanceiroPage() {
     );
     if (ok) {
       setBaixarTituloId(null);
-      void titQ.mutate();
+      void titQ.lista.mutate();
       void conQ.mutate();
     }
   }
@@ -221,7 +232,7 @@ export default function FinanceiroPage() {
     );
     if (ok) {
       setDialog(null);
-      void lanQ.mutate();
+      void lanQ.lista.mutate();
     }
   }
 
@@ -261,7 +272,7 @@ export default function FinanceiroPage() {
           onClick={() => setAba("titulos")}
         >
           <Receipt className="h-4 w-4" />
-          Títulos ({titulos.length})
+          Títulos ({titQ.total})
         </Button>
         <Button
           size="sm"
@@ -285,64 +296,112 @@ export default function FinanceiroPage() {
           onClick={() => setAba("lancamentos")}
         >
           <Scale className="h-4 w-4" />
-          Lançamentos ({lancamentos.length})
+          Lançamentos ({lanQ.total})
         </Button>
       </div>
 
       {aba === "titulos" && (
-        <DataState
-          loading={titQ.isLoading}
-          error={titQ.error}
-          empty={titulos.length === 0}
-          emptyTitle="Nenhum título cadastrado"
-        >
-          <ul className="grid gap-3">
-            {titulos.map((t) => (
-              <li key={t.id}>
-                <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
-                  <div>
-                    <div className="font-medium">
-                      {t.tipo === "pagar" ? "Pagar" : "Receber"} · {t.descricao}
+        <>
+          <BarraBusca
+            valor={titQ.texto}
+            onChange={titQ.setTexto}
+            placeholder="Buscar por credor, CPF/CNPJ, documento, empenho ou descrição..."
+          >
+            <Select
+              aria-label="Situação"
+              value={statusTit}
+              onChange={(e) => setStatusTit(e.target.value)}
+              options={[
+                { value: "aberto,parcial", label: "Em aberto" },
+                { value: "liquidado", label: "Liquidados" },
+                { value: "cancelado", label: "Cancelados" },
+                { value: "todos", label: "Todos" },
+              ]}
+            />
+            <Select
+              aria-label="Tipo"
+              value={tipoTit}
+              onChange={(e) => setTipoTit(e.target.value)}
+              options={[
+                { value: "", label: "Pagar e receber" },
+                { value: "pagar", label: "A pagar" },
+                { value: "receber", label: "A receber" },
+              ]}
+            />
+            <Input
+              aria-label="Vencimento de"
+              type="date"
+              value={vencDe}
+              onChange={(e) => setVencDe(e.target.value)}
+            />
+            <Input
+              aria-label="Vencimento até"
+              type="date"
+              value={vencAte}
+              onChange={(e) => setVencAte(e.target.value)}
+            />
+          </BarraBusca>
+          <DataState
+            loading={titQ.lista.isLoading}
+            error={titQ.lista.error}
+            empty={titulos.length === 0}
+            emptyTitle="Nenhum título cadastrado"
+          >
+            <ul className="grid gap-3">
+              {titulos.map((t) => (
+                <li key={t.id}>
+                  <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+                    <div>
+                      <div className="font-medium">
+                        {t.tipo === "pagar" ? "Pagar" : "Receber"} · {t.descricao}
+                      </div>
+                      {t.pessoa_nome && (
+                        <div className="text-xs font-medium text-primary">
+                          {t.pessoa_nome}
+                          {t.pessoa_documento ? ` (${t.pessoa_documento})` : ""}
+                        </div>
+                      )}
+                      <div className="text-xs text-muted-foreground">
+                        Venc.: {t.data_vencimento} · Original: {BRL.format(t.valor_original)} ·
+                        Pago: {BRL.format(t.valor_pago)}
+                        {t.numero_documento ? ` · Doc. ${t.numero_documento}` : ""}
+                        {t.numero_empenho ? ` · NE ${t.numero_empenho}` : ""}
+                        {t.origem && ORIGEM_TITULO[t.origem]
+                          ? ` · Origem: ${ORIGEM_TITULO[t.origem]}`
+                          : ""}
+                      </div>
                     </div>
-                    <div className="text-xs text-muted-foreground">
-                      Venc.: {t.data_vencimento} · Original: {BRL.format(t.valor_original)} · Pago:{" "}
-                      {BRL.format(t.valor_pago)}
-                      {t.numero_documento ? ` · Doc. ${t.numero_documento}` : ""}
-                      {t.numero_empenho ? ` · NE ${t.numero_empenho}` : ""}
-                      {t.origem && ORIGEM_TITULO[t.origem]
-                        ? ` · Origem: ${ORIGEM_TITULO[t.origem]}`
-                        : ""}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge
-                      tone={
-                        t.status === "liquidado"
-                          ? "success"
-                          : t.status === "cancelado"
-                            ? "danger"
-                            : "warning"
-                      }
-                    >
-                      {t.status}
-                    </Badge>
-                    {canPagar && (t.status === "aberto" || t.status === "parcial") ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        disabled={pending}
-                        onClick={() => setBaixarTituloId(t.id)}
+                    <div className="flex items-center gap-2">
+                      <Badge
+                        tone={
+                          t.status === "liquidado"
+                            ? "success"
+                            : t.status === "cancelado"
+                              ? "danger"
+                              : "warning"
+                        }
                       >
-                        <Wallet className="h-4 w-4" />
-                        Baixar
-                      </Button>
-                    ) : null}
-                  </div>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </DataState>
+                        {t.status}
+                      </Badge>
+                      {canPagar && (t.status === "aberto" || t.status === "parcial") ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={pending}
+                          onClick={() => setBaixarTituloId(t.id)}
+                        >
+                          <Wallet className="h-4 w-4" />
+                          Baixar
+                        </Button>
+                      ) : null}
+                    </div>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </DataState>
+          <Pagination meta={titQ.meta} onPage={titQ.setPage} />
+        </>
       )}
 
       {aba === "contas" && (
@@ -404,38 +463,42 @@ export default function FinanceiroPage() {
       )}
 
       {aba === "lancamentos" && (
-        <DataState
-          loading={lanQ.isLoading}
-          error={lanQ.error}
-          empty={lancamentos.length === 0}
-          emptyTitle="Nenhum lançamento contábil"
-        >
-          <ul className="grid gap-3">
-            {lancamentos.map((l) => (
-              <li key={l.id}>
-                <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
-                  <div>
-                    <div className="font-medium">
-                      {l.data_lancamento} · {l.historico}
+        <>
+          <DataState
+            loading={lanQ.lista.isLoading}
+            error={lanQ.lista.error}
+            empty={lancamentos.length === 0}
+            emptyTitle="Nenhum lançamento contábil"
+          >
+            <ul className="grid gap-3">
+              {lancamentos.map((l) => (
+                <li key={l.id}>
+                  <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+                    <div>
+                      <div className="font-medium">
+                        {l.data_lancamento} · {l.historico}
+                      </div>
                     </div>
-                  </div>
-                  <Badge tone="success">{BRL.format(l.valor_total)}</Badge>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </DataState>
+                    <Badge tone="success">{BRL.format(l.valor_total)}</Badge>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </DataState>
+          <Pagination meta={lanQ.meta} onPage={lanQ.setPage} />
+        </>
       )}
 
       <Dialog open={dialog === "titulo"} onClose={() => setDialog(null)} title="Novo título">
         <form onSubmit={submitTitulo} className="flex flex-col gap-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <Select id="ft-ent" name="entidade_id" label="Entidade *" options={entOpts} required />
-            <Select
+            <BuscaSelect<Pessoa>
               id="ft-pes"
               name="pessoa_id"
               label="Pessoa / Credor *"
-              options={pesOpts}
+              path="v1/pessoas"
+              rotulo={(p) => `${p.nome} (${p.documento})`}
               required
             />
           </div>

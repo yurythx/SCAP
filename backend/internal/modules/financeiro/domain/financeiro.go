@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/yurythx/scap/internal/platform/auth"
 )
 
 var (
@@ -53,8 +55,30 @@ type Titulo struct {
 	DataVencimento      string     `json:"data_vencimento"`
 	Status              string     `json:"status"`
 	ReferenciaExternaID *uuid.UUID `json:"referencia_externa_id,omitempty"`
-	CreatedAt           time.Time  `json:"created_at"`
-	UpdatedAt           time.Time  `json:"updated_at"`
+	// Só na listagem: quem é o credor/devedor, sem uma consulta por linha.
+	PessoaNome      string    `json:"pessoa_nome,omitempty"`
+	PessoaDocumento string    `json:"pessoa_documento,omitempty"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+}
+
+// FiltroTitulos é o recorte da listagem de títulos. Escopo vem da identidade
+// (ADR 013) e entra no SQL, antes da paginação. Status vazio = todos.
+type FiltroTitulos struct {
+	Escopo     auth.EscopoSQL
+	Status     []string
+	Tipo       string
+	Texto      string
+	VencDe     string
+	VencAte    string
+	EntidadeID *uuid.UUID
+}
+
+// FiltroLancamentos é o recorte da listagem de lançamentos contábeis.
+type FiltroLancamentos struct {
+	Escopo     auth.EscopoSQL
+	De, Ate    string
+	EntidadeID *uuid.UUID
 }
 
 type Baixa struct {

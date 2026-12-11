@@ -12,6 +12,7 @@ import (
 	"github.com/yurythx/scap/internal/modules/folha/application"
 	"github.com/yurythx/scap/internal/modules/folha/domain"
 	"github.com/yurythx/scap/internal/modules/folha/infrastructure"
+	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/database"
 	"github.com/yurythx/scap/internal/platform/database/dbtest"
 	"github.com/yurythx/scap/internal/platform/outbox"
@@ -91,6 +92,25 @@ func TestFalhaDoRepositorioPropaga(t *testing.T) {
 				_, err := s.LancarManual(e.ctx, c.ID, v.ID, rub, 1, 10)
 				return err
 			}
+		},
+		"Manual após cálculo": func() op {
+			c, v := e.cenario()
+			if _, err := e.real().CalcularCompetencia(e.ctx, c.ID); err != nil {
+				t.Fatal(err)
+			}
+			rub := e.rubrica("provento", false)
+			return func(s *application.Service) error {
+				_, err := s.LancarManual(e.ctx, c.ID, v.ID, rub, 1, 10)
+				return err
+			}
+		},
+		"Contracheques": func() op {
+			c, _ := e.cenario()
+			return func(s *application.Service) error { _, err := s.ListContracheques(e.ctx, c.ID); return err }
+		},
+		"eSocial": func() op {
+			c, _ := e.cenario()
+			return func(s *application.Service) error { _, err := s.ListEventosESocial(e.ctx, c.ID); return err }
 		},
 		"Calcular": func() op {
 			c, _ := e.cenario()
@@ -175,12 +195,6 @@ func TestFalhaDoRepositorioPropaga(t *testing.T) {
 				t.Fatal(err)
 			}
 			return func(s *application.Service) error { _, err := s.CalcularCompetencia(e.ctx, c.ID); return err }
-		},
-		"ListCC": func() op {
-			return func(s *application.Service) error { _, err := s.ListContracheques(e.ctx, uuid.New()); return err }
-		},
-		"ListES": func() op {
-			return func(s *application.Service) error { _, err := s.ListEventosESocial(e.ctx, uuid.New()); return err }
 		},
 		"GetParametros": func() op {
 			ent := dbtest.Entidade(t, e.pool)
@@ -536,5 +550,80 @@ func TestMapError(t *testing.T) {
 	boom := errors.New("x")
 	if application.MapError(boom) != boom {
 		t.Fatal("desconhecido passa adiante")
+	}
+}
+
+func proibido(err error) bool {
+	var ae *apperrors.Error
+	return errors.As(err, &ae) && ae.Status == 403
+}
+
+// TestEscopoERegrasDoLancamento: ADR 013 em todas as operações da
+// competência; lançamento só de vínculo da mesma entidade; lançamento depois
+// do cálculo devolve a competência a 'aberta' (exige recálculo antes de fechar).
+func TestEscopoERegrasDoLancamento(t *testing.T) {
+	e := novoEnv(t)
+	s := e.real()
+	c, v := e.cenario()
+	perms := []string{"folha:read", "folha:manage", "folha:fechar"}
+	outra := dbtest.Entidade(t, e.pool)
+	fora := auth.WithIdentity(e.ctx, auth.Identity{Scopes: []auth.Scope{{Permissions: perms, EntidadeID: &outra}}})
+	nesta := auth.WithIdentity(e.ctx, auth.Identity{Scopes: []auth.Scope{{Permissions: perms, EntidadeID: &v.EntidadeID}}})
+	rub := e.rubrica("provento", true)
+
+	contem := func(l []domain.Competencia) bool {
+		for _, x := range l {
+			if x.ID == c.ID {
+				return true
+			}
+		}
+		return false
+	}
+	if l, err := s.ListCompetencias(fora); err != nil || contem(l) {
+		t.Errorf("outra entidade vê a competência: %v", err)
+	}
+	if l, err := s.ListCompetencias(nesta); err != nil || !contem(l) {
+		t.Errorf("competência da entidade some: %v", err)
+	}
+	if _, err := s.LancarManual(fora, c.ID, v.ID, rub, 1, 10); !proibido(err) {
+		t.Errorf("lançar fora do escopo: %v", err)
+	}
+	if _, err := s.CalcularCompetencia(fora, c.ID); !proibido(err) {
+		t.Errorf("calcular fora do escopo: %v", err)
+	}
+	if _, err := s.ListContracheques(fora, c.ID); !proibido(err) {
+		t.Errorf("contracheques fora do escopo: %v", err)
+	}
+	if _, err := s.ListEventosESocial(fora, c.ID); !proibido(err) {
+		t.Errorf("eSocial fora do escopo: %v", err)
+	}
+	if _, err := s.ListContracheques(nesta, uuid.New()); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("contracheques de competência inexistente: %v", err)
+	}
+	outroVinc := dbtest.Vinculo(t, e.pool)
+	if _, err := s.LancarManual(nesta, c.ID, outroVinc.ID, rub, 1, 10); !errors.Is(err, domain.ErrValidation) {
+		t.Errorf("vínculo de outra entidade: %v", err)
+	}
+
+	if got, err := s.CalcularCompetencia(nesta, c.ID); err != nil || got.Status != "calculada" {
+		t.Fatalf("calcular: %+v %v", got, err)
+	}
+	if _, err := s.FecharCompetencia(fora, c.ID, "x"); !proibido(err) {
+		t.Errorf("fechar fora do escopo: %v", err)
+	}
+	if _, err := s.LancarManual(nesta, c.ID, v.ID, rub, 1, 10); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.FecharCompetencia(nesta, c.ID, "x"); !errors.Is(err, domain.ErrInvalidTransition) {
+		t.Errorf("fechar com lançamento posterior ao cálculo: %v", err)
+	}
+	if _, err := s.CalcularCompetencia(nesta, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.FecharCompetencia(nesta, c.ID, "x"); err != nil || got.Status != "fechada" {
+		t.Errorf("fechar após recálculo: %+v %v", got, err)
+	}
+	if l, err := s.ListContracheques(nesta, c.ID); err != nil || len(l) == 0 {
+		t.Errorf("contracheques: %d %v", len(l), err)
 	}
 }

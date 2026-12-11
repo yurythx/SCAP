@@ -4,6 +4,10 @@ import { CheckCircle2, CircleDot, Plus, Wrench } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { DataState } from "@/components/plataforma/DataState";
+import { BarraBusca } from "@/components/plataforma/BarraBusca";
+import { BuscaSelect } from "@/components/plataforma/BuscaSelect";
+import { Pagination } from "@/components/plataforma/Pagination";
+import { useBuscaPaginada } from "@/components/plataforma/useBuscaPaginada";
 import { PageHeader } from "@/components/plataforma/PageHeader";
 import { useAction } from "@/components/plataforma/useAction";
 import { Badge } from "@/components/ui/Badge";
@@ -13,10 +17,11 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { apiClient } from "@/lib/api/client";
-import { useApiQuery } from "@/lib/api/swr";
 import { usePlataforma } from "@/lib/plataforma/PlataformaProvider";
 
 interface OrdemServico {
+  veiculo_placa?: string;
+  veiculo_codigo?: string;
   id: string;
   veiculo_id: string;
   numero: string;
@@ -39,6 +44,7 @@ interface Pneu {
 }
 
 interface VeiculoOpt {
+  placa?: string;
   id: string;
   codigo_frota: string;
   marca_modelo: string;
@@ -58,19 +64,17 @@ export default function OficinaPage() {
   const canManage = can("oficina:manage");
   const { run, pending } = useAction();
 
+  const [statusOS, setStatusOS] = useState("");
+  const [situacaoPneu, setSituacaoPneu] = useState("");
   const [aba, setAba] = useState<"os" | "pneus">("os");
   const [dialog, setDialog] = useState<"os" | "pneu" | null>(null);
   const [itemOsId, setItemOsId] = useState<string | null>(null);
 
-  const osQ = useApiQuery<OrdemServico[]>("v1/oficina/os");
-  const pneusQ = useApiQuery<Pneu[]>("v1/oficina/pneus");
-  const veicQ = useApiQuery<VeiculoOpt[]>("v1/frota/veiculos");
-  const almoxQ = useApiQuery<AlmoxItemOpt[]>("v1/almoxarifado/itens");
+  const osQ = useBuscaPaginada<OrdemServico>("v1/oficina/os", { status: statusOS });
+  const pneusQ = useBuscaPaginada<Pneu>("v1/oficina/pneus", { situacao: situacaoPneu });
 
-  const ordens = osQ.data ?? [];
-  const pneus = pneusQ.data ?? [];
-  const veiculos = veicQ.data ?? [];
-  const almoxItens = almoxQ.data ?? [];
+  const ordens = osQ.itens;
+  const pneus = pneusQ.itens;
 
   async function submitOS(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -89,13 +93,13 @@ export default function OficinaPage() {
     );
     if (ok) {
       setDialog(null);
-      void osQ.mutate();
+      void osQ.lista.mutate();
     }
   }
 
   async function concluirOS(id: string) {
     const ok = await run(() => apiClient.post(`v1/oficina/os/${id}/concluir`, {}), "OS concluída");
-    if (ok) void osQ.mutate();
+    if (ok) void osQ.lista.mutate();
   }
 
   async function submitItemOS(e: FormEvent<HTMLFormElement>) {
@@ -117,7 +121,7 @@ export default function OficinaPage() {
     );
     if (ok) {
       setItemOsId(null);
-      void osQ.mutate();
+      void osQ.lista.mutate();
     }
   }
 
@@ -139,7 +143,7 @@ export default function OficinaPage() {
     );
     if (ok) {
       setDialog(null);
-      void pneusQ.mutate();
+      void pneusQ.lista.mutate();
     }
   }
 
@@ -171,7 +175,7 @@ export default function OficinaPage() {
           onClick={() => setAba("os")}
         >
           <Wrench className="h-4 w-4" />
-          Ordens de serviço ({ordens.length})
+          Ordens de serviço ({osQ.total})
         </Button>
         <Button
           size="sm"
@@ -179,111 +183,150 @@ export default function OficinaPage() {
           onClick={() => setAba("pneus")}
         >
           <CircleDot className="h-4 w-4" />
-          Pneus ({pneus.length})
+          Pneus ({pneusQ.total})
         </Button>
       </div>
 
       {aba === "os" && (
-        <DataState
-          loading={osQ.isLoading}
-          error={osQ.error}
-          empty={ordens.length === 0}
-          emptyTitle="Nenhuma ordem de serviço aberta"
-        >
-          <ul className="grid gap-3">
-            {ordens.map((o) => (
-              <li key={o.id}>
-                <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
-                  <div>
-                    <div className="font-medium">
-                      OS {o.numero} ({o.tipo})
+        <>
+          <BarraBusca
+            valor={osQ.texto}
+            onChange={osQ.setTexto}
+            placeholder="Buscar por número, placa, código de frota ou problema..."
+          >
+            <Select
+              aria-label="Status"
+              value={statusOS}
+              onChange={(e) => setStatusOS(e.target.value)}
+              options={[
+                { value: "", label: "Status: todas" },
+                { value: "aberta", label: "Aberta" },
+                { value: "em_execucao", label: "Em execução" },
+                { value: "concluida", label: "Concluída" },
+                { value: "cancelada", label: "Cancelada" },
+              ]}
+            />
+          </BarraBusca>
+          <DataState
+            loading={osQ.lista.isLoading}
+            error={osQ.lista.error}
+            empty={ordens.length === 0}
+            emptyTitle="Nenhuma ordem de serviço aberta"
+          >
+            <ul className="grid gap-3">
+              {ordens.map((o) => (
+                <li key={o.id}>
+                  <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+                    <div>
+                      <div className="font-medium">
+                        OS {o.numero} ({o.tipo})
+                        {o.veiculo_codigo || o.veiculo_placa
+                          ? ` · ${[o.veiculo_codigo, o.veiculo_placa].filter(Boolean).join(" · ")}`
+                          : ""}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {o.descricao_problema} · Peças: {BRL.format(o.custo_pecas)} · Mão de obra:{" "}
+                        {BRL.format(o.custo_mao_obra)}
+                      </div>
                     </div>
-                    <div className="text-xs text-muted-foreground">
-                      {o.descricao_problema} · Peças: {BRL.format(o.custo_pecas)} · Mão de obra:{" "}
-                      {BRL.format(o.custo_mao_obra)}
+                    <div className="flex items-center gap-2">
+                      <Badge tone={o.status === "concluida" ? "success" : "warning"}>
+                        {o.status}
+                      </Badge>
+                      {canManage && o.status !== "concluida" && o.status !== "cancelada" ? (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={pending}
+                            onClick={() => setItemOsId(o.id)}
+                          >
+                            <Plus className="h-4 w-4" />
+                            Peça/MO
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={pending}
+                            onClick={() => void concluirOS(o.id)}
+                          >
+                            <CheckCircle2 className="h-4 w-4" />
+                            Concluir
+                          </Button>
+                        </>
+                      ) : null}
                     </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge tone={o.status === "concluida" ? "success" : "warning"}>
-                      {o.status}
-                    </Badge>
-                    {canManage && o.status !== "concluida" && o.status !== "cancelada" ? (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={pending}
-                          onClick={() => setItemOsId(o.id)}
-                        >
-                          <Plus className="h-4 w-4" />
-                          Peça/MO
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={pending}
-                          onClick={() => void concluirOS(o.id)}
-                        >
-                          <CheckCircle2 className="h-4 w-4" />
-                          Concluir
-                        </Button>
-                      </>
-                    ) : null}
-                  </div>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </DataState>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </DataState>
+          <Pagination meta={osQ.meta} onPage={osQ.setPage} />
+        </>
       )}
 
       {aba === "pneus" && (
-        <DataState
-          loading={pneusQ.isLoading}
-          error={pneusQ.error}
-          empty={pneus.length === 0}
-          emptyTitle="Nenhum pneu cadastrado"
-        >
-          <ul className="grid gap-3">
-            {pneus.map((p) => (
-              <li key={p.id}>
-                <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
-                  <div>
-                    <div className="font-medium">
-                      Fogo {p.numero_fogo} — {p.marca_modelo} ({p.medida})
+        <>
+          <BarraBusca
+            valor={pneusQ.texto}
+            onChange={pneusQ.setTexto}
+            placeholder="Buscar por número de fogo, marca ou medida..."
+          >
+            <Select
+              aria-label="Situação"
+              value={situacaoPneu}
+              onChange={(e) => setSituacaoPneu(e.target.value)}
+              options={[
+                { value: "", label: "Situação: todas" },
+                { value: "estoque", label: "Estoque" },
+                { value: "montado", label: "Montado" },
+                { value: "recapagem", label: "Recapagem" },
+                { value: "sucateado", label: "Sucateado" },
+              ]}
+            />
+          </BarraBusca>
+          <DataState
+            loading={pneusQ.lista.isLoading}
+            error={pneusQ.lista.error}
+            empty={pneus.length === 0}
+            emptyTitle="Nenhum pneu cadastrado"
+          >
+            <ul className="grid gap-3">
+              {pneus.map((p) => (
+                <li key={p.id}>
+                  <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+                    <div>
+                      <div className="font-medium">
+                        Fogo {p.numero_fogo} — {p.marca_modelo} ({p.medida})
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        Sulco: {p.sulco_mm} mm · Recapagens: {p.recapagens}
+                        {p.posicao ? ` · Posição: ${p.posicao}` : ""}
+                      </div>
                     </div>
-                    <div className="text-xs text-muted-foreground">
-                      Sulco: {p.sulco_mm} mm · Recapagens: {p.recapagens}
-                      {p.posicao ? ` · Posição: ${p.posicao}` : ""}
-                    </div>
-                  </div>
-                  <Badge tone={p.situacao === "montado" ? "success" : "neutral"}>
-                    {p.situacao}
-                  </Badge>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </DataState>
+                    <Badge tone={p.situacao === "montado" ? "success" : "neutral"}>
+                      {p.situacao}
+                    </Badge>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </DataState>
+          <Pagination meta={pneusQ.meta} onPage={pneusQ.setPage} />
+        </>
       )}
 
       <Dialog open={dialog === "os"} onClose={() => setDialog(null)} title="Abrir ordem de serviço">
         <form onSubmit={submitOS} className="flex flex-col gap-3">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Select
+            <BuscaSelect<VeiculoOpt>
               id="os-veic"
               name="veiculo_id"
               label="Veículo *"
-              options={[
-                {
-                  value: "",
-                  label: veiculos.length ? "Selecione um veículo..." : "Cadastre em /frota",
-                },
-                ...veiculos.map((v) => ({
-                  value: v.id,
-                  label: `${v.codigo_frota} — ${v.marca_modelo}`,
-                })),
-              ]}
+              path="v1/frota/veiculos"
+              rotulo={(v) =>
+                `${v.codigo_frota}${v.placa ? ` (${v.placa})` : ""} — ${v.marca_modelo}`
+              }
               required
             />
             <Input id="os-num" name="numero" label="Número da OS *" required />
@@ -367,17 +410,13 @@ export default function OficinaPage() {
                 { value: "mao_obra", label: "Mão de obra" },
               ]}
             />
-            <Select
+            <BuscaSelect<AlmoxItemOpt>
               id="osi-almox"
               name="almox_item_id"
               label="Item almoxarifado (opcional)"
-              options={[
-                { value: "", label: "Nenhum / avulso" },
-                ...almoxItens.map((it) => ({
-                  value: it.id,
-                  label: `${it.codigo} — ${it.descricao} (saldo ${it.saldo_atual})`,
-                })),
-              ]}
+              path="v1/almoxarifado/itens"
+              params={{ ativo: true }}
+              rotulo={(it) => `${it.codigo} — ${it.descricao} (saldo ${it.saldo_atual})`}
             />
           </div>
           <Input id="osi-desc" name="descricao" label="Descrição *" required />

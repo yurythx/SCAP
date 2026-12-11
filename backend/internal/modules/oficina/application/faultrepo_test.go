@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/oficina/domain"
 	"github.com/yurythx/scap/internal/platform/database"
 )
@@ -58,13 +59,23 @@ func (fr *faultRepo) CreateOS(ctx context.Context, db database.DBTX, os domain.O
 	return fr.inner.CreateOS(ctx, db, os)
 }
 
-func (fr *faultRepo) ListOS(ctx context.Context, db database.DBTX) ([]domain.OrdemServico, error) {
+func (fr *faultRepo) ListOS(ctx context.Context, db database.DBTX, f domain.FiltroOS, p pagination.Params) ([]domain.OrdemServico, int64, error) {
 	if err := fr.hook("ListOS"); err != nil {
 		var z0 []domain.OrdemServico
+		var z1 int64
+		return z0, z1, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.ListOS(ctx, db, f, p)
+}
+
+func (fr *faultRepo) SituacaoVeiculo(ctx context.Context, db database.DBTX, veiculoID uuid.UUID) (string, error) {
+	if err := fr.hook("SituacaoVeiculo"); err != nil {
+		var z0 string
 		return z0, err
 	}
 	defer fr.post(ctx, db)
-	return fr.inner.ListOS(ctx, db)
+	return fr.inner.SituacaoVeiculo(ctx, db, veiculoID)
 }
 
 func (fr *faultRepo) GetOSForUpdate(ctx context.Context, db database.DBTX, id uuid.UUID) (domain.OrdemServico, error) {
@@ -112,11 +123,12 @@ func (fr *faultRepo) CreatePneu(ctx context.Context, db database.DBTX, p domain.
 	return fr.inner.CreatePneu(ctx, db, p)
 }
 
-func (fr *faultRepo) ListPneus(ctx context.Context, db database.DBTX) ([]domain.Pneu, error) {
+func (fr *faultRepo) ListPneus(ctx context.Context, db database.DBTX, f domain.FiltroPneus, p pagination.Params) ([]domain.Pneu, int64, error) {
 	if err := fr.hook("ListPneus"); err != nil {
 		var z0 []domain.Pneu
-		return z0, err
+		var z1 int64
+		return z0, z1, err
 	}
 	defer fr.post(ctx, db)
-	return fr.inner.ListPneus(ctx, db)
+	return fr.inner.ListPneus(ctx, db, f, p)
 }

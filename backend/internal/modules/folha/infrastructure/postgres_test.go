@@ -10,6 +10,7 @@ import (
 
 	"github.com/yurythx/scap/internal/modules/folha/domain"
 	"github.com/yurythx/scap/internal/modules/folha/infrastructure"
+	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/database"
 	"github.com/yurythx/scap/internal/platform/database/dbtest"
 )
@@ -24,7 +25,8 @@ func TestFalhasDoBanco(t *testing.T) {
 		_, erros["ListRubricas"] = r.ListRubricas(ctx, db)
 		_, erros["CriarRubrica"] = r.CriarRubrica(ctx, db, domain.Rubrica{})
 		_, erros["EnsureRubricaSistema"] = r.EnsureRubricaSistema(ctx, db, "1", "x", "provento", "", true, true, true)
-		_, erros["ListCompetencias"] = r.ListCompetencias(ctx, db)
+		_, erros["ListCompetencias"] = r.ListCompetencias(ctx, db, auth.EscopoSQL{Todos: true})
+		_, erros["GetCompetencia"] = r.GetCompetencia(ctx, db, id)
 		_, erros["CriarCompetencia"] = r.CriarCompetencia(ctx, db, domain.Competencia{})
 		_, erros["GetCompetenciaForUpdate"] = r.GetCompetenciaForUpdate(ctx, db, id)
 		_, erros["ListVinculosAtivos"] = r.ListVinculosAtivos(ctx, db, id, agora, agora)
@@ -47,6 +49,7 @@ func TestFalhasDoBanco(t *testing.T) {
 		_, erros["GetParametrosEntidade"] = r.GetParametrosEntidade(ctx, db, id)
 		_, erros["UpsertParametrosEntidade"] = r.UpsertParametrosEntidade(ctx, db, domain.ParametrosPadrao(id))
 		if nome == "fail" {
+			erros["ReabrirCompetencia"] = r.ReabrirCompetencia(ctx, db, id)
 			erros["LimparItensAutomaticos"] = r.LimparItensAutomaticos(ctx, db, id)
 			erros["RemoverContrachequesFora"] = r.RemoverContrachequesFora(ctx, db, id, nil)
 		}

@@ -4,6 +4,10 @@ import { Briefcase, CalendarCheck2, Check, Plus, UserCheck, Users, X } from "luc
 import { useState, type FormEvent } from "react";
 
 import { DataState } from "@/components/plataforma/DataState";
+import { BarraBusca } from "@/components/plataforma/BarraBusca";
+import { BuscaSelect } from "@/components/plataforma/BuscaSelect";
+import { Pagination } from "@/components/plataforma/Pagination";
+import { useBuscaPaginada } from "@/components/plataforma/useBuscaPaginada";
 import { PageHeader } from "@/components/plataforma/PageHeader";
 import { useAction } from "@/components/plataforma/useAction";
 import { Badge } from "@/components/ui/Badge";
@@ -38,6 +42,12 @@ interface Vinculo {
   salario_mensal: number;
   data_admissao: string;
   situacao: string;
+  pessoa_nome?: string;
+  pessoa_documento?: string;
+}
+
+function rotuloVinculo(v: Vinculo): string {
+  return `${v.pessoa_nome ? `${v.pessoa_nome} — ` : ""}Matrícula ${v.matricula} (${v.regime_trabalho.toUpperCase()})`;
 }
 
 interface Afastamento {
@@ -48,6 +58,8 @@ interface Afastamento {
   fim: string;
   status: string;
   observacao?: string;
+  vinculo_matricula?: string;
+  pessoa_nome?: string;
 }
 
 interface Dependente {
@@ -145,12 +157,10 @@ function CargoForm({ onDone }: { onDone: () => void }) {
 
 function VinculoForm({
   cargos,
-  pessoas,
   entidades,
   onDone,
 }: {
   cargos: Cargo[];
-  pessoas: Pessoa[];
   entidades: Entidade[];
   onDone: () => void;
 }) {
@@ -197,17 +207,12 @@ function VinculoForm({
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       <div className="grid gap-3 sm:grid-cols-2">
-        <Select
+        <BuscaSelect<Pessoa>
           id="vinc-pessoa"
           name="pessoa_id"
           label="Pessoa *"
-          options={[
-            {
-              value: "",
-              label: pessoas.length ? "Selecione uma pessoa..." : "Cadastre em /pessoas",
-            },
-            ...pessoas.map((p) => ({ value: p.id, label: `${p.nome} (${p.documento})` })),
-          ]}
+          path="v1/pessoas"
+          rotulo={(p) => `${p.nome} (${p.documento})`}
           required
         />
         <Select
@@ -291,7 +296,7 @@ function VinculoForm({
   );
 }
 
-function AfastamentoForm({ vinculos, onDone }: { vinculos: Vinculo[]; onDone: () => void }) {
+function AfastamentoForm({ onDone }: { onDone: () => void }) {
   const { run, pending } = useAction();
 
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -314,14 +319,13 @@ function AfastamentoForm({ vinculos, onDone }: { vinculos: Vinculo[]; onDone: ()
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
-      <Select
+      <BuscaSelect<Vinculo>
         id="af-vinc"
         name="vinculo_id"
         label="Vínculo *"
-        options={vinculos.map((v) => ({
-          value: v.id,
-          label: `Matrícula ${v.matricula} (${v.regime_trabalho.toUpperCase()})`,
-        }))}
+        path="v1/rh/vinculos"
+        params={{ situacao: "ativo" }}
+        rotulo={rotuloVinculo}
         required
       />
       <Select
@@ -346,11 +350,9 @@ function AfastamentoForm({ vinculos, onDone }: { vinculos: Vinculo[]; onDone: ()
 
 function DependenteForm({
   servidorPessoaId,
-  pessoas,
   onDone,
 }: {
   servidorPessoaId: string;
-  pessoas: Pessoa[];
   onDone: () => void;
 }) {
   const { run, pending } = useAction();
@@ -377,13 +379,12 @@ function DependenteForm({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
-      <Select
+      <BuscaSelect<Pessoa>
         id="dep-pessoa"
         name="dependente_pessoa_id"
         label="Dependente (cadastro de pessoas) *"
-        options={pessoas
-          .filter((p) => p.id !== servidorPessoaId)
-          .map((p) => ({ value: p.id, label: p.nome }))}
+        path="v1/pessoas"
+        rotulo={(p) => `${p.nome} (${p.documento})`}
         required
       />
       <Select
@@ -416,20 +417,10 @@ function DependenteForm({
   );
 }
 
-function DependentesAba({
-  vinculos,
-  pessoas,
-  canManage,
-}: {
-  vinculos: Vinculo[];
-  pessoas: Pessoa[];
-  canManage: boolean;
-}) {
+function DependentesAba({ canManage }: { canManage: boolean }) {
   const { run, pending } = useAction();
   const [servidor, setServidor] = useState("");
   const [novo, setNovo] = useState(false);
-  const nome = (id: string) => pessoas.find((p) => p.id === id)?.nome ?? id;
-  const servidores = [...new Set(vinculos.map((v) => v.pessoa_id))];
   const depsQ = useApiQuery<Dependente[]>(
     servidor ? `v1/rh/pessoas/${servidor}/dependentes` : null,
   );
@@ -453,15 +444,13 @@ function DependentesAba({
 
   return (
     <div className="flex flex-col gap-3">
-      <Select
+      <BuscaSelect<Vinculo>
         id="dep-servidor"
+        name="servidor_vinculo"
         label="Servidor"
-        value={servidor}
-        onChange={(e) => setServidor(e.target.value)}
-        options={[
-          { value: "", label: "Selecione o servidor" },
-          ...servidores.map((id) => ({ value: id, label: nome(id) })),
-        ]}
+        path="v1/rh/vinculos"
+        rotulo={rotuloVinculo}
+        onChange={(_, v) => setServidor(v?.pessoa_id ?? "")}
       />
       {servidor ? (
         <DataState
@@ -476,7 +465,7 @@ function DependentesAba({
                 <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
                   <div>
                     <div className="font-medium">
-                      {d.dependente_nome ?? nome(d.dependente_pessoa_id)} ·{" "}
+                      {d.dependente_nome ?? d.dependente_pessoa_id} ·{" "}
                       {PARENTESCO[d.parentesco] ?? d.parentesco}
                     </div>
                     <div className="text-xs text-muted-foreground">
@@ -539,7 +528,6 @@ function DependentesAba({
       <Dialog open={novo} onClose={() => setNovo(false)} title="Novo dependente">
         <DependenteForm
           servidorPessoaId={servidor}
-          pessoas={pessoas}
           onDone={() => {
             setNovo(false);
             void depsQ.mutate();
@@ -555,19 +543,19 @@ export default function RHPage() {
   const canManage = can("rh:manage");
   const { run, pending } = useAction();
 
+  const [situacaoVinc, setSituacaoVinc] = useState("");
+  const [statusAfast, setStatusAfast] = useState("");
   const [aba, setAba] = useState<Aba>("cargos");
   const [dialog, setDialog] = useState<"cargo" | "vinculo" | "afastamento" | null>(null);
 
   const cargosQ = useApiQuery<Cargo[]>("v1/rh/cargos");
-  const vinculosQ = useApiQuery<Vinculo[]>("v1/rh/vinculos");
-  const afastQ = useApiQuery<Afastamento[]>("v1/rh/afastamentos");
-  const pessoasQ = useApiQuery<Pessoa[]>("v1/pessoas");
+  const vinculosQ = useBuscaPaginada<Vinculo>("v1/rh/vinculos", { situacao: situacaoVinc });
+  const afastQ = useBuscaPaginada<Afastamento>("v1/rh/afastamentos", { status: statusAfast });
   const orgQ = useApiQuery<OrgTree[]>("v1/iam/org-tree");
 
   const cargos = cargosQ.data ?? [];
-  const vinculos = vinculosQ.data ?? [];
-  const afastamentos = afastQ.data ?? [];
-  const pessoas = pessoasQ.data ?? [];
+  const vinculos = vinculosQ.itens;
+  const afastamentos = afastQ.itens;
   const entidades = orgQ.data ?? [];
 
   async function decidir(id: string, status: "aprovado" | "recusado") {
@@ -575,7 +563,7 @@ export default function RHPage() {
       () => apiClient.post(`v1/rh/afastamentos/${id}/decidir`, { status, observacao: "" }),
       status === "aprovado" ? "Afastamento aprovado (portaria emitida)" : "Afastamento recusado",
     );
-    if (ok) void afastQ.mutate();
+    if (ok) void afastQ.lista.mutate();
   }
 
   return (
@@ -622,7 +610,7 @@ export default function RHPage() {
           onClick={() => setAba("vinculos")}
         >
           <UserCheck className="h-4 w-4" />
-          Vínculos ({vinculos.length})
+          Vínculos ({vinculosQ.total})
         </Button>
         <Button
           size="sm"
@@ -632,7 +620,7 @@ export default function RHPage() {
           onClick={() => setAba("afastamentos")}
         >
           <CalendarCheck2 className="h-4 w-4" />
-          Afastamentos ({afastamentos.length})
+          Afastamentos ({afastQ.total})
         </Button>
         <Button
           size="sm"
@@ -646,9 +634,7 @@ export default function RHPage() {
         </Button>
       </div>
 
-      {aba === "dependentes" && (
-        <DependentesAba vinculos={vinculos} pessoas={pessoas} canManage={canManage} />
-      )}
+      {aba === "dependentes" && <DependentesAba canManage={canManage} />}
 
       {aba === "cargos" && (
         <DataState
@@ -680,91 +666,137 @@ export default function RHPage() {
       )}
 
       {aba === "vinculos" && (
-        <DataState
-          loading={vinculosQ.isLoading}
-          error={vinculosQ.error}
-          empty={vinculos.length === 0}
-          emptyTitle="Nenhum vínculo cadastrado"
-        >
-          <ul className="grid gap-3">
-            {vinculos.map((v) => (
-              <li key={v.id}>
-                <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
-                  <div>
-                    <div className="font-medium">Matrícula {v.matricula}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {REGIME_TRABALHO[v.regime_trabalho] ?? v.regime_trabalho} ·{" "}
-                      {v.regime_previdencia.toUpperCase()} · {v.carga_horaria_semanal}h/sem ·{" "}
-                      {BRL.format(v.salario_mensal)} · Admissão {v.data_admissao}
+        <>
+          <BarraBusca
+            valor={vinculosQ.texto}
+            onChange={vinculosQ.setTexto}
+            placeholder="Buscar por nome, CPF ou matrícula..."
+          >
+            <Select
+              aria-label="Situação"
+              value={situacaoVinc}
+              onChange={(e) => setSituacaoVinc(e.target.value)}
+              options={[
+                { value: "", label: "Situação: todas" },
+                { value: "ativo", label: "Ativo" },
+                { value: "afastado", label: "Afastado" },
+                { value: "ferias", label: "Férias" },
+                { value: "desligado", label: "Desligado" },
+              ]}
+            />
+          </BarraBusca>
+          <DataState
+            loading={vinculosQ.lista.isLoading}
+            error={vinculosQ.lista.error}
+            empty={vinculos.length === 0}
+            emptyTitle="Nenhum vínculo cadastrado"
+          >
+            <ul className="grid gap-3">
+              {vinculos.map((v) => (
+                <li key={v.id}>
+                  <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+                    <div>
+                      <div className="font-medium">{rotuloVinculo(v)}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {REGIME_TRABALHO[v.regime_trabalho] ?? v.regime_trabalho} ·{" "}
+                        {v.regime_previdencia.toUpperCase()} · {v.carga_horaria_semanal}h/sem ·{" "}
+                        {BRL.format(v.salario_mensal)} · Admissão {v.data_admissao}
+                      </div>
                     </div>
-                  </div>
-                  <Badge tone={v.situacao === "ativo" ? "success" : "warning"}>{v.situacao}</Badge>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </DataState>
+                    <Badge tone={v.situacao === "ativo" ? "success" : "warning"}>
+                      {v.situacao}
+                    </Badge>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </DataState>
+          <Pagination meta={vinculosQ.meta} onPage={vinculosQ.setPage} />
+        </>
       )}
 
       {aba === "afastamentos" && (
-        <DataState
-          loading={afastQ.isLoading}
-          error={afastQ.error}
-          empty={afastamentos.length === 0}
-          emptyTitle="Nenhum afastamento registrado"
-        >
-          <ul className="grid gap-3">
-            {afastamentos.map((a) => (
-              <li key={a.id}>
-                <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
-                  <div>
-                    <div className="font-medium">
-                      {AFASTAMENTO_TIPO[a.tipo] ?? a.tipo} · {a.inicio} a {a.fim}
+        <>
+          <div className="flex gap-3">
+            <Select
+              aria-label="Status"
+              value={statusAfast}
+              onChange={(e) => setStatusAfast(e.target.value)}
+              options={[
+                { value: "", label: "Status: todos" },
+                { value: "solicitado", label: "Solicitado" },
+                { value: "aprovado", label: "Aprovado" },
+                { value: "recusado", label: "Recusado" },
+                { value: "cancelado", label: "Cancelado" },
+              ]}
+            />
+          </div>
+
+          <DataState
+            loading={afastQ.lista.isLoading}
+            error={afastQ.lista.error}
+            empty={afastamentos.length === 0}
+            emptyTitle="Nenhum afastamento registrado"
+          >
+            <ul className="grid gap-3">
+              {afastamentos.map((a) => (
+                <li key={a.id}>
+                  <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
+                    <div>
+                      <div className="font-medium">
+                        {AFASTAMENTO_TIPO[a.tipo] ?? a.tipo} · {a.inicio} a {a.fim}
+                      </div>
+                      {a.pessoa_nome ? (
+                        <div className="text-xs font-medium text-primary">
+                          {a.pessoa_nome} — Matrícula {a.vinculo_matricula}
+                        </div>
+                      ) : null}
+                      {a.observacao ? (
+                        <div className="text-xs text-muted-foreground">{a.observacao}</div>
+                      ) : null}
                     </div>
-                    {a.observacao ? (
-                      <div className="text-xs text-muted-foreground">{a.observacao}</div>
-                    ) : null}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge
-                      tone={
-                        a.status === "aprovado"
-                          ? "success"
-                          : a.status === "recusado"
-                            ? "danger"
-                            : "warning"
-                      }
-                    >
-                      {a.status}
-                    </Badge>
-                    {canManage && a.status === "solicitado" ? (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={pending}
-                          aria-label={`Aprovar afastamento ${a.id}`}
-                          onClick={() => void decidir(a.id, "aprovado")}
-                        >
-                          <Check className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={pending}
-                          aria-label={`Recusar afastamento ${a.id}`}
-                          onClick={() => void decidir(a.id, "recusado")}
-                        >
-                          <X className="h-4 w-4" />
-                        </Button>
-                      </>
-                    ) : null}
-                  </div>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </DataState>
+                    <div className="flex items-center gap-2">
+                      <Badge
+                        tone={
+                          a.status === "aprovado"
+                            ? "success"
+                            : a.status === "recusado"
+                              ? "danger"
+                              : "warning"
+                        }
+                      >
+                        {a.status}
+                      </Badge>
+                      {canManage && a.status === "solicitado" ? (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={pending}
+                            aria-label={`Aprovar afastamento ${a.id}`}
+                            onClick={() => void decidir(a.id, "aprovado")}
+                          >
+                            <Check className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={pending}
+                            aria-label={`Recusar afastamento ${a.id}`}
+                            onClick={() => void decidir(a.id, "recusado")}
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </>
+                      ) : null}
+                    </div>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </DataState>
+          <Pagination meta={afastQ.meta} onPage={afastQ.setPage} />
+        </>
       )}
 
       <Dialog open={dialog === "cargo"} onClose={() => setDialog(null)} title="Novo cargo">
@@ -779,11 +811,10 @@ export default function RHPage() {
       <Dialog open={dialog === "vinculo"} onClose={() => setDialog(null)} title="Novo vínculo">
         <VinculoForm
           cargos={cargos}
-          pessoas={pessoas}
           entidades={entidades}
           onDone={() => {
             setDialog(null);
-            void vinculosQ.mutate();
+            void vinculosQ.lista.mutate();
           }}
         />
       </Dialog>
@@ -794,10 +825,9 @@ export default function RHPage() {
         title="Solicitar afastamento"
       >
         <AfastamentoForm
-          vinculos={vinculos}
           onDone={() => {
             setDialog(null);
-            void afastQ.mutate();
+            void afastQ.lista.mutate();
           }}
         />
       </Dialog>

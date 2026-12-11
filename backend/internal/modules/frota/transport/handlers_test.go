@@ -15,6 +15,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/frota"
 	"github.com/yurythx/scap/internal/modules/frota/application"
 	"github.com/yurythx/scap/internal/modules/frota/domain"
@@ -32,23 +33,23 @@ var errFora = errors.New("banco fora")
 
 type quebrado struct{ *infrastructure.Repository }
 
-func (quebrado) ListVeiculos(context.Context, database.DBTX) ([]domain.Veiculo, error) {
-	return nil, errFora
+func (quebrado) ListVeiculos(context.Context, database.DBTX, domain.FiltroVeiculos, pagination.Params) ([]domain.Veiculo, int64, error) {
+	return nil, 0, errFora
 }
-func (quebrado) ListMotoristas(context.Context, database.DBTX) ([]domain.Motorista, error) {
-	return nil, errFora
+func (quebrado) ListMotoristas(context.Context, database.DBTX, string, pagination.Params) ([]domain.Motorista, int64, error) {
+	return nil, 0, errFora
 }
-func (quebrado) ListAbastecimentos(context.Context, database.DBTX, *uuid.UUID) ([]domain.Abastecimento, error) {
-	return nil, errFora
+func (quebrado) ListAbastecimentos(context.Context, database.DBTX, domain.FiltroRegistros, pagination.Params) ([]domain.Abastecimento, int64, error) {
+	return nil, 0, errFora
 }
-func (quebrado) ListMultas(context.Context, database.DBTX, *uuid.UUID) ([]domain.Multa, error) {
-	return nil, errFora
+func (quebrado) ListMultas(context.Context, database.DBTX, domain.FiltroRegistros, pagination.Params) ([]domain.Multa, int64, error) {
+	return nil, 0, errFora
 }
-func (quebrado) ListTaxas(context.Context, database.DBTX, *uuid.UUID) ([]domain.Taxa, error) {
-	return nil, errFora
+func (quebrado) ListTaxas(context.Context, database.DBTX, domain.FiltroRegistros, pagination.Params) ([]domain.Taxa, int64, error) {
+	return nil, 0, errFora
 }
-func (quebrado) ListDiarios(context.Context, database.DBTX, *uuid.UUID) ([]domain.DiarioBordo, error) {
-	return nil, errFora
+func (quebrado) ListDiarios(context.Context, database.DBTX, domain.FiltroRegistros, pagination.Params) ([]domain.DiarioBordo, int64, error) {
+	return nil, 0, errFora
 }
 
 func roteador(svc *application.Service) http.Handler {
@@ -117,15 +118,42 @@ func TestRotas(t *testing.T) {
 	espera(422, pedir(r, "GET", "/frota/multas?veiculo_id=x", ""), "multas query")
 	espera(200, pedir(r, "GET", "/frota/multas?veiculo_id="+env.Data.ID, ""), "multas query ok")
 	espera(201, pedir(r, "POST", "/frota/multas", `{"veiculo_id":"`+env.Data.ID+`","data_infracao":"2026-01-10","descricao":"Estacionamento irregular","pontos":3,"valor":130.16}`), "multa")
-	espera(422, pedir(r, "POST", "/frota/multas", `{"veiculo_id":"`+uuid.NewString()+`","data_infracao":"2026-01-10","descricao":"X","valor":100}`), "multa sem veículo")
+	espera(404, pedir(r, "POST", "/frota/multas", `{"veiculo_id":"`+uuid.NewString()+`","data_infracao":"2026-01-10","descricao":"X","valor":100}`), "multa sem veículo")
 	espera(422, pedir(r, "GET", "/frota/taxas?veiculo_id=x", ""), "taxas query")
 	espera(200, pedir(r, "GET", "/frota/taxas?veiculo_id="+env.Data.ID, ""), "taxas query ok")
 	espera(201, pedir(r, "POST", "/frota/taxas", `{"veiculo_id":"`+env.Data.ID+`","tipo":"licenciamento","exercicio":2026,"vencimento":"2026-05-30","valor":180}`), "taxa")
-	espera(422, pedir(r, "POST", "/frota/taxas", `{"veiculo_id":"`+uuid.NewString()+`","tipo":"ipva","exercicio":2026,"vencimento":"2026-05-30","valor":100}`), "taxa sem veículo")
+	espera(404, pedir(r, "POST", "/frota/taxas", `{"veiculo_id":"`+uuid.NewString()+`","tipo":"ipva","exercicio":2026,"vencimento":"2026-05-30","valor":100}`), "taxa sem veículo")
 	espera(422, pedir(r, "GET", "/frota/diarios?veiculo_id=x", ""), "diarios query")
 	espera(200, pedir(r, "GET", "/frota/diarios?veiculo_id="+env.Data.ID, ""), "diarios query ok")
 	espera(201, pedir(r, "POST", "/frota/diarios", `{"veiculo_id":"`+env.Data.ID+`","saida_em":"2026-01-10T08:00:00Z","medidor_inicial":100,"medidor_final":150,"origem":"Garagem","destino":"Obra"}`), "diario")
-	espera(422, pedir(r, "POST", "/frota/diarios", `{"veiculo_id":"`+uuid.NewString()+`","saida_em":"2026-01-10T08:00:00Z","medidor_inicial":100}`), "diario sem veículo")
+	espera(404, pedir(r, "POST", "/frota/diarios", `{"veiculo_id":"`+uuid.NewString()+`","saida_em":"2026-01-10T08:00:00Z","medidor_inicial":100}`), "diario sem veículo")
+	espera(403, pedirOutraEntidade(r, "POST", "/frota/taxas", `{"veiculo_id":"`+env.Data.ID+`","tipo":"ipva","exercicio":2026,"vencimento":"2026-05-30","valor":1}`), "taxa fora escopo")
+
+	// Filtros e paginação.
+	for _, u := range []string{
+		"/frota/veiculos?q=v-&situacao=disponivel&tipo=leve&entidade_id=" + ent.String() + "&page=1&page_size=5",
+		"/frota/motoristas?q=b&page_size=5",
+		"/frota/abastecimentos?de=2026-01-01&ate=2026-12-31",
+		"/frota/multas?status=aberta&de=2026-01-01", "/frota/taxas?status=paga", "/frota/diarios?ate=2026-12-31",
+	} {
+		espera(200, pedir(r, "GET", u, ""), u)
+	}
+	for _, u := range []string{
+		"/frota/veiculos?situacao=x", "/frota/veiculos?tipo=x", "/frota/veiculos?entidade_id=x",
+		"/frota/abastecimentos?de=x", "/frota/multas?status=isenta", "/frota/taxas?status=recorrida", "/frota/diarios?ate=2026-02-30",
+	} {
+		espera(422, pedir(r, "GET", u, ""), u)
+	}
+	w := pedir(r, "GET", "/frota/veiculos?entidade_id="+ent.String()+"&page_size=1", "")
+	var pagina struct {
+		Data []map[string]any `json:"data"`
+		Meta struct {
+			TotalItems int `json:"total_items"`
+		} `json:"meta"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &pagina); err != nil || len(pagina.Data) != 1 || pagina.Meta.TotalItems != 1 {
+		t.Fatalf("página de veículos: %s", w.Body.String())
+	}
 }
 
 func TestModulo(t *testing.T) {

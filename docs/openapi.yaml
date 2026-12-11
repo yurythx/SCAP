@@ -141,11 +141,15 @@ components:
                 id:
                     format: uuid
                     type: string
+                item_descricao:
+                    type: string
                 item_id:
                     format: uuid
                     type: string
                 pessoa_id:
                     format: uuid
+                    type: string
+                pessoa_nome:
                     type: string
                 quantidade:
                     type: number
@@ -320,6 +324,10 @@ components:
                     type: string
                 id:
                     format: uuid
+                    type: string
+                item_codigo:
+                    type: string
+                item_descricao:
                     type: string
                 item_id:
                     format: uuid
@@ -4224,6 +4232,8 @@ components:
                 created_at:
                     format: date-time
                     type: string
+                fornecedor_nome:
+                    type: string
                 fornecedor_pessoa_id:
                     format: uuid
                     type: string
@@ -4364,6 +4374,8 @@ components:
                     type: string
                 emitida_em:
                     format: date-time
+                    type: string
+                fornecedor_nome:
                     type: string
                 fornecedor_pessoa_id:
                     format: uuid
@@ -6459,9 +6471,13 @@ components:
                     type: string
                 origem:
                     type: string
+                pessoa_documento:
+                    type: string
                 pessoa_id:
                     format: uuid
                     nullable: true
+                    type: string
+                pessoa_nome:
                     type: string
                 referencia_externa_id:
                     format: uuid
@@ -7366,10 +7382,16 @@ components:
                 motorista_id:
                     format: uuid
                     type: string
+                motorista_nome:
+                    type: string
                 valor_total:
                     type: number
+                veiculo_codigo:
+                    type: string
                 veiculo_id:
                     format: uuid
+                    type: string
+                veiculo_placa:
                     type: string
             required:
                 - combustivel
@@ -7430,6 +7452,8 @@ components:
                 motorista_id:
                     format: uuid
                     type: string
+                motorista_nome:
+                    type: string
                 observacao:
                     type: string
                 origem:
@@ -7437,8 +7461,12 @@ components:
                 saida_em:
                     format: date-time
                     type: string
+                veiculo_codigo:
+                    type: string
                 veiculo_id:
                     format: uuid
+                    type: string
+                veiculo_placa:
                     type: string
             required:
                 - created_at
@@ -7499,8 +7527,12 @@ components:
                 id:
                     format: uuid
                     type: string
+                pessoa_documento:
+                    type: string
                 pessoa_id:
                     format: uuid
+                    type: string
+                pessoa_nome:
                     type: string
             required:
                 - ativo
@@ -7556,14 +7588,20 @@ components:
                 motorista_id:
                     format: uuid
                     type: string
+                motorista_nome:
+                    type: string
                 pontos:
                     type: integer
                 status:
                     type: string
                 valor:
                     type: number
+                veiculo_codigo:
+                    type: string
                 veiculo_id:
                     format: uuid
+                    type: string
+                veiculo_placa:
                     type: string
                 vencimento:
                     type: string
@@ -7633,6 +7671,8 @@ components:
                 id:
                     format: uuid
                     type: string
+                motorista_nome:
+                    type: string
                 observacao:
                     type: string
                 status:
@@ -7641,8 +7681,12 @@ components:
                     type: string
                 valor:
                     type: number
+                veiculo_codigo:
+                    type: string
                 veiculo_id:
                     format: uuid
+                    type: string
+                veiculo_placa:
                     type: string
                 vencimento:
                     type: string
@@ -10551,8 +10595,12 @@ components:
                 updated_at:
                     format: date-time
                     type: string
+                veiculo_codigo:
+                    type: string
                 veiculo_id:
                     format: uuid
+                    type: string
+                veiculo_placa:
                     type: string
             required:
                 - aberta_em
@@ -13223,6 +13271,8 @@ components:
                     type: string
                 observacao:
                     type: string
+                pessoa_nome:
+                    type: string
                 status:
                     type: string
                 tipo:
@@ -13232,6 +13282,8 @@ components:
                     type: string
                 vinculo_id:
                     format: uuid
+                    type: string
+                vinculo_matricula:
                     type: string
             required:
                 - created_at
@@ -13461,8 +13513,12 @@ components:
                     type: string
                 nit_pis:
                     type: string
+                pessoa_documento:
+                    type: string
                 pessoa_id:
                     format: uuid
+                    type: string
+                pessoa_nome:
                     type: string
                 regime_previdencia:
                     type: string
@@ -15312,6 +15368,9 @@ paths:
         get:
             description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
             operationId: getAlmoxarifadoEpisEntregas
+            parameters:
+                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/PageSize'
             responses:
                 "200":
                     content:
@@ -15324,8 +15383,10 @@ paths:
                                             items:
                                                 $ref: '#/components/schemas/AlmoxarifadoEPIEntrega'
                                             type: array
+                                        meta:
+                                            $ref: '#/components/schemas/PaginationMeta'
                                       type: object
-                    description: Sucesso — payload em `data`.
+                    description: Página de itens em `data`, paginação em `meta`.
                     x-projeto-nova-generated: true
                 "401":
                     $ref: '#/components/responses/Unauthorized'
@@ -15386,6 +15447,28 @@ paths:
         get:
             description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
             operationId: getAlmoxarifadoItens
+            parameters:
+                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/PageSize'
+                - in: query
+                  name: q
+                  required: false
+                  schema:
+                    maxLength: 100
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: categoria
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: abaixo_minimo
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
             responses:
                 "200":
                     content:
@@ -15398,8 +15481,10 @@ paths:
                                             items:
                                                 $ref: '#/components/schemas/AlmoxarifadoItem'
                                             type: array
+                                        meta:
+                                            $ref: '#/components/schemas/PaginationMeta'
                                       type: object
-                    description: Sucesso — payload em `data`.
+                    description: Página de itens em `data`, paginação em `meta`.
                     x-projeto-nova-generated: true
                 "401":
                     $ref: '#/components/responses/Unauthorized'
@@ -15507,8 +15592,22 @@ paths:
             description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
             operationId: getAlmoxarifadoMovimentacoes
             parameters:
+                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/PageSize'
                 - in: query
-                  name: item_id
+                  name: tipo
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: de
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: ate
                   required: false
                   schema:
                     type: string
@@ -15525,8 +15624,10 @@ paths:
                                             items:
                                                 $ref: '#/components/schemas/AlmoxarifadoMovimentacao'
                                             type: array
+                                        meta:
+                                            $ref: '#/components/schemas/PaginationMeta'
                                       type: object
-                    description: Sucesso — payload em `data`.
+                    description: Página de itens em `data`, paginação em `meta`.
                     x-projeto-nova-generated: true
                 "401":
                     $ref: '#/components/responses/Unauthorized'
@@ -21999,10 +22100,26 @@ paths:
             description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
             operationId: getComprasCotacoes
             parameters:
+                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/PageSize'
+                - in: query
+                  name: status
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
                 - in: query
                   name: requisicao_id
                   required: false
                   schema:
+                    format: uuid
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: ordem_id
+                  required: false
+                  schema:
+                    format: uuid
                     type: string
                   x-projeto-nova-generated: true
             responses:
@@ -22017,8 +22134,10 @@ paths:
                                             items:
                                                 $ref: '#/components/schemas/ComprasCotacao'
                                             type: array
+                                        meta:
+                                            $ref: '#/components/schemas/PaginationMeta'
                                       type: object
-                    description: Sucesso — payload em `data`.
+                    description: Página de itens em `data`, paginação em `meta`.
                     x-projeto-nova-generated: true
                 "401":
                     $ref: '#/components/responses/Unauthorized'
@@ -22080,10 +22199,26 @@ paths:
             description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
             operationId: getComprasMedicoes
             parameters:
+                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/PageSize'
+                - in: query
+                  name: status
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: requisicao_id
+                  required: false
+                  schema:
+                    format: uuid
+                    type: string
+                  x-projeto-nova-generated: true
                 - in: query
                   name: ordem_id
                   required: false
                   schema:
+                    format: uuid
                     type: string
                   x-projeto-nova-generated: true
             responses:
@@ -22098,8 +22233,10 @@ paths:
                                             items:
                                                 $ref: '#/components/schemas/ComprasMedicao'
                                             type: array
+                                        meta:
+                                            $ref: '#/components/schemas/PaginationMeta'
                                       type: object
-                    description: Sucesso — payload em `data`.
+                    description: Página de itens em `data`, paginação em `meta`.
                     x-projeto-nova-generated: true
                 "401":
                     $ref: '#/components/responses/Unauthorized'
@@ -22206,6 +22343,29 @@ paths:
         get:
             description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
             operationId: getComprasOrdens
+            parameters:
+                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/PageSize'
+                - in: query
+                  name: status
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: requisicao_id
+                  required: false
+                  schema:
+                    format: uuid
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: ordem_id
+                  required: false
+                  schema:
+                    format: uuid
+                    type: string
+                  x-projeto-nova-generated: true
             responses:
                 "200":
                     content:
@@ -22218,8 +22378,10 @@ paths:
                                             items:
                                                 $ref: '#/components/schemas/ComprasOrdemFornecimento'
                                             type: array
+                                        meta:
+                                            $ref: '#/components/schemas/PaginationMeta'
                                       type: object
-                    description: Sucesso — payload em `data`.
+                    description: Página de itens em `data`, paginação em `meta`.
                     x-projeto-nova-generated: true
                 "401":
                     $ref: '#/components/responses/Unauthorized'
@@ -22280,6 +22442,29 @@ paths:
         get:
             description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
             operationId: getComprasRequisicoes
+            parameters:
+                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/PageSize'
+                - in: query
+                  name: status
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: q
+                  required: false
+                  schema:
+                    maxLength: 100
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: entidade_id
+                  required: false
+                  schema:
+                    format: uuid
+                    type: string
+                  x-projeto-nova-generated: true
             responses:
                 "200":
                     content:
@@ -22292,8 +22477,10 @@ paths:
                                             items:
                                                 $ref: '#/components/schemas/ComprasRequisicao'
                                             type: array
+                                        meta:
+                                            $ref: '#/components/schemas/PaginationMeta'
                                       type: object
-                    description: Sucesso — payload em `data`.
+                    description: Página de itens em `data`, paginação em `meta`.
                     x-projeto-nova-generated: true
                 "401":
                     $ref: '#/components/responses/Unauthorized'
@@ -25599,6 +25786,28 @@ paths:
         get:
             description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
             operationId: getFinanceiroLancamentos
+            parameters:
+                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/PageSize'
+                - in: query
+                  name: de
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: ate
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: entidade_id
+                  required: false
+                  schema:
+                    format: uuid
+                    type: string
+                  x-projeto-nova-generated: true
             responses:
                 "200":
                     content:
@@ -25611,8 +25820,10 @@ paths:
                                             items:
                                                 $ref: '#/components/schemas/FinanceiroLancamento'
                                             type: array
+                                        meta:
+                                            $ref: '#/components/schemas/PaginationMeta'
                                       type: object
-                    description: Sucesso — payload em `data`.
+                    description: Página de itens em `data`, paginação em `meta`.
                     x-projeto-nova-generated: true
                 "401":
                     $ref: '#/components/responses/Unauthorized'
@@ -25747,6 +25958,47 @@ paths:
         get:
             description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
             operationId: getFinanceiroTitulos
+            parameters:
+                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/PageSize'
+                - in: query
+                  name: tipo
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: q
+                  required: false
+                  schema:
+                    maxLength: 100
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: vencimento_de
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: vencimento_ate
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: status
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: entidade_id
+                  required: false
+                  schema:
+                    format: uuid
+                    type: string
+                  x-projeto-nova-generated: true
             responses:
                 "200":
                     content:
@@ -25759,8 +26011,10 @@ paths:
                                             items:
                                                 $ref: '#/components/schemas/FinanceiroTitulo'
                                             type: array
+                                        meta:
+                                            $ref: '#/components/schemas/PaginationMeta'
                                       type: object
-                    description: Sucesso — payload em `data`.
+                    description: Página de itens em `data`, paginação em `meta`.
                     x-projeto-nova-generated: true
                 "401":
                     $ref: '#/components/responses/Unauthorized'
@@ -26801,10 +27055,31 @@ paths:
             description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
             operationId: getFrotaAbastecimentos
             parameters:
+                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/PageSize'
+                - in: query
+                  name: de
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: ate
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: status
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
                 - in: query
                   name: veiculo_id
                   required: false
                   schema:
+                    format: uuid
                     type: string
                   x-projeto-nova-generated: true
             responses:
@@ -26819,8 +27094,10 @@ paths:
                                             items:
                                                 $ref: '#/components/schemas/FrotaAbastecimento'
                                             type: array
+                                        meta:
+                                            $ref: '#/components/schemas/PaginationMeta'
                                       type: object
-                    description: Sucesso — payload em `data`.
+                    description: Página de itens em `data`, paginação em `meta`.
                     x-projeto-nova-generated: true
                 "401":
                     $ref: '#/components/responses/Unauthorized'
@@ -26882,10 +27159,31 @@ paths:
             description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
             operationId: getFrotaDiarios
             parameters:
+                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/PageSize'
+                - in: query
+                  name: de
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: ate
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: status
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
                 - in: query
                   name: veiculo_id
                   required: false
                   schema:
+                    format: uuid
                     type: string
                   x-projeto-nova-generated: true
             responses:
@@ -26900,8 +27198,10 @@ paths:
                                             items:
                                                 $ref: '#/components/schemas/FrotaDiarioBordo'
                                             type: array
+                                        meta:
+                                            $ref: '#/components/schemas/PaginationMeta'
                                       type: object
-                    description: Sucesso — payload em `data`.
+                    description: Página de itens em `data`, paginação em `meta`.
                     x-projeto-nova-generated: true
                 "401":
                     $ref: '#/components/responses/Unauthorized'
@@ -26962,6 +27262,16 @@ paths:
         get:
             description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
             operationId: getFrotaMotoristas
+            parameters:
+                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/PageSize'
+                - in: query
+                  name: q
+                  required: false
+                  schema:
+                    maxLength: 100
+                    type: string
+                  x-projeto-nova-generated: true
             responses:
                 "200":
                     content:
@@ -26974,8 +27284,10 @@ paths:
                                             items:
                                                 $ref: '#/components/schemas/FrotaMotorista'
                                             type: array
+                                        meta:
+                                            $ref: '#/components/schemas/PaginationMeta'
                                       type: object
-                    description: Sucesso — payload em `data`.
+                    description: Página de itens em `data`, paginação em `meta`.
                     x-projeto-nova-generated: true
                 "401":
                     $ref: '#/components/responses/Unauthorized'
@@ -27037,10 +27349,31 @@ paths:
             description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
             operationId: getFrotaMultas
             parameters:
+                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/PageSize'
+                - in: query
+                  name: de
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: ate
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: status
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
                 - in: query
                   name: veiculo_id
                   required: false
                   schema:
+                    format: uuid
                     type: string
                   x-projeto-nova-generated: true
             responses:
@@ -27055,8 +27388,10 @@ paths:
                                             items:
                                                 $ref: '#/components/schemas/FrotaMulta'
                                             type: array
+                                        meta:
+                                            $ref: '#/components/schemas/PaginationMeta'
                                       type: object
-                    description: Sucesso — payload em `data`.
+                    description: Página de itens em `data`, paginação em `meta`.
                     x-projeto-nova-generated: true
                 "401":
                     $ref: '#/components/responses/Unauthorized'
@@ -27118,10 +27453,31 @@ paths:
             description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
             operationId: getFrotaTaxas
             parameters:
+                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/PageSize'
+                - in: query
+                  name: de
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: ate
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: status
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
                 - in: query
                   name: veiculo_id
                   required: false
                   schema:
+                    format: uuid
                     type: string
                   x-projeto-nova-generated: true
             responses:
@@ -27136,8 +27492,10 @@ paths:
                                             items:
                                                 $ref: '#/components/schemas/FrotaTaxa'
                                             type: array
+                                        meta:
+                                            $ref: '#/components/schemas/PaginationMeta'
                                       type: object
-                    description: Sucesso — payload em `data`.
+                    description: Página de itens em `data`, paginação em `meta`.
                     x-projeto-nova-generated: true
                 "401":
                     $ref: '#/components/responses/Unauthorized'
@@ -27198,6 +27556,35 @@ paths:
         get:
             description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
             operationId: getFrotaVeiculos
+            parameters:
+                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/PageSize'
+                - in: query
+                  name: q
+                  required: false
+                  schema:
+                    maxLength: 100
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: situacao
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: tipo
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: entidade_id
+                  required: false
+                  schema:
+                    format: uuid
+                    type: string
+                  x-projeto-nova-generated: true
             responses:
                 "200":
                     content:
@@ -27210,8 +27597,10 @@ paths:
                                             items:
                                                 $ref: '#/components/schemas/FrotaVeiculo'
                                             type: array
+                                        meta:
+                                            $ref: '#/components/schemas/PaginationMeta'
                                       type: object
-                    description: Sucesso — payload em `data`.
+                    description: Página de itens em `data`, paginação em `meta`.
                     x-projeto-nova-generated: true
                 "401":
                     $ref: '#/components/responses/Unauthorized'
@@ -31197,6 +31586,34 @@ paths:
         get:
             description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
             operationId: getOficinaOs
+            parameters:
+                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/PageSize'
+                - in: query
+                  name: q
+                  required: false
+                  schema:
+                    maxLength: 100
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: status
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: tipo
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: veiculo_id
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
             responses:
                 "200":
                     content:
@@ -31209,8 +31626,10 @@ paths:
                                             items:
                                                 $ref: '#/components/schemas/OficinaOrdemServico'
                                             type: array
+                                        meta:
+                                            $ref: '#/components/schemas/PaginationMeta'
                                       type: object
-                    description: Sucesso — payload em `data`.
+                    description: Página de itens em `data`, paginação em `meta`.
                     x-projeto-nova-generated: true
                 "401":
                     $ref: '#/components/responses/Unauthorized'
@@ -31356,6 +31775,28 @@ paths:
         get:
             description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
             operationId: getOficinaPneus
+            parameters:
+                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/PageSize'
+                - in: query
+                  name: q
+                  required: false
+                  schema:
+                    maxLength: 100
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: situacao
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: veiculo_id
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
             responses:
                 "200":
                     content:
@@ -31368,8 +31809,10 @@ paths:
                                             items:
                                                 $ref: '#/components/schemas/OficinaPneu'
                                             type: array
+                                        meta:
+                                            $ref: '#/components/schemas/PaginationMeta'
                                       type: object
-                    description: Sucesso — payload em `data`.
+                    description: Página de itens em `data`, paginação em `meta`.
                     x-projeto-nova-generated: true
                 "401":
                     $ref: '#/components/responses/Unauthorized'
@@ -31506,6 +31949,43 @@ paths:
         get:
             description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
             operationId: getPatrimonioBens
+            parameters:
+                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/PageSize'
+                - in: query
+                  name: q
+                  required: false
+                  schema:
+                    maxLength: 100
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: situacao
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: categoria
+                  required: false
+                  schema:
+                    maxLength: 60
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: entidade_id
+                  required: false
+                  schema:
+                    format: uuid
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: unidade_id
+                  required: false
+                  schema:
+                    format: uuid
+                    type: string
+                  x-projeto-nova-generated: true
             responses:
                 "200":
                     content:
@@ -31518,8 +31998,10 @@ paths:
                                             items:
                                                 $ref: '#/components/schemas/PatrimonioBem'
                                             type: array
+                                        meta:
+                                            $ref: '#/components/schemas/PaginationMeta'
                                       type: object
-                    description: Sucesso — payload em `data`.
+                    description: Página de itens em `data`, paginação em `meta`.
                     x-projeto-nova-generated: true
                 "401":
                     $ref: '#/components/responses/Unauthorized'
@@ -31619,10 +32101,19 @@ paths:
             description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
             operationId: getPatrimonioMovimentacoes
             parameters:
+                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/PageSize'
+                - in: query
+                  name: tipo
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
                 - in: query
                   name: bem_id
                   required: false
                   schema:
+                    format: uuid
                     type: string
                   x-projeto-nova-generated: true
             responses:
@@ -31637,8 +32128,10 @@ paths:
                                             items:
                                                 $ref: '#/components/schemas/PatrimonioMovimentacao'
                                             type: array
+                                        meta:
+                                            $ref: '#/components/schemas/PaginationMeta'
                                       type: object
-                    description: Sucesso — payload em `data`.
+                    description: Página de itens em `data`, paginação em `meta`.
                     x-projeto-nova-generated: true
                 "401":
                     $ref: '#/components/responses/Unauthorized'
@@ -35971,6 +36464,14 @@ paths:
             description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
             operationId: getRhAfastamentos
             parameters:
+                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/PageSize'
+                - in: query
+                  name: status
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
                 - in: query
                   name: vinculo_id
                   required: false
@@ -35990,8 +36491,10 @@ paths:
                                             items:
                                                 $ref: '#/components/schemas/RhAfastamento'
                                             type: array
+                                        meta:
+                                            $ref: '#/components/schemas/PaginationMeta'
                                       type: object
-                    description: Sucesso — payload em `data`.
+                    description: Página de itens em `data`, paginação em `meta`.
                     x-projeto-nova-generated: true
                 "401":
                     $ref: '#/components/responses/Unauthorized'
@@ -36300,6 +36803,21 @@ paths:
             description: Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
             operationId: getRhVinculos
             parameters:
+                - $ref: '#/components/parameters/Page'
+                - $ref: '#/components/parameters/PageSize'
+                - in: query
+                  name: q
+                  required: false
+                  schema:
+                    maxLength: 100
+                    type: string
+                  x-projeto-nova-generated: true
+                - in: query
+                  name: situacao
+                  required: false
+                  schema:
+                    type: string
+                  x-projeto-nova-generated: true
                 - in: query
                   name: entidade_id
                   required: false
@@ -36319,8 +36837,10 @@ paths:
                                             items:
                                                 $ref: '#/components/schemas/RhVinculo'
                                             type: array
+                                        meta:
+                                            $ref: '#/components/schemas/PaginationMeta'
                                       type: object
-                    description: Sucesso — payload em `data`.
+                    description: Página de itens em `data`, paginação em `meta`.
                     x-projeto-nova-generated: true
                 "401":
                     $ref: '#/components/responses/Unauthorized'

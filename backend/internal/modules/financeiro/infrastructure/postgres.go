@@ -3,12 +3,15 @@ package infrastructure
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/financeiro/domain"
+	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/database"
 )
 
@@ -61,10 +64,12 @@ func (r *Repository) UpdateSaldoConta(ctx context.Context, db database.DBTX, id 
 	return mapErr(err)
 }
 
-func (r *Repository) ListContasBancarias(ctx context.Context, db database.DBTX) ([]domain.ContaBancaria, error) {
+func (r *Repository) ListContasBancarias(ctx context.Context, db database.DBTX, escopo auth.EscopoSQL) ([]domain.ContaBancaria, error) {
 	rows, err := db.Query(ctx, `
 		SELECT id, entidade_id, codigo, nome, banco_codigo, agencia, conta, saldo_atual, ativo, created_at, updated_at
-		FROM fin_contas_bancarias ORDER BY nome LIMIT 200`)
+		FROM fin_contas_bancarias
+		WHERE ($1 OR entidade_id = ANY($2))
+		ORDER BY nome LIMIT 500`, escopo.Todos, escopo.Entidades)
 	if err != nil {
 		return nil, mapErr(err)
 	}
@@ -137,23 +142,46 @@ func (r *Repository) GetTituloForUpdate(ctx context.Context, db database.DBTX, i
 	return t, mapErr(err)
 }
 
-func (r *Repository) ListTitulos(ctx context.Context, db database.DBTX) ([]domain.Titulo, error) {
+// ListTitulos pagina os títulos no SQL: escopo (ADR 013), filtros e total
+// numa consulta só. Em aberto, o mais urgente primeiro (vencimento asc); no
+// histórico (só liquidado/cancelado), o mais recente primeiro.
+func (r *Repository) ListTitulos(ctx context.Context, db database.DBTX, f domain.FiltroTitulos, p pagination.Params) ([]domain.Titulo, int64, error) {
+	ordem := "t.data_vencimento ASC, t.id"
+	if len(f.Status) > 0 && !slices.Contains(f.Status, "aberto") && !slices.Contains(f.Status, "parcial") {
+		ordem = "t.data_vencimento DESC, t.id"
+	}
+	texto, doc := database.PadraoBusca(f.Texto)
 	rows, err := db.Query(ctx, `
-		SELECT id, entidade_id, pessoa_id, tipo, numero_documento, numero_empenho, descricao, valor_original, valor_pago, to_char(data_emissao, 'YYYY-MM-DD'), to_char(data_vencimento, 'YYYY-MM-DD'), status, referencia_externa_id, origem, created_at, updated_at
-		FROM fin_titulos ORDER BY data_vencimento ASC LIMIT 200`)
+		SELECT t.id, t.entidade_id, t.pessoa_id, t.tipo, t.numero_documento, t.numero_empenho, t.descricao, t.valor_original, t.valor_pago,
+			to_char(t.data_emissao, 'YYYY-MM-DD'), to_char(t.data_vencimento, 'YYYY-MM-DD'), t.status, t.referencia_externa_id, t.origem,
+			COALESCE(p.nome, ''), COALESCE(p.documento, ''), t.created_at, t.updated_at, count(*) OVER ()
+		FROM fin_titulos t
+		LEFT JOIN pessoas p ON p.id = t.pessoa_id
+		WHERE ($1 OR t.entidade_id = ANY($2))
+		  AND (cardinality($3::text[]) = 0 OR t.status = ANY($3))
+		  AND ($4 = '' OR t.tipo = $4)
+		  AND ($5 = '' OR t.numero_documento ILIKE $5 OR t.descricao ILIKE $5 OR p.nome ILIKE $5 OR ($6 <> '' AND p.documento = $6))
+		  AND ($7 = '' OR t.data_vencimento >= $7::date)
+		  AND ($8 = '' OR t.data_vencimento <= $8::date)
+		  AND ($9::uuid IS NULL OR t.entidade_id = $9)
+		ORDER BY `+ordem+`
+		LIMIT $10 OFFSET $11`,
+		f.Escopo.Todos, f.Escopo.Entidades, database.Textos(f.Status), f.Tipo, texto, doc, f.VencDe, f.VencAte, f.EntidadeID, p.Limit(), p.Offset())
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, 0, mapErr(err)
 	}
 	defer rows.Close()
 	out := []domain.Titulo{}
+	var total int64
 	for rows.Next() {
 		var t domain.Titulo
-		if err := rows.Scan(&t.ID, &t.EntidadeID, &t.PessoaID, &t.Tipo, &t.NumeroDocumento, &t.NumeroEmpenho, &t.Descricao, &t.ValorOriginal, &t.ValorPago, &t.DataEmissao, &t.DataVencimento, &t.Status, &t.ReferenciaExternaID, &t.Origem, &t.CreatedAt, &t.UpdatedAt); err != nil {
-			return nil, mapErr(err)
+		if err := rows.Scan(&t.ID, &t.EntidadeID, &t.PessoaID, &t.Tipo, &t.NumeroDocumento, &t.NumeroEmpenho, &t.Descricao, &t.ValorOriginal, &t.ValorPago,
+			&t.DataEmissao, &t.DataVencimento, &t.Status, &t.ReferenciaExternaID, &t.Origem, &t.PessoaNome, &t.PessoaDocumento, &t.CreatedAt, &t.UpdatedAt, &total); err != nil {
+			return nil, 0, mapErr(err)
 		}
 		out = append(out, t)
 	}
-	return out, mapErr(rows.Err())
+	return out, total, mapErr(rows.Err())
 }
 
 func (r *Repository) CreateBaixa(ctx context.Context, db database.DBTX, b domain.Baixa, novoValorPago float64, novoStatus string) (domain.Baixa, error) {
@@ -192,24 +220,31 @@ func (r *Repository) CreateLancamento(ctx context.Context, db database.DBTX, l d
 	return l, nil
 }
 
-func (r *Repository) ListLancamentos(ctx context.Context, db database.DBTX) ([]domain.Lancamento, error) {
+func (r *Repository) ListLancamentos(ctx context.Context, db database.DBTX, f domain.FiltroLancamentos, p pagination.Params) ([]domain.Lancamento, int64, error) {
 	rows, err := db.Query(ctx, `
-		SELECT id, entidade_id, to_char(data_lancamento, 'YYYY-MM-DD'), historico, valor_total, created_at
-		FROM fin_lancamentos ORDER BY data_lancamento DESC, created_at DESC LIMIT 200`)
+		SELECT id, entidade_id, to_char(data_lancamento, 'YYYY-MM-DD'), historico, valor_total, created_at, count(*) OVER ()
+		FROM fin_lancamentos
+		WHERE ($1 OR entidade_id = ANY($2))
+		  AND ($3 = '' OR data_lancamento >= $3::date)
+		  AND ($4 = '' OR data_lancamento <= $4::date)
+		  AND ($5::uuid IS NULL OR entidade_id = $5)
+		ORDER BY data_lancamento DESC, created_at DESC
+		LIMIT $6 OFFSET $7`, f.Escopo.Todos, f.Escopo.Entidades, f.De, f.Ate, f.EntidadeID, p.Limit(), p.Offset())
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, 0, mapErr(err)
 	}
 	defer rows.Close()
 	out := []domain.Lancamento{}
+	var total int64
 	for rows.Next() {
 		var l domain.Lancamento
-		if err := rows.Scan(&l.ID, &l.EntidadeID, &l.DataLancamento, &l.Historico, &l.ValorTotal, &l.CreatedAt); err != nil {
-			return nil, mapErr(err)
+		if err := rows.Scan(&l.ID, &l.EntidadeID, &l.DataLancamento, &l.Historico, &l.ValorTotal, &l.CreatedAt, &total); err != nil {
+			return nil, 0, mapErr(err)
 		}
 		l.Itens = []domain.LancamentoItem{}
 		out = append(out, l)
 	}
-	return out, mapErr(rows.Err())
+	return out, total, mapErr(rows.Err())
 }
 
 func (r *Repository) LookupOrdemEntidade(ctx context.Context, db database.DBTX, ordemID uuid.UUID) (uuid.UUID, error) {

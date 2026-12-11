@@ -14,6 +14,7 @@ import (
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
 	"github.com/yurythx/scap/internal/domain/events"
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/almoxarifado/domain"
 	"github.com/yurythx/scap/internal/platform/audit"
 	"github.com/yurythx/scap/internal/platform/database"
@@ -45,8 +46,8 @@ func MapError(err error) error {
 	}
 }
 
-func (s *Service) ListItens(ctx context.Context) ([]domain.Item, error) {
-	return s.repo.ListItens(ctx, s.pool)
+func (s *Service) ListItens(ctx context.Context, f domain.FiltroItens, p pagination.Params) ([]domain.Item, int64, error) {
+	return s.repo.ListItens(ctx, s.pool, f, p)
 }
 
 // prepararItem aplica os padrões e as regras do cadastro: EPI exige CA
@@ -107,8 +108,8 @@ func (s *Service) UpdateItem(ctx context.Context, id uuid.UUID, it domain.Item) 
 	return out, err
 }
 
-func (s *Service) ListMovimentacoes(ctx context.Context, itemID *uuid.UUID) ([]domain.Movimentacao, error) {
-	return s.repo.ListMovimentacoes(ctx, s.pool, itemID)
+func (s *Service) ListMovimentacoes(ctx context.Context, f domain.FiltroMovimentacoes, p pagination.Params) ([]domain.Movimentacao, int64, error) {
+	return s.repo.ListMovimentacoes(ctx, s.pool, f, p)
 }
 
 func (s *Service) RegistrarMovimentacao(ctx context.Context, m domain.Movimentacao) (domain.Movimentacao, error) {
@@ -122,6 +123,11 @@ func (s *Service) RegistrarMovimentacao(ctx context.Context, m domain.Movimentac
 		novoCusto := it.CustoMedio
 		switch m.Tipo {
 		case "entrada", "ajuste_entrada":
+			// Item inativo não recebe estoque novo; o saldo remanescente
+			// ainda pode sair (consumo, ajuste, baixa).
+			if !it.Ativo {
+				return fmt.Errorf("%w: item inativo não recebe entrada", domain.ErrInvalid)
+			}
 			novoSaldo = it.SaldoAtual + m.Quantidade
 			if novoSaldo > 0 && m.ValorUnitario > 0 {
 				novoCusto = ((it.SaldoAtual * it.CustoMedio) + (m.Quantidade * m.ValorUnitario)) / novoSaldo
@@ -151,8 +157,8 @@ func (s *Service) RegistrarMovimentacao(ctx context.Context, m domain.Movimentac
 	return out, err
 }
 
-func (s *Service) ListEPIEntregas(ctx context.Context) ([]domain.EPIEntrega, error) {
-	return s.repo.ListEPIEntregas(ctx, s.pool)
+func (s *Service) ListEPIEntregas(ctx context.Context, f domain.FiltroEPIEntregas, p pagination.Params) ([]domain.EPIEntrega, int64, error) {
+	return s.repo.ListEPIEntregas(ctx, s.pool, f, p)
 }
 
 func (s *Service) EntregarEPI(ctx context.Context, e domain.EPIEntrega) (domain.EPIEntrega, error) {

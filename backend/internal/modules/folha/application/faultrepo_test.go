@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/yurythx/scap/internal/modules/folha/domain"
+	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/database"
 )
 
@@ -77,13 +78,30 @@ func (fr *faultRepo) EnsureRubricaSistema(ctx context.Context, db database.DBTX,
 	return fr.inner.EnsureRubricaSistema(ctx, db, codigo, nome, natureza, esocial, inss, irrf, fgts)
 }
 
-func (fr *faultRepo) ListCompetencias(ctx context.Context, db database.DBTX) ([]domain.Competencia, error) {
+func (fr *faultRepo) ListCompetencias(ctx context.Context, db database.DBTX, escopo auth.EscopoSQL) ([]domain.Competencia, error) {
 	if err := fr.hook("ListCompetencias"); err != nil {
 		var z0 []domain.Competencia
 		return z0, err
 	}
 	defer fr.post(ctx, db)
-	return fr.inner.ListCompetencias(ctx, db)
+	return fr.inner.ListCompetencias(ctx, db, escopo)
+}
+
+func (fr *faultRepo) GetCompetencia(ctx context.Context, db database.DBTX, id uuid.UUID) (domain.Competencia, error) {
+	if err := fr.hook("GetCompetencia"); err != nil {
+		var z0 domain.Competencia
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.GetCompetencia(ctx, db, id)
+}
+
+func (fr *faultRepo) ReabrirCompetencia(ctx context.Context, db database.DBTX, id uuid.UUID) error {
+	if err := fr.hook("ReabrirCompetencia"); err != nil {
+		return err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.ReabrirCompetencia(ctx, db, id)
 }
 
 func (fr *faultRepo) CriarCompetencia(ctx context.Context, db database.DBTX, x domain.Competencia) (domain.Competencia, error) {

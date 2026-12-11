@@ -11,6 +11,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/yurythx/scap/internal/domain/pagination"
+	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/database"
 )
 
@@ -70,6 +72,8 @@ type Vinculo struct {
 	CTPSNumero          string     `json:"ctps_numero,omitempty"`
 	CTPSSerie           string     `json:"ctps_serie,omitempty"`
 	NITPIS              string     `json:"nit_pis,omitempty"`
+	PessoaNome          string     `json:"pessoa_nome,omitempty"`
+	PessoaDocumento     string     `json:"pessoa_documento,omitempty"`
 	CreatedAt           time.Time  `json:"created_at"`
 	UpdatedAt           time.Time  `json:"updated_at"`
 }
@@ -83,8 +87,27 @@ type Afastamento struct {
 	Status           string     `json:"status"`
 	Observacao       string     `json:"observacao"`
 	FluxoInstanciaID *uuid.UUID `json:"fluxo_instancia_id,omitempty"`
+	VinculoMatricula string     `json:"vinculo_matricula,omitempty"`
+	PessoaNome       string     `json:"pessoa_nome,omitempty"`
 	CreatedAt        time.Time  `json:"created_at"`
 	UpdatedAt        time.Time  `json:"updated_at"`
+}
+
+// FiltroVinculos restringe a listagem de vínculos. Escopo vem da identidade
+// (ADR 013); Texto busca por nome, matrícula ou CPF do servidor.
+type FiltroVinculos struct {
+	Escopo     auth.EscopoSQL
+	Texto      string
+	Situacao   string
+	EntidadeID *uuid.UUID
+}
+
+// FiltroAfastamentos restringe a listagem de afastamentos; o escopo é o do
+// vínculo do afastamento.
+type FiltroAfastamentos struct {
+	Escopo    auth.EscopoSQL
+	VinculoID *uuid.UUID
+	Status    string
 }
 
 func ValidarCargo(c *Cargo) error {
@@ -151,10 +174,12 @@ func ValidarAfastamento(a *Afastamento) error {
 type Repository interface {
 	ListCargos(ctx context.Context, db database.DBTX) ([]Cargo, error)
 	CreateCargo(ctx context.Context, db database.DBTX, c Cargo) (Cargo, error)
-	ListVinculos(ctx context.Context, db database.DBTX, entidadeID *uuid.UUID) ([]Vinculo, error)
+	ListVinculos(ctx context.Context, db database.DBTX, f FiltroVinculos, p pagination.Params) ([]Vinculo, int64, error)
+	ListVinculosDaPessoa(ctx context.Context, db database.DBTX, pessoaID uuid.UUID) ([]Vinculo, error)
 	GetVinculo(ctx context.Context, db database.DBTX, id uuid.UUID) (Vinculo, error)
 	CreateVinculo(ctx context.Context, db database.DBTX, v Vinculo) (Vinculo, error)
-	ListAfastamentos(ctx context.Context, db database.DBTX, vinculoID *uuid.UUID) ([]Afastamento, error)
+	ListAfastamentos(ctx context.Context, db database.DBTX, f FiltroAfastamentos, p pagination.Params) ([]Afastamento, int64, error)
+	GetAfastamento(ctx context.Context, db database.DBTX, id uuid.UUID) (Afastamento, error)
 	HasAfastamentoSobreposto(ctx context.Context, db database.DBTX, vinculoID uuid.UUID, inicio, fim string) (bool, error)
 	CreateAfastamento(ctx context.Context, db database.DBTX, a Afastamento) (Afastamento, error)
 	DecidirAfastamento(ctx context.Context, db database.DBTX, id uuid.UUID, status, obs string) (Afastamento, error)

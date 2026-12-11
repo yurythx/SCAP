@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/database"
 )
 
@@ -16,7 +17,9 @@ type Repository interface {
 	ListRubricas(ctx context.Context, db database.DBTX) ([]Rubrica, error)
 	CriarRubrica(ctx context.Context, db database.DBTX, x Rubrica) (Rubrica, error)
 	EnsureRubricaSistema(ctx context.Context, db database.DBTX, codigo, nome, natureza, esocial string, inss, irrf, fgts bool) (uuid.UUID, error)
-	ListCompetencias(ctx context.Context, db database.DBTX) ([]Competencia, error)
+	ListCompetencias(ctx context.Context, db database.DBTX, escopo auth.EscopoSQL) ([]Competencia, error)
+	GetCompetencia(ctx context.Context, db database.DBTX, id uuid.UUID) (Competencia, error)
+	ReabrirCompetencia(ctx context.Context, db database.DBTX, id uuid.UUID) error
 	CriarCompetencia(ctx context.Context, db database.DBTX, x Competencia) (Competencia, error)
 	GetCompetenciaForUpdate(ctx context.Context, db database.DBTX, id uuid.UUID) (Competencia, error)
 	ListVinculosAtivos(ctx context.Context, db database.DBTX, entidadeID uuid.UUID, inicio, fim time.Time) ([]VinculoAtivo, error)

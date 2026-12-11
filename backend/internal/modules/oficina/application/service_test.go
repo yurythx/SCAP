@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/oficina/application"
 	"github.com/yurythx/scap/internal/modules/oficina/domain"
 	"github.com/yurythx/scap/internal/modules/oficina/infrastructure"
@@ -61,7 +62,10 @@ func TestFalhaDoRepositorioPropaga(t *testing.T) {
 	type op = func() func(*application.Service) error
 	ops := map[string]op{
 		"ListOS": func() func(*application.Service) error {
-			return func(s *application.Service) error { _, err := s.ListOS(ctx); return err }
+			return func(s *application.Service) error {
+				_, _, err := s.ListOS(ctx, domain.FiltroOS{}, pagination.New(1, 20, 0))
+				return err
+			}
 		},
 		"AbrirOS": func() func(*application.Service) error {
 			return func(s *application.Service) error {
@@ -81,7 +85,10 @@ func TestFalhaDoRepositorioPropaga(t *testing.T) {
 			return func(s *application.Service) error { _, err := s.ConcluirOS(ctx, o.ID); return err }
 		},
 		"ListPneus": func() func(*application.Service) error {
-			return func(s *application.Service) error { _, err := s.ListPneus(ctx); return err }
+			return func(s *application.Service) error {
+				_, _, err := s.ListPneus(ctx, domain.FiltroPneus{}, pagination.New(1, 20, 0))
+				return err
+			}
 		},
 		"CadastrarPneu": func() func(*application.Service) error {
 			return func(s *application.Service) error {
@@ -159,5 +166,49 @@ func TestMapError(t *testing.T) {
 	boom := errors.New("x")
 	if application.MapError(boom) != boom {
 		t.Fatal("desconhecido passa adiante")
+	}
+}
+
+// TestListagensERegrasDaOficina: busca de OS pela placa (com ou sem hífen),
+// número e código de frota; filtros de status, tipo e veículo; pneus por
+// número de fogo e situação; OS não abre para veículo baixado nem inexistente.
+func TestListagensERegrasDaOficina(t *testing.T) {
+	e := novoEnv(t)
+	ctx := context.Background()
+	s := e.svc(infrastructure.NewRepository())
+	pg := pagination.New(1, 50, 0)
+	var codigo string
+	if err := e.pool.QueryRow(ctx, `UPDATE frota_veiculos SET placa = 'OFI-4E21' WHERE id = $1 RETURNING codigo_frota`, e.veic).Scan(&codigo); err != nil {
+		t.Fatal(err)
+	}
+	o := e.os()
+	for _, q := range []string{"ofi4e21", "OFI-4E", o.Numero, codigo} {
+		l, total, err := s.ListOS(ctx, domain.FiltroOS{Texto: q, Status: "aberta", Tipo: "corretiva", VeiculoID: &e.veic}, pg)
+		if err != nil || len(l) != 1 || total != 1 || l[0].VeiculoPlaca != "OFI-4E21" || l[0].VeiculoCodigo != codigo {
+			t.Errorf("busca de OS %q: %+v %v", q, l, err)
+		}
+	}
+	if l, _, _ := s.ListOS(ctx, domain.FiltroOS{VeiculoID: &e.veic, Status: "concluida"}, pg); len(l) != 0 {
+		t.Errorf("filtro de status: %d", len(l))
+	}
+	fogo := "FG-" + uuid.NewString()[:8]
+	if _, err := s.CadastrarPneu(ctx, domain.Pneu{NumeroFogo: fogo, MarcaModelo: "x", Medida: "275/80R22.5", VeiculoID: &e.veic}); err != nil {
+		t.Fatal(err)
+	}
+	if l, total, err := s.ListPneus(ctx, domain.FiltroPneus{Texto: fogo, Situacao: "montado", VeiculoID: &e.veic}, pg); err != nil || len(l) != 1 || total != 1 {
+		t.Errorf("busca de pneu: %+v %v", l, err)
+	}
+	if l, _, _ := s.ListPneus(ctx, domain.FiltroPneus{Texto: fogo, Situacao: "estoque"}, pg); len(l) != 0 {
+		t.Errorf("filtro de situação do pneu: %d", len(l))
+	}
+
+	if _, err := s.AbrirOS(ctx, domain.OrdemServico{VeiculoID: uuid.New(), Numero: "X-" + uuid.NewString()[:8], DescricaoProblema: "x"}); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("OS sem veículo: %v", err)
+	}
+	if _, err := e.pool.Exec(ctx, `UPDATE frota_veiculos SET situacao = 'baixado' WHERE id = $1`, e.veic); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AbrirOS(ctx, domain.OrdemServico{VeiculoID: e.veic, Numero: "B-" + uuid.NewString()[:8], DescricaoProblema: "x"}); !errors.Is(err, domain.ErrInvalid) {
+		t.Errorf("OS de veículo baixado: %v", err)
 	}
 }

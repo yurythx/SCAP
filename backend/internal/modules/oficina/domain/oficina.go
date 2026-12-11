@@ -25,6 +25,8 @@ type OrdemServico struct {
 	CustoMaoObra      float64    `json:"custo_mao_obra"`
 	AbertaEm          time.Time  `json:"aberta_em"`
 	ConcluidaEm       *time.Time `json:"concluida_em,omitempty"`
+	VeiculoPlaca      string     `json:"veiculo_placa,omitempty"`
+	VeiculoCodigo     string     `json:"veiculo_codigo,omitempty"`
 	CreatedAt         time.Time  `json:"created_at"`
 	UpdatedAt         time.Time  `json:"updated_at"`
 }
@@ -53,4 +55,21 @@ type Pneu struct {
 	Situacao    string     `json:"situacao"`
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+// FiltroOS restringe a listagem de ordens de serviço. Texto busca pelo número
+// da OS, placa (com ou sem hífen), código de frota ou descrição do problema.
+type FiltroOS struct {
+	Texto     string
+	Status    string
+	Tipo      string
+	VeiculoID *uuid.UUID
+}
+
+// FiltroPneus restringe a listagem de pneus. Texto busca por número de fogo,
+// marca/modelo ou medida.
+type FiltroPneus struct {
+	Texto     string
+	Situacao  string
+	VeiculoID *uuid.UUID
 }

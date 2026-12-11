@@ -4,6 +4,10 @@ import { ArrowDownUp, HardHat, Package, Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { DataState } from "@/components/plataforma/DataState";
+import { BarraBusca } from "@/components/plataforma/BarraBusca";
+import { BuscaSelect } from "@/components/plataforma/BuscaSelect";
+import { Pagination } from "@/components/plataforma/Pagination";
+import { useBuscaPaginada } from "@/components/plataforma/useBuscaPaginada";
 import { PageHeader } from "@/components/plataforma/PageHeader";
 import { useAction } from "@/components/plataforma/useAction";
 import { Badge } from "@/components/ui/Badge";
@@ -13,7 +17,6 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { apiClient } from "@/lib/api/client";
-import { useApiQuery } from "@/lib/api/swr";
 import { usePlataforma } from "@/lib/plataforma/PlataformaProvider";
 import type { Pessoa } from "@/lib/plataforma/types";
 
@@ -37,6 +40,8 @@ interface Item {
 }
 
 interface Movimentacao {
+  item_codigo?: string;
+  item_descricao?: string;
   id: string;
   item_id: string;
   tipo: string;
@@ -47,6 +52,8 @@ interface Movimentacao {
 }
 
 interface EPIEntrega {
+  item_descricao?: string;
+  pessoa_nome?: string;
   id: string;
   item_id: string;
   pessoa_id: string;
@@ -63,20 +70,20 @@ export default function AlmoxarifadoPage() {
   const canManage = can("almoxarifado:manage");
   const { run, pending } = useAction();
 
+  const [categoriaItem, setCategoriaItem] = useState("");
+  const [tipoMov, setTipoMov] = useState("");
   const [aba, setAba] = useState<"itens" | "movimentacoes" | "epis">("itens");
   const [dialog, setDialog] = useState<"item" | "mov" | "epi" | null>(null);
   // Item em edição no diálogo de item (null = cadastro novo).
   const [editando, setEditando] = useState<Item | null>(null);
 
-  const itensQ = useApiQuery<Item[]>("v1/almoxarifado/itens");
-  const movsQ = useApiQuery<Movimentacao[]>("v1/almoxarifado/movimentacoes");
-  const episQ = useApiQuery<EPIEntrega[]>("v1/almoxarifado/epis-entregas");
-  const pessoasQ = useApiQuery<Pessoa[]>("v1/pessoas");
+  const itensQ = useBuscaPaginada<Item>("v1/almoxarifado/itens", { categoria: categoriaItem });
+  const movsQ = useBuscaPaginada<Movimentacao>("v1/almoxarifado/movimentacoes", { tipo: tipoMov });
+  const episQ = useBuscaPaginada<EPIEntrega>("v1/almoxarifado/epis-entregas");
 
-  const itens = itensQ.data ?? [];
-  const movs = movsQ.data ?? [];
-  const epis = episQ.data ?? [];
-  const pessoas = pessoasQ.data ?? [];
+  const itens = itensQ.itens;
+  const movs = movsQ.itens;
+  const epis = episQ.itens;
 
   async function submitItem(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -108,7 +115,7 @@ export default function AlmoxarifadoPage() {
     if (ok) {
       setDialog(null);
       setEditando(null);
-      void itensQ.mutate();
+      void itensQ.lista.mutate();
     }
   }
 
@@ -130,8 +137,8 @@ export default function AlmoxarifadoPage() {
     );
     if (ok) {
       setDialog(null);
-      void itensQ.mutate();
-      void movsQ.mutate();
+      void itensQ.lista.mutate();
+      void movsQ.lista.mutate();
     }
   }
 
@@ -153,8 +160,8 @@ export default function AlmoxarifadoPage() {
     );
     if (ok) {
       setDialog(null);
-      void itensQ.mutate();
-      void episQ.mutate();
+      void itensQ.lista.mutate();
+      void episQ.lista.mutate();
     }
   }
 
@@ -197,7 +204,7 @@ export default function AlmoxarifadoPage() {
           onClick={() => setAba("itens")}
         >
           <Package className="h-4 w-4" />
-          Itens ({itens.length})
+          Itens ({itensQ.total})
         </Button>
         <Button
           size="sm"
@@ -205,7 +212,7 @@ export default function AlmoxarifadoPage() {
           onClick={() => setAba("movimentacoes")}
         >
           <ArrowDownUp className="h-4 w-4" />
-          Movimentações ({movs.length})
+          Movimentações ({movsQ.total})
         </Button>
         <Button
           size="sm"
@@ -213,90 +220,138 @@ export default function AlmoxarifadoPage() {
           onClick={() => setAba("epis")}
         >
           <HardHat className="h-4 w-4" />
-          Entregas de EPI ({epis.length})
+          Entregas de EPI ({episQ.total})
         </Button>
       </div>
 
       {aba === "itens" && (
-        <DataState
-          loading={itensQ.isLoading}
-          error={itensQ.error}
-          empty={itens.length === 0}
-          emptyTitle="Nenhum item no almoxarifado"
-        >
-          <ul className="grid gap-3">
-            {itens.map((it) => (
-              <li key={it.id}>
-                <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
-                  <div>
-                    <div className="font-medium">
-                      {it.codigo} — {it.descricao}
+        <>
+          <BarraBusca
+            valor={itensQ.texto}
+            onChange={itensQ.setTexto}
+            placeholder="Buscar por código, descrição, código de barras ou grupo..."
+          >
+            <Select
+              aria-label="Categoria"
+              value={categoriaItem}
+              onChange={(e) => setCategoriaItem(e.target.value)}
+              options={[
+                { value: "", label: "Categoria: todas" },
+                { value: "consumo", label: "Consumo" },
+                { value: "peca_oficina", label: "Peça de oficina" },
+                { value: "epi", label: "EPI" },
+                { value: "combustivel", label: "Combustível" },
+                { value: "outro", label: "Outro" },
+              ]}
+            />
+          </BarraBusca>
+          <DataState
+            loading={itensQ.lista.isLoading}
+            error={itensQ.lista.error}
+            empty={itens.length === 0}
+            emptyTitle="Nenhum item no almoxarifado"
+          >
+            <ul className="grid gap-3">
+              {itens.map((it) => (
+                <li key={it.id}>
+                  <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+                    <div>
+                      <div className="font-medium">
+                        {it.codigo} — {it.descricao}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        Saldo: {it.saldo_atual} {it.unidade_medida} · Custo médio:{" "}
+                        {BRL.format(it.custo_medio)} · Mín.: {it.estoque_minimo}
+                        {it.ca_numero ? ` · CA ${it.ca_numero}` : ""}
+                        {it.grupo ? ` · ${it.grupo}` : ""}
+                        {it.ncm ? ` · NCM ${it.ncm}` : ""}
+                      </div>
                     </div>
-                    <div className="text-xs text-muted-foreground">
-                      Saldo: {it.saldo_atual} {it.unidade_medida} · Custo médio:{" "}
-                      {BRL.format(it.custo_medio)} · Mín.: {it.estoque_minimo}
-                      {it.ca_numero ? ` · CA ${it.ca_numero}` : ""}
-                      {it.grupo ? ` · ${it.grupo}` : ""}
-                      {it.ncm ? ` · NCM ${it.ncm}` : ""}
+                    <div className="flex items-center gap-2">
+                      <Badge tone={it.saldo_atual < it.estoque_minimo ? "danger" : "success"}>
+                        {it.categoria}
+                      </Badge>
+                      {canManage && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          aria-label={`Editar ${it.codigo}`}
+                          onClick={() => {
+                            setEditando(it);
+                            setDialog("item");
+                          }}
+                        >
+                          Editar
+                        </Button>
+                      )}
                     </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge tone={it.saldo_atual < it.estoque_minimo ? "danger" : "success"}>
-                      {it.categoria}
-                    </Badge>
-                    {canManage && (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        aria-label={`Editar ${it.codigo}`}
-                        onClick={() => {
-                          setEditando(it);
-                          setDialog("item");
-                        }}
-                      >
-                        Editar
-                      </Button>
-                    )}
-                  </div>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </DataState>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </DataState>
+          <Pagination meta={itensQ.meta} onPage={itensQ.setPage} />
+        </>
       )}
 
       {aba === "movimentacoes" && (
-        <DataState
-          loading={movsQ.isLoading}
-          error={movsQ.error}
-          empty={movs.length === 0}
-          emptyTitle="Nenhuma movimentação registrada"
-        >
-          <ul className="grid gap-3">
-            {movs.map((m) => (
-              <li key={m.id}>
-                <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
-                  <div>
-                    <div className="font-medium">
-                      {m.tipo} · Qtd {m.quantidade} · Unit. {BRL.format(m.valor_unitario)}
+        <>
+          <div className="flex gap-3">
+            <Select
+              aria-label="Tipo"
+              value={tipoMov}
+              onChange={(e) => setTipoMov(e.target.value)}
+              options={[
+                { value: "", label: "Tipo: todos" },
+                { value: "entrada", label: "Entrada" },
+                { value: "saida", label: "Saída" },
+                { value: "ajuste_entrada", label: "Ajuste de entrada" },
+                { value: "ajuste_saida", label: "Ajuste de saída" },
+                { value: "baixa_oficina", label: "Baixa oficina" },
+              ]}
+            />
+          </div>
+
+          <DataState
+            loading={movsQ.lista.isLoading}
+            error={movsQ.lista.error}
+            empty={movs.length === 0}
+            emptyTitle="Nenhuma movimentação registrada"
+          >
+            <ul className="grid gap-3">
+              {movs.map((m) => (
+                <li key={m.id}>
+                  <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+                    <div>
+                      {m.item_descricao && (
+                        <div className="text-xs font-medium text-primary">
+                          {m.item_codigo} — {m.item_descricao}
+                        </div>
+                      )}
+                      <div className="font-medium">
+                        {m.tipo} · Qtd {m.quantidade} · Unit. {BRL.format(m.valor_unitario)}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {m.documento_ref || "Sem documento"} ·{" "}
+                        {new Date(m.created_at).toLocaleString("pt-BR")}
+                      </div>
                     </div>
-                    <div className="text-xs text-muted-foreground">
-                      {m.documento_ref || "Sem documento"} ·{" "}
-                      {new Date(m.created_at).toLocaleString("pt-BR")}
-                    </div>
-                  </div>
-                  <Badge tone={m.tipo.includes("entrada") ? "success" : "warning"}>{m.tipo}</Badge>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </DataState>
+                    <Badge tone={m.tipo.includes("entrada") ? "success" : "warning"}>
+                      {m.tipo}
+                    </Badge>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </DataState>
+          <Pagination meta={movsQ.meta} onPage={movsQ.setPage} />
+        </>
       )}
 
       {aba === "epis" && (
         <DataState
-          loading={episQ.isLoading}
-          error={episQ.error}
+          loading={episQ.lista.isLoading}
+          error={episQ.lista.error}
           empty={epis.length === 0}
           emptyTitle="Nenhuma entrega de EPI registrada"
         >
@@ -305,6 +360,11 @@ export default function AlmoxarifadoPage() {
               <li key={e.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div>
+                    {e.pessoa_nome && (
+                      <div className="text-xs font-medium text-primary">
+                        {e.pessoa_nome} — {e.item_descricao}
+                      </div>
+                    )}
                     <div className="font-medium">
                       CA {e.ca_numero} · Qtd {e.quantidade}
                       {e.tamanho ? ` · Tam. ${e.tamanho}` : ""}
@@ -426,11 +486,13 @@ export default function AlmoxarifadoPage() {
         title="Registrar movimentação"
       >
         <form onSubmit={submitMov} className="flex flex-col gap-3">
-          <Select
+          <BuscaSelect<Item>
             id="mv-item"
             name="item_id"
             label="Item *"
-            options={itens.map((i) => ({ value: i.id, label: `${i.codigo} — ${i.descricao}` }))}
+            path="v1/almoxarifado/itens"
+            params={{ ativo: true }}
+            rotulo={(i) => `${i.codigo} — ${i.descricao} (saldo ${i.saldo_atual})`}
             required
           />
           <div className="grid gap-3 sm:grid-cols-3">
@@ -475,24 +537,21 @@ export default function AlmoxarifadoPage() {
 
       <Dialog open={dialog === "epi"} onClose={() => setDialog(null)} title="Entregar EPI">
         <form onSubmit={submitEPI} className="flex flex-col gap-3">
-          <Select
+          <BuscaSelect<Item>
             id="ep-item"
             name="item_id"
             label="EPI *"
-            options={itens.map((i) => ({ value: i.id, label: `${i.codigo} — ${i.descricao}` }))}
+            path="v1/almoxarifado/itens"
+            params={{ ativo: true }}
+            rotulo={(i) => `${i.codigo} — ${i.descricao} (saldo ${i.saldo_atual})`}
             required
           />
-          <Select
+          <BuscaSelect<Pessoa>
             id="ep-pes"
             name="pessoa_id"
             label="Pessoa *"
-            options={[
-              {
-                value: "",
-                label: pessoas.length ? "Selecione uma pessoa..." : "Cadastre em /pessoas",
-              },
-              ...pessoas.map((p) => ({ value: p.id, label: `${p.nome} (${p.documento})` })),
-            ]}
+            path="v1/pessoas"
+            rotulo={(p) => `${p.nome} (${p.documento})`}
             required
           />
           <div className="grid gap-3 sm:grid-cols-3">

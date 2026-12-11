@@ -12,8 +12,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/rh/domain"
 	"github.com/yurythx/scap/internal/platform/audit"
+	"github.com/yurythx/scap/internal/platform/auth"
 	"github.com/yurythx/scap/internal/platform/database"
 	"github.com/yurythx/scap/internal/platform/fuso"
 	"github.com/yurythx/scap/internal/platform/outbox"
@@ -81,8 +83,11 @@ func (s *Service) CreateCargo(ctx context.Context, c domain.Cargo) (domain.Cargo
 	return out, err
 }
 
-func (s *Service) ListVinculos(ctx context.Context, entidadeID *uuid.UUID) ([]domain.Vinculo, error) {
-	return s.repo.ListVinculos(ctx, s.pool, entidadeID)
+// ListVinculos lista os vínculos que a identidade pode ler (rh:read no
+// escopo da entidade/unidade do vínculo), paginado no banco.
+func (s *Service) ListVinculos(ctx context.Context, f domain.FiltroVinculos, p pagination.Params) ([]domain.Vinculo, int64, error) {
+	f.Escopo = auth.EscopoDoContexto(ctx, auth.PermRHRead)
+	return s.repo.ListVinculos(ctx, s.pool, f, p)
 }
 
 func (s *Service) GetVinculo(ctx context.Context, id uuid.UUID) (domain.Vinculo, error) {
@@ -105,8 +110,30 @@ func (s *Service) CreateVinculo(ctx context.Context, v domain.Vinculo) (domain.V
 	return out, err
 }
 
-func (s *Service) ListAfastamentos(ctx context.Context, vinculoID *uuid.UUID) ([]domain.Afastamento, error) {
-	return s.repo.ListAfastamentos(ctx, s.pool, vinculoID)
+// ListAfastamentos lista os afastamentos de vínculos no escopo de rh:read.
+func (s *Service) ListAfastamentos(ctx context.Context, f domain.FiltroAfastamentos, p pagination.Params) ([]domain.Afastamento, int64, error) {
+	f.Escopo = auth.EscopoDoContexto(ctx, auth.PermRHRead)
+	return s.repo.ListAfastamentos(ctx, s.pool, f, p)
+}
+
+// exigirEscopoServidor decide o escopo de operações por servidor (pessoa),
+// como dependentes: basta um vínculo da pessoa no escopo da permissão. Pessoa
+// sem vínculo só é acessível com a permissão em escopo global.
+func (s *Service) exigirEscopoServidor(ctx context.Context, db database.DBTX, perm auth.Permission, pessoaID uuid.UUID) error {
+	id, ok := auth.IdentityFromContext(ctx)
+	if !ok || auth.CanGlobal(id, perm) {
+		return nil
+	}
+	vincs, err := s.repo.ListVinculosDaPessoa(ctx, db, pessoaID)
+	if err != nil {
+		return err
+	}
+	for _, v := range vincs {
+		if auth.Can(id, perm, auth.InEntidade(v.EntidadeID, v.UnidadeID)) {
+			return nil
+		}
+	}
+	return apperrors.Forbidden("sem permissão sobre este servidor")
 }
 
 func (s *Service) SolicitarAfastamento(ctx context.Context, a domain.Afastamento) (domain.Afastamento, error) {
@@ -117,6 +144,9 @@ func (s *Service) SolicitarAfastamento(ctx context.Context, a domain.Afastamento
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
 		vinc, err := s.repo.GetVinculo(ctx, tx, a.VinculoID)
 		if err != nil {
+			return err
+		}
+		if err := auth.ExigirEscopo(ctx, auth.PermRHManage, auth.InEntidade(vinc.EntidadeID, vinc.UnidadeID)); err != nil {
 			return err
 		}
 		if vinc.Situacao == domain.SituacaoDesligado {
@@ -144,7 +174,17 @@ func (s *Service) DecidirAfastamento(ctx context.Context, id uuid.UUID, status, 
 	}
 	var out domain.Afastamento
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
-		var err error
+		atual, err := s.repo.GetAfastamento(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		vincAtual, err := s.repo.GetVinculo(ctx, tx, atual.VinculoID)
+		if err != nil {
+			return err
+		}
+		if err := auth.ExigirEscopo(ctx, auth.PermRHManage, auth.InEntidade(vincAtual.EntidadeID, vincAtual.UnidadeID)); err != nil {
+			return err
+		}
 		out, err = s.repo.DecidirAfastamento(ctx, tx, id, status, strings.TrimSpace(obs))
 		if err != nil {
 			return err
@@ -163,15 +203,11 @@ func (s *Service) DecidirAfastamento(ctx context.Context, id uuid.UUID, status, 
 				}
 			}
 			if s.portarias != nil {
-				vinc, err := s.repo.GetVinculo(ctx, tx, out.VinculoID)
+				nome, err := s.repo.GetPessoaNome(ctx, tx, vincAtual.PessoaID)
 				if err != nil {
 					return err
 				}
-				nome, err := s.repo.GetPessoaNome(ctx, tx, vinc.PessoaID)
-				if err != nil {
-					return err
-				}
-				if err := s.portarias.EmitirPortariaAfastamento(ctx, tx, vinc, nome, out); err != nil {
+				if err := s.portarias.EmitirPortariaAfastamento(ctx, tx, vincAtual, nome, out); err != nil {
 					return err
 				}
 			}
@@ -183,6 +219,9 @@ func (s *Service) DecidirAfastamento(ctx context.Context, id uuid.UUID, status, 
 
 // ListDependentes lista os dependentes do servidor (pessoa).
 func (s *Service) ListDependentes(ctx context.Context, servidorPessoaID uuid.UUID) ([]domain.Dependente, error) {
+	if err := s.exigirEscopoServidor(ctx, s.pool, auth.PermRHRead, servidorPessoaID); err != nil {
+		return nil, err
+	}
 	return s.repo.ListDependentes(ctx, s.pool, servidorPessoaID)
 }
 
@@ -191,6 +230,9 @@ func (s *Service) ListDependentes(ctx context.Context, servidorPessoaID uuid.UUI
 func (s *Service) CreateDependente(ctx context.Context, d domain.Dependente) (domain.Dependente, error) {
 	var out domain.Dependente
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		if err := s.exigirEscopoServidor(ctx, tx, auth.PermRHManage, d.ServidorPessoaID); err != nil {
+			return err
+		}
 		nasc, err := s.repo.GetPessoaNascimento(ctx, tx, d.DependentePessoaID)
 		if err != nil {
 			return err
@@ -214,6 +256,9 @@ func (s *Service) EncerrarDependente(ctx context.Context, id uuid.UUID, fim stri
 	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
 		antes, err := s.repo.GetDependente(ctx, tx, id)
 		if err != nil {
+			return err
+		}
+		if err := s.exigirEscopoServidor(ctx, tx, auth.PermRHManage, antes.ServidorPessoaID); err != nil {
 			return err
 		}
 		f, err1 := time.Parse(time.DateOnly, fim)

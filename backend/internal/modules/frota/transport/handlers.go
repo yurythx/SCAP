@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	apperrors "github.com/yurythx/scap/internal/domain/errors"
+	"github.com/yurythx/scap/internal/domain/pagination"
 	"github.com/yurythx/scap/internal/modules/frota/application"
 	"github.com/yurythx/scap/internal/modules/frota/domain"
 	"github.com/yurythx/scap/internal/platform/auth"
@@ -116,14 +117,27 @@ type DiarioBordoRequest struct {
 	Observacao     string     `json:"observacao" validate:"max=500"`
 }
 
+var (
+	situacoesVeiculo = map[string]bool{"": true, "disponivel": true, "em_viagem": true, "manutencao": true, "baixado": true}
+	tiposVeiculo     = map[string]bool{"": true, "leve": true, "caminhao": true, "maquina_pesada": true, "moto": true, "onibus": true, "outro": true}
+)
+
 func (h *Handlers) ListVeiculos(w http.ResponseWriter, r *http.Request) {
-	out, err := h.svc.ListVeiculos(r.Context())
+	q := r.URL.Query()
+	f := domain.FiltroVeiculos{Texto: httputil.Query(r, "q", 100), Situacao: q.Get("situacao"), Tipo: q.Get("tipo")}
+	ent, err := httputil.OptionalUUIDQuery(r, "entidade_id")
+	if err != nil || !situacoesVeiculo[f.Situacao] || !tiposVeiculo[f.Tipo] {
+		h.fail(w, r, domain.ErrInvalid)
+		return
+	}
+	f.EntidadeID = ent
+	p := httputil.Page(r, pagination.AbsoluteMaxPageSize)
+	out, total, err := h.svc.ListVeiculos(r.Context(), f, p)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	out = auth.FilterByScopeContext(r.Context(), PermRead, out, func(v domain.Veiculo) auth.Target { return auth.InEntidade(v.EntidadeID) })
-	httputil.WriteOK(w, out)
+	httputil.WritePage(w, out, p, total)
 }
 
 func (h *Handlers) CreateVeiculo(w http.ResponseWriter, r *http.Request) {
@@ -149,12 +163,13 @@ func (h *Handlers) CreateVeiculo(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) ListMotoristas(w http.ResponseWriter, r *http.Request) {
-	out, err := h.svc.ListMotoristas(r.Context())
+	p := httputil.Page(r, pagination.AbsoluteMaxPageSize)
+	out, total, err := h.svc.ListMotoristas(r.Context(), httputil.Query(r, "q", 100), p)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	httputil.WriteOK(w, out)
+	httputil.WritePage(w, out, p, total)
 }
 
 func (h *Handlers) CreateMotorista(w http.ResponseWriter, r *http.Request) {
@@ -178,30 +193,46 @@ func (h *Handlers) CreateMotorista(w http.ResponseWriter, r *http.Request) {
 	httputil.WriteCreated(w, out)
 }
 
-func parseOptionalVeiculoID(r *http.Request) (*uuid.UUID, error) {
-	raw := r.URL.Query().Get("veiculo_id")
-	if raw == "" {
-		return nil, nil
+// filtroRegistros lê veiculo_id, de e ate (AAAA-MM-DD) e, nas listagens com
+// status, valida contra os aceitos.
+func filtroRegistros(r *http.Request, status map[string]bool) (domain.FiltroRegistros, error) {
+	q := r.URL.Query()
+	f := domain.FiltroRegistros{De: q.Get("de"), Ate: q.Get("ate"), Status: q.Get("status")}
+	vid, err := httputil.OptionalUUIDQuery(r, "veiculo_id")
+	if err != nil || !dataOpcional(f.De) || !dataOpcional(f.Ate) || (f.Status != "" && !status[f.Status]) {
+		return f, domain.ErrInvalid
 	}
-	id, err := uuid.Parse(raw)
-	if err != nil {
-		return nil, domain.ErrInvalid
-	}
-	return &id, nil
+	f.VeiculoID = vid
+	return f, nil
 }
 
+func dataOpcional(s string) bool {
+	if s == "" {
+		return true
+	}
+	_, err := time.Parse(time.DateOnly, s)
+	return err == nil
+}
+
+var (
+	semStatus   = map[string]bool{}
+	statusMulta = map[string]bool{"aberta": true, "paga": true, "recorrida": true, "cancelada": true}
+	statusTaxa  = map[string]bool{"aberta": true, "paga": true, "isenta": true}
+)
+
 func (h *Handlers) ListAbastecimentos(w http.ResponseWriter, r *http.Request) {
-	vid, err := parseOptionalVeiculoID(r)
+	f, err := filtroRegistros(r, semStatus)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	out, err := h.svc.ListAbastecimentos(r.Context(), vid)
+	p := httputil.Page(r, pagination.AbsoluteMaxPageSize)
+	out, total, err := h.svc.ListAbastecimentos(r.Context(), f, p)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	httputil.WriteOK(w, out)
+	httputil.WritePage(w, out, p, total)
 }
 
 func (h *Handlers) RegistrarAbastecimento(w http.ResponseWriter, r *http.Request) {
@@ -222,17 +253,18 @@ func (h *Handlers) RegistrarAbastecimento(w http.ResponseWriter, r *http.Request
 }
 
 func (h *Handlers) ListMultas(w http.ResponseWriter, r *http.Request) {
-	vid, err := parseOptionalVeiculoID(r)
+	f, err := filtroRegistros(r, statusMulta)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	out, err := h.svc.ListMultas(r.Context(), vid)
+	p := httputil.Page(r, pagination.AbsoluteMaxPageSize)
+	out, total, err := h.svc.ListMultas(r.Context(), f, p)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	httputil.WriteOK(w, out)
+	httputil.WritePage(w, out, p, total)
 }
 
 func (h *Handlers) RegistrarMulta(w http.ResponseWriter, r *http.Request) {
@@ -254,17 +286,18 @@ func (h *Handlers) RegistrarMulta(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) ListTaxas(w http.ResponseWriter, r *http.Request) {
-	vid, err := parseOptionalVeiculoID(r)
+	f, err := filtroRegistros(r, statusTaxa)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	out, err := h.svc.ListTaxas(r.Context(), vid)
+	p := httputil.Page(r, pagination.AbsoluteMaxPageSize)
+	out, total, err := h.svc.ListTaxas(r.Context(), f, p)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	httputil.WriteOK(w, out)
+	httputil.WritePage(w, out, p, total)
 }
 
 func (h *Handlers) RegistrarTaxa(w http.ResponseWriter, r *http.Request) {
@@ -285,17 +318,18 @@ func (h *Handlers) RegistrarTaxa(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) ListDiarios(w http.ResponseWriter, r *http.Request) {
-	vid, err := parseOptionalVeiculoID(r)
+	f, err := filtroRegistros(r, semStatus)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	out, err := h.svc.ListDiarios(r.Context(), vid)
+	p := httputil.Page(r, pagination.AbsoluteMaxPageSize)
+	out, total, err := h.svc.ListDiarios(r.Context(), f, p)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	httputil.WriteOK(w, out)
+	httputil.WritePage(w, out, p, total)
 }
 
 func (h *Handlers) RegistrarDiario(w http.ResponseWriter, r *http.Request) {

@@ -4,6 +4,7 @@ import { AlertTriangle, GraduationCap, HardHat, Plus, Shield, Stethoscope } from
 import { useState, type FormEvent } from "react";
 
 import { DataState } from "@/components/plataforma/DataState";
+import { BuscaSelect } from "@/components/plataforma/BuscaSelect";
 import { PageHeader } from "@/components/plataforma/PageHeader";
 import { useAction } from "@/components/plataforma/useAction";
 import { Badge } from "@/components/ui/Badge";
@@ -67,6 +68,7 @@ interface Treinamento {
 }
 
 interface VinculoOpt {
+  pessoa_nome?: string;
   id: string;
   matricula: string;
   regime_trabalho: string;
@@ -87,24 +89,12 @@ export default function SESMTPage() {
   const riscosQ = useApiQuery<Risco[]>("v1/sesmt/riscos");
   const episQ = useApiQuery<EPIEntrega[]>("v1/sesmt/epis-entregas");
   const treinamentosQ = useApiQuery<Treinamento[]>("v1/sesmt/treinamentos");
-  const vinculosQ = useApiQuery<VinculoOpt[]>("v1/rh/vinculos");
 
   const asos = asosQ.data ?? [];
   const cats = catsQ.data ?? [];
   const riscos = riscosQ.data ?? [];
   const epis = episQ.data ?? [];
   const treinamentos = treinamentosQ.data ?? [];
-  const vinculos = vinculosQ.data ?? [];
-  const vinculoOpts = [
-    {
-      value: "",
-      label: vinculos.length ? "Selecione um vínculo..." : "Cadastre um vínculo em /rh",
-    },
-    ...vinculos.map((v) => ({
-      value: v.id,
-      label: `Matrícula ${v.matricula} (${v.regime_trabalho.toUpperCase()})`,
-    })),
-  ];
 
   async function submitASO(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -419,11 +409,15 @@ export default function SESMTPage() {
 
       <Dialog open={dialog === "aso"} onClose={() => setDialog(null)} title="Registrar ASO">
         <form onSubmit={submitASO} className="flex flex-col gap-3">
-          <Select
+          <BuscaSelect<VinculoOpt>
             id="aso-vinc"
             name="vinculo_id"
             label="Vínculo *"
-            options={vinculoOpts}
+            path="v1/rh/vinculos"
+            params={{ situacao: "ativo" }}
+            rotulo={(v) =>
+              `${v.pessoa_nome ? `${v.pessoa_nome} — ` : ""}Matrícula ${v.matricula} (${v.regime_trabalho.toUpperCase()})`
+            }
             required
           />
           <div className="grid gap-3 sm:grid-cols-2">
@@ -465,11 +459,15 @@ export default function SESMTPage() {
 
       <Dialog open={dialog === "cat"} onClose={() => setDialog(null)} title="Registrar CAT">
         <form onSubmit={submitCAT} className="flex flex-col gap-3">
-          <Select
+          <BuscaSelect<VinculoOpt>
             id="cat-vinc"
             name="vinculo_id"
             label="Vínculo *"
-            options={vinculoOpts}
+            path="v1/rh/vinculos"
+            params={{ situacao: "ativo" }}
+            rotulo={(v) =>
+              `${v.pessoa_nome ? `${v.pessoa_nome} — ` : ""}Matrícula ${v.matricula} (${v.regime_trabalho.toUpperCase()})`
+            }
             required
           />
           <div className="grid gap-3 sm:grid-cols-2">
@@ -542,21 +540,19 @@ export default function SESMTPage() {
         title="Registrar treinamento NR"
       >
         <form onSubmit={submitTreinamento} className="flex flex-col gap-3">
-          <Select
+          <BuscaSelect<VinculoOpt>
             id="tr-vinc"
             name="vinculo_id"
             label="Vínculo *"
-            options={vinculoOpts}
+            path="v1/rh/vinculos"
+            params={{ situacao: "ativo" }}
+            rotulo={(v) =>
+              `${v.pessoa_nome ? `${v.pessoa_nome} — ` : ""}Matrícula ${v.matricula} (${v.regime_trabalho.toUpperCase()})`
+            }
             required
           />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input
-              id="tr-nr"
-              name="nr_codigo"
-              label="Norma (NR) *"
-              placeholder="NR-35"
-              required
-            />
+            <Input id="tr-nr" name="nr_codigo" label="Norma (NR) *" placeholder="NR-35" required />
             <Input
               id="tr-ch"
               name="carga_horaria"
@@ -566,9 +562,21 @@ export default function SESMTPage() {
               required
             />
           </div>
-          <Input id="tr-tit" name="titulo" label="Título *" placeholder="Trabalho em Altura" required />
+          <Input
+            id="tr-tit"
+            name="titulo"
+            label="Título *"
+            placeholder="Trabalho em Altura"
+            required
+          />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input id="tr-dt" name="data_realizacao" label="Data de realização *" type="date" required />
+            <Input
+              id="tr-dt"
+              name="data_realizacao"
+              label="Data de realização *"
+              type="date"
+              required
+            />
             <Input id="tr-val" name="validade" label="Validade" type="date" />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">

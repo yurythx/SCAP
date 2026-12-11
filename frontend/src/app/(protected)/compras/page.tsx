@@ -12,6 +12,10 @@ import {
 import { useState, type FormEvent } from "react";
 
 import { DataState } from "@/components/plataforma/DataState";
+import { BarraBusca } from "@/components/plataforma/BarraBusca";
+import { BuscaSelect } from "@/components/plataforma/BuscaSelect";
+import { Pagination } from "@/components/plataforma/Pagination";
+import { useBuscaPaginada } from "@/components/plataforma/useBuscaPaginada";
 import { PageHeader } from "@/components/plataforma/PageHeader";
 import { useAction } from "@/components/plataforma/useAction";
 import { Badge } from "@/components/ui/Badge";
@@ -35,6 +39,7 @@ interface Requisicao {
 }
 
 interface Cotacao {
+  fornecedor_nome?: string;
   id: string;
   requisicao_id: string;
   fornecedor_pessoa_id: string;
@@ -44,6 +49,7 @@ interface Cotacao {
 }
 
 interface Ordem {
+  fornecedor_nome?: string;
   id: string;
   requisicao_id: string;
   fornecedor_pessoa_id: string;
@@ -77,24 +83,23 @@ export default function ComprasPage() {
   const canAprovar = can("compras:aprovar");
   const { run, pending } = useAction();
 
+  const [statusReq, setStatusReq] = useState("");
   const [aba, setAba] = useState<"requisicoes" | "cotacoes" | "ordens" | "medicoes">("requisicoes");
   const [dialog, setDialog] = useState<"req" | "cot" | "ord" | "med" | null>(null);
   const [entidadeId, setEntidadeId] = useState("");
   const [perfil, setPerfil] = useState("lei_14133");
 
-  const reqQ = useApiQuery<Requisicao[]>("v1/compras/requisicoes");
-  const cotQ = useApiQuery<Cotacao[]>("v1/compras/cotacoes");
-  const ordQ = useApiQuery<Ordem[]>("v1/compras/ordens");
-  const medQ = useApiQuery<Medicao[]>("v1/compras/medicoes");
+  const reqQ = useBuscaPaginada<Requisicao>("v1/compras/requisicoes", { status: statusReq });
+  const cotQ = useBuscaPaginada<Cotacao>("v1/compras/cotacoes");
+  const ordQ = useBuscaPaginada<Ordem>("v1/compras/ordens");
+  const medQ = useBuscaPaginada<Medicao>("v1/compras/medicoes");
   const orgQ = useApiQuery<OrgTree[]>("v1/iam/org-tree");
-  const pesQ = useApiQuery<Pessoa[]>("v1/pessoas");
 
-  const requisicoes = reqQ.data ?? [];
-  const cotacoes = cotQ.data ?? [];
-  const ordens = ordQ.data ?? [];
-  const medicoes = medQ.data ?? [];
+  const requisicoes = reqQ.itens;
+  const cotacoes = cotQ.itens;
+  const ordens = ordQ.itens;
+  const medicoes = medQ.itens;
   const entidades = orgQ.data ?? [];
-  const pessoas = pesQ.data ?? [];
 
   function handleEntidadeChange(id: string) {
     setEntidadeId(id);
@@ -122,7 +127,7 @@ export default function ComprasPage() {
     );
     if (ok) {
       setDialog(null);
-      void reqQ.mutate();
+      void reqQ.lista.mutate();
     }
   }
 
@@ -131,7 +136,7 @@ export default function ComprasPage() {
       () => apiClient.post(`v1/compras/requisicoes/${id}/decidir`, { status }),
       status === "aprovada" ? "Requisição aprovada" : "Requisição recusada",
     );
-    if (ok) void reqQ.mutate();
+    if (ok) void reqQ.lista.mutate();
   }
 
   async function submitCot(e: FormEvent<HTMLFormElement>) {
@@ -151,7 +156,7 @@ export default function ComprasPage() {
     );
     if (ok) {
       setDialog(null);
-      void cotQ.mutate();
+      void cotQ.lista.mutate();
     }
   }
 
@@ -170,7 +175,7 @@ export default function ComprasPage() {
     );
     if (ok) {
       setDialog(null);
-      void ordQ.mutate();
+      void ordQ.lista.mutate();
     }
   }
 
@@ -190,8 +195,8 @@ export default function ComprasPage() {
     );
     if (ok) {
       setDialog(null);
-      void ordQ.mutate();
-      void medQ.mutate();
+      void ordQ.lista.mutate();
+      void medQ.lista.mutate();
     }
   }
 
@@ -201,15 +206,10 @@ export default function ComprasPage() {
       status === "aprovada" ? "Medição atestada pelo fiscal" : "Medição recusada",
     );
     if (ok) {
-      void medQ.mutate();
-      void ordQ.mutate();
+      void medQ.lista.mutate();
+      void ordQ.lista.mutate();
     }
   }
-
-  const fornOpts = [
-    { value: "", label: pessoas.length ? "Selecione um fornecedor..." : "Cadastre em /pessoas" },
-    ...pessoas.map((p) => ({ value: p.id, label: `${p.nome} (${p.documento})` })),
-  ];
 
   return (
     <div className="flex flex-col gap-6">
@@ -247,7 +247,7 @@ export default function ComprasPage() {
           onClick={() => setAba("requisicoes")}
         >
           <ClipboardList className="h-4 w-4" />
-          Requisições ({requisicoes.length})
+          Requisições ({reqQ.total})
         </Button>
         <Button
           size="sm"
@@ -255,7 +255,7 @@ export default function ComprasPage() {
           onClick={() => setAba("cotacoes")}
         >
           <FileSpreadsheet className="h-4 w-4" />
-          Cotações ({cotacoes.length})
+          Cotações ({cotQ.total})
         </Button>
         <Button
           size="sm"
@@ -263,7 +263,7 @@ export default function ComprasPage() {
           onClick={() => setAba("ordens")}
         >
           <ShoppingCart className="h-4 w-4" />
-          Ordens ({ordens.length})
+          Ordens ({ordQ.total})
         </Button>
         <Button
           size="sm"
@@ -271,179 +271,218 @@ export default function ComprasPage() {
           onClick={() => setAba("medicoes")}
         >
           <Receipt className="h-4 w-4" />
-          Medições ({medicoes.length})
+          Medições ({medQ.total})
         </Button>
       </div>
 
       {aba === "requisicoes" && (
-        <DataState
-          loading={reqQ.isLoading}
-          error={reqQ.error}
-          empty={requisicoes.length === 0}
-          emptyTitle="Nenhuma requisição cadastrada"
-        >
-          <ul className="grid gap-3">
-            {requisicoes.map((r) => (
-              <li key={r.id}>
-                <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
-                  <div>
-                    <div className="font-medium">{r.objeto}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {PERFIL_LABEL[r.perfil_contratacao] ?? r.perfil_contratacao} · Estimado:{" "}
-                      {BRL.format(r.valor_estimado)}
+        <>
+          <BarraBusca
+            valor={reqQ.texto}
+            onChange={reqQ.setTexto}
+            placeholder="Buscar pelo objeto ou justificativa..."
+          >
+            <Select
+              aria-label="Situação"
+              value={statusReq}
+              onChange={(e) => setStatusReq(e.target.value)}
+              options={[
+                { value: "", label: "Situação: todas" },
+                { value: "rascunho", label: "Rascunho" },
+                { value: "em_aprovacao", label: "Em aprovação" },
+                { value: "aprovada", label: "Aprovada" },
+                { value: "recusada", label: "Recusada" },
+                { value: "cancelada", label: "Cancelada" },
+              ]}
+            />
+          </BarraBusca>
+          <DataState
+            loading={reqQ.lista.isLoading}
+            error={reqQ.lista.error}
+            empty={requisicoes.length === 0}
+            emptyTitle="Nenhuma requisição cadastrada"
+          >
+            <ul className="grid gap-3">
+              {requisicoes.map((r) => (
+                <li key={r.id}>
+                  <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+                    <div>
+                      <div className="font-medium">{r.objeto}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {PERFIL_LABEL[r.perfil_contratacao] ?? r.perfil_contratacao} · Estimado:{" "}
+                        {BRL.format(r.valor_estimado)}
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge
-                      tone={
-                        r.status === "aprovada"
-                          ? "success"
-                          : r.status === "recusada"
-                            ? "danger"
-                            : "warning"
-                      }
-                    >
-                      {r.status}
-                    </Badge>
-                    {canAprovar && (r.status === "em_aprovacao" || r.status === "rascunho") ? (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={pending}
-                          onClick={() => void decidirReq(r.id, "aprovada")}
-                        >
-                          <Check className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={pending}
-                          onClick={() => void decidirReq(r.id, "recusada")}
-                        >
-                          <X className="h-4 w-4" />
-                        </Button>
-                      </>
-                    ) : null}
-                  </div>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </DataState>
+                    <div className="flex items-center gap-2">
+                      <Badge
+                        tone={
+                          r.status === "aprovada"
+                            ? "success"
+                            : r.status === "recusada"
+                              ? "danger"
+                              : "warning"
+                        }
+                      >
+                        {r.status}
+                      </Badge>
+                      {canAprovar && (r.status === "em_aprovacao" || r.status === "rascunho") ? (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={pending}
+                            onClick={() => void decidirReq(r.id, "aprovada")}
+                          >
+                            <Check className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={pending}
+                            onClick={() => void decidirReq(r.id, "recusada")}
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </>
+                      ) : null}
+                    </div>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </DataState>
+          <Pagination meta={reqQ.meta} onPage={reqQ.setPage} />
+        </>
       )}
 
       {aba === "cotacoes" && (
-        <DataState
-          loading={cotQ.isLoading}
-          error={cotQ.error}
-          empty={cotacoes.length === 0}
-          emptyTitle="Nenhuma cotação registrada"
-        >
-          <ul className="grid gap-3">
-            {cotacoes.map((c) => (
-              <li key={c.id}>
-                <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
-                  <div>
-                    <div className="font-medium">
-                      {BRL.format(c.valor_total)} · Prazo {c.prazo_entrega_dias} dia(s)
+        <>
+          <DataState
+            loading={cotQ.lista.isLoading}
+            error={cotQ.lista.error}
+            empty={cotacoes.length === 0}
+            emptyTitle="Nenhuma cotação registrada"
+          >
+            <ul className="grid gap-3">
+              {cotacoes.map((c) => (
+                <li key={c.id}>
+                  <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+                    <div>
+                      <div className="font-medium">
+                        {BRL.format(c.valor_total)} · Prazo {c.prazo_entrega_dias} dia(s)
+                      </div>
+                      {c.fornecedor_nome && (
+                        <div className="text-xs text-muted-foreground">{c.fornecedor_nome}</div>
+                      )}
                     </div>
-                  </div>
-                  <Badge tone={c.vencedora ? "success" : "neutral"}>
-                    {c.vencedora ? "Vencedora" : "Proposta"}
-                  </Badge>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </DataState>
+                    <Badge tone={c.vencedora ? "success" : "neutral"}>
+                      {c.vencedora ? "Vencedora" : "Proposta"}
+                    </Badge>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </DataState>
+          <Pagination meta={cotQ.meta} onPage={cotQ.setPage} />
+        </>
       )}
 
       {aba === "ordens" && (
-        <DataState
-          loading={ordQ.isLoading}
-          error={ordQ.error}
-          empty={ordens.length === 0}
-          emptyTitle="Nenhuma ordem de fornecimento emitida"
-        >
-          <ul className="grid gap-3">
-            {ordens.map((o) => (
-              <li key={o.id}>
-                <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
-                  <div>
-                    <div className="font-medium">{o.numero}</div>
-                    <div className="text-xs text-muted-foreground">
-                      Total: {BRL.format(o.valor_total)} · Medido: {BRL.format(o.valor_medido)}
+        <>
+          <DataState
+            loading={ordQ.lista.isLoading}
+            error={ordQ.lista.error}
+            empty={ordens.length === 0}
+            emptyTitle="Nenhuma ordem de fornecimento emitida"
+          >
+            <ul className="grid gap-3">
+              {ordens.map((o) => (
+                <li key={o.id}>
+                  <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+                    <div>
+                      <div className="font-medium">
+                        {o.numero}
+                        {o.fornecedor_nome ? ` · ${o.fornecedor_nome}` : ""}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        Total: {BRL.format(o.valor_total)} · Medido: {BRL.format(o.valor_medido)}
+                      </div>
                     </div>
-                  </div>
-                  <Badge tone={o.status === "concluida" ? "success" : "warning"}>{o.status}</Badge>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </DataState>
+                    <Badge tone={o.status === "concluida" ? "success" : "warning"}>
+                      {o.status}
+                    </Badge>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </DataState>
+          <Pagination meta={ordQ.meta} onPage={ordQ.setPage} />
+        </>
       )}
 
       {aba === "medicoes" && (
-        <DataState
-          loading={medQ.isLoading}
-          error={medQ.error}
-          empty={medicoes.length === 0}
-          emptyTitle="Nenhuma medição registrada"
-        >
-          <ul className="grid gap-3">
-            {medicoes.map((m) => (
-              <li key={m.id}>
-                <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
-                  <div>
-                    <div className="font-medium">
-                      Medição #{m.numero_medicao} · {BRL.format(m.valor_medido)}
+        <>
+          <DataState
+            loading={medQ.lista.isLoading}
+            error={medQ.lista.error}
+            empty={medicoes.length === 0}
+            emptyTitle="Nenhuma medição registrada"
+          >
+            <ul className="grid gap-3">
+              {medicoes.map((m) => (
+                <li key={m.id}>
+                  <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+                    <div>
+                      <div className="font-medium">
+                        Medição #{m.numero_medicao} · {BRL.format(m.valor_medido)}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        Data: {m.data_medicao}
+                        {m.nota_fiscal ? ` · NF ${m.nota_fiscal}` : ""}
+                      </div>
                     </div>
-                    <div className="text-xs text-muted-foreground">
-                      Data: {m.data_medicao}
-                      {m.nota_fiscal ? ` · NF ${m.nota_fiscal}` : ""}
+                    <div className="flex items-center gap-2">
+                      <Badge
+                        tone={
+                          m.status === "aprovada"
+                            ? "success"
+                            : m.status === "recusada"
+                              ? "danger"
+                              : "warning"
+                        }
+                      >
+                        {m.status === "aguardando_atesto" ? "Aguardando atesto" : m.status}
+                      </Badge>
+                      {canAprovar && m.status === "aguardando_atesto" ? (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={pending}
+                            aria-label="Atestar medição"
+                            onClick={() => void atestarMed(m.id, "aprovada")}
+                          >
+                            <Check className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={pending}
+                            aria-label="Recusar medição"
+                            onClick={() => void atestarMed(m.id, "recusada")}
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </>
+                      ) : null}
                     </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge
-                      tone={
-                        m.status === "aprovada"
-                          ? "success"
-                          : m.status === "recusada"
-                            ? "danger"
-                            : "warning"
-                      }
-                    >
-                      {m.status === "aguardando_atesto" ? "Aguardando atesto" : m.status}
-                    </Badge>
-                    {canAprovar && m.status === "aguardando_atesto" ? (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={pending}
-                          aria-label="Atestar medição"
-                          onClick={() => void atestarMed(m.id, "aprovada")}
-                        >
-                          <Check className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={pending}
-                          aria-label="Recusar medição"
-                          onClick={() => void atestarMed(m.id, "recusada")}
-                        >
-                          <X className="h-4 w-4" />
-                        </Button>
-                      </>
-                    ) : null}
-                  </div>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </DataState>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </DataState>
+          <Pagination meta={medQ.meta} onPage={medQ.setPage} />
+        </>
       )}
 
       <Dialog
@@ -497,18 +536,20 @@ export default function ComprasPage() {
 
       <Dialog open={dialog === "cot"} onClose={() => setDialog(null)} title="Registrar cotação">
         <form onSubmit={submitCot} className="flex flex-col gap-3">
-          <Select
+          <BuscaSelect<Requisicao>
             id="cc-req"
             name="requisicao_id"
             label="Requisição *"
-            options={requisicoes.map((r) => ({ value: r.id, label: r.objeto }))}
+            path="v1/compras/requisicoes"
+            rotulo={(r) => r.objeto}
             required
           />
-          <Select
+          <BuscaSelect<Pessoa>
             id="cc-forn"
             name="fornecedor_pessoa_id"
             label="Fornecedor *"
-            options={fornOpts}
+            path="v1/pessoas"
+            rotulo={(p) => `${p.nome} (${p.documento})`}
             required
           />
           <div className="grid gap-3 sm:grid-cols-3">
@@ -551,20 +592,21 @@ export default function ComprasPage() {
         title="Emitir ordem de fornecimento"
       >
         <form onSubmit={submitOrd} className="flex flex-col gap-3">
-          <Select
+          <BuscaSelect<Requisicao>
             id="co-req"
             name="requisicao_id"
             label="Requisição aprovada *"
-            options={requisicoes
-              .filter((r) => r.status === "aprovada")
-              .map((r) => ({ value: r.id, label: r.objeto }))}
+            path="v1/compras/requisicoes"
+            params={{ status: "aprovada" }}
+            rotulo={(r) => r.objeto}
             required
           />
-          <Select
+          <BuscaSelect<Pessoa>
             id="co-forn"
             name="fornecedor_pessoa_id"
             label="Fornecedor *"
-            options={fornOpts}
+            path="v1/pessoas"
+            rotulo={(p) => `${p.nome} (${p.documento})`}
             required
           />
           <Input

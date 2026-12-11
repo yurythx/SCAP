@@ -4,6 +4,10 @@ import { AlertTriangle, ClipboardList, FileText, Fuel, Plus, Truck, Users } from
 import { useState, type FormEvent } from "react";
 
 import { DataState } from "@/components/plataforma/DataState";
+import { BarraBusca } from "@/components/plataforma/BarraBusca";
+import { BuscaSelect } from "@/components/plataforma/BuscaSelect";
+import { Pagination } from "@/components/plataforma/Pagination";
+import { useBuscaPaginada } from "@/components/plataforma/useBuscaPaginada";
 import { PageHeader } from "@/components/plataforma/PageHeader";
 import { useAction } from "@/components/plataforma/useAction";
 import { Badge } from "@/components/ui/Badge";
@@ -36,9 +40,22 @@ interface Motorista {
   cnh_categoria: string;
   cnh_validade: string;
   ativo: boolean;
+  pessoa_nome?: string;
 }
 
-interface Abastecimento {
+// Placa, código e motorista que o servidor devolve junto com cada registro.
+interface RotuloVeiculo {
+  veiculo_placa?: string;
+  veiculo_codigo?: string;
+  motorista_nome?: string;
+}
+
+function rotuloVeiculo(r: RotuloVeiculo): string {
+  const v = [r.veiculo_codigo, r.veiculo_placa].filter(Boolean).join(" · ");
+  return r.motorista_nome ? `${v} — ${r.motorista_nome}` : v;
+}
+
+interface Abastecimento extends RotuloVeiculo {
   id: string;
   veiculo_id: string;
   data_hora: string;
@@ -48,7 +65,7 @@ interface Abastecimento {
   medidor_leitura: number;
 }
 
-interface Multa {
+interface Multa extends RotuloVeiculo {
   id: string;
   veiculo_id: string;
   auto_infracao?: string;
@@ -61,7 +78,7 @@ interface Multa {
   status: string;
 }
 
-interface Taxa {
+interface Taxa extends RotuloVeiculo {
   id: string;
   veiculo_id: string;
   tipo: string;
@@ -72,7 +89,7 @@ interface Taxa {
   observacao?: string;
 }
 
-interface DiarioBordo {
+interface DiarioBordo extends RotuloVeiculo {
   id: string;
   veiculo_id: string;
   saida_em: string;
@@ -94,27 +111,28 @@ export default function FrotaPage() {
   const [aba, setAba] = useState<
     "veiculos" | "motoristas" | "abastecimentos" | "multas" | "taxas" | "diarios"
   >("veiculos");
+  const [situacaoVeic, setSituacaoVeic] = useState("");
+  const [statusMulta, setStatusMulta] = useState("");
+  const [statusTaxa, setStatusTaxa] = useState("");
   const [dialog, setDialog] = useState<
     "veiculo" | "motorista" | "abast" | "multa" | "taxa" | "diario" | null
   >(null);
 
-  const veicQ = useApiQuery<Veiculo[]>("v1/frota/veiculos");
-  const motQ = useApiQuery<Motorista[]>("v1/frota/motoristas");
-  const abastQ = useApiQuery<Abastecimento[]>("v1/frota/abastecimentos");
-  const multasQ = useApiQuery<Multa[]>("v1/frota/multas");
-  const taxasQ = useApiQuery<Taxa[]>("v1/frota/taxas");
-  const diariosQ = useApiQuery<DiarioBordo[]>("v1/frota/diarios");
+  const veicQ = useBuscaPaginada<Veiculo>("v1/frota/veiculos", { situacao: situacaoVeic });
+  const motQ = useBuscaPaginada<Motorista>("v1/frota/motoristas");
+  const abastQ = useBuscaPaginada<Abastecimento>("v1/frota/abastecimentos");
+  const multasQ = useBuscaPaginada<Multa>("v1/frota/multas", { status: statusMulta });
+  const taxasQ = useBuscaPaginada<Taxa>("v1/frota/taxas", { status: statusTaxa });
+  const diariosQ = useBuscaPaginada<DiarioBordo>("v1/frota/diarios");
   const orgQ = useApiQuery<OrgTree[]>("v1/iam/org-tree");
-  const pessoasQ = useApiQuery<Pessoa[]>("v1/pessoas");
 
-  const veiculos = veicQ.data ?? [];
-  const motoristas = motQ.data ?? [];
-  const abastecimentos = abastQ.data ?? [];
-  const multas = multasQ.data ?? [];
-  const taxas = taxasQ.data ?? [];
-  const diarios = diariosQ.data ?? [];
+  const veiculos = veicQ.itens;
+  const motoristas = motQ.itens;
+  const abastecimentos = abastQ.itens;
+  const multas = multasQ.itens;
+  const taxas = taxasQ.itens;
+  const diarios = diariosQ.itens;
   const entidades = orgQ.data ?? [];
-  const pessoas = pessoasQ.data ?? [];
 
   async function submitVeiculo(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -136,7 +154,7 @@ export default function FrotaPage() {
     );
     if (ok) {
       setDialog(null);
-      void veicQ.mutate();
+      void veicQ.lista.mutate();
     }
   }
 
@@ -156,7 +174,7 @@ export default function FrotaPage() {
     );
     if (ok) {
       setDialog(null);
-      void motQ.mutate();
+      void motQ.lista.mutate();
     }
   }
 
@@ -178,8 +196,8 @@ export default function FrotaPage() {
     );
     if (ok) {
       setDialog(null);
-      void veicQ.mutate();
-      void abastQ.mutate();
+      void veicQ.lista.mutate();
+      void abastQ.lista.mutate();
     }
   }
 
@@ -204,7 +222,7 @@ export default function FrotaPage() {
     );
     if (ok) {
       setDialog(null);
-      void multasQ.mutate();
+      void multasQ.lista.mutate();
     }
   }
 
@@ -227,7 +245,7 @@ export default function FrotaPage() {
     );
     if (ok) {
       setDialog(null);
-      void taxasQ.mutate();
+      void taxasQ.lista.mutate();
     }
   }
 
@@ -253,8 +271,8 @@ export default function FrotaPage() {
     );
     if (ok) {
       setDialog(null);
-      void veicQ.mutate();
-      void diariosQ.mutate();
+      void veicQ.lista.mutate();
+      void diariosQ.lista.mutate();
     }
   }
 
@@ -302,7 +320,7 @@ export default function FrotaPage() {
           onClick={() => setAba("veiculos")}
         >
           <Truck className="h-4 w-4" />
-          Veículos ({veiculos.length})
+          Veículos ({veicQ.total})
         </Button>
         <Button
           size="sm"
@@ -310,7 +328,7 @@ export default function FrotaPage() {
           onClick={() => setAba("motoristas")}
         >
           <Users className="h-4 w-4" />
-          Motoristas ({motoristas.length})
+          Motoristas ({motQ.total})
         </Button>
         <Button
           size="sm"
@@ -318,7 +336,7 @@ export default function FrotaPage() {
           onClick={() => setAba("abastecimentos")}
         >
           <Fuel className="h-4 w-4" />
-          Abastecimentos ({abastecimentos.length})
+          Abastecimentos ({abastQ.total})
         </Button>
         <Button
           size="sm"
@@ -326,7 +344,7 @@ export default function FrotaPage() {
           onClick={() => setAba("multas")}
         >
           <AlertTriangle className="h-4 w-4" />
-          Multas ({multas.length})
+          Multas ({multasQ.total})
         </Button>
         <Button
           size="sm"
@@ -334,7 +352,7 @@ export default function FrotaPage() {
           onClick={() => setAba("taxas")}
         >
           <FileText className="h-4 w-4" />
-          Taxas / IPVA ({taxas.length})
+          Taxas / IPVA ({taxasQ.total})
         </Button>
         <Button
           size="sm"
@@ -342,187 +360,283 @@ export default function FrotaPage() {
           onClick={() => setAba("diarios")}
         >
           <ClipboardList className="h-4 w-4" />
-          Diário de bordo ({diarios.length})
+          Diário de bordo ({diariosQ.total})
         </Button>
       </div>
 
       {aba === "veiculos" && (
-        <DataState
-          loading={veicQ.isLoading}
-          error={veicQ.error}
-          empty={veiculos.length === 0}
-          emptyTitle="Nenhum veículo cadastrado"
-        >
-          <ul className="grid gap-3">
-            {veiculos.map((v) => (
-              <li key={v.id}>
-                <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
-                  <div>
-                    <div className="font-medium">
-                      {v.codigo_frota} — {v.marca_modelo} {v.placa ? `(${v.placa})` : ""}
+        <>
+          <BarraBusca
+            valor={veicQ.texto}
+            onChange={veicQ.setTexto}
+            placeholder="Buscar por placa, código ou modelo..."
+          >
+            <Select
+              aria-label="Situação"
+              value={situacaoVeic}
+              onChange={(e) => setSituacaoVeic(e.target.value)}
+              options={[
+                { value: "", label: "Situação: todas" },
+                { value: "disponivel", label: "Disponível" },
+                { value: "em_viagem", label: "Em viagem" },
+                { value: "manutencao", label: "Manutenção" },
+                { value: "baixado", label: "Baixado" },
+              ]}
+            />
+          </BarraBusca>
+          <DataState
+            loading={veicQ.lista.isLoading}
+            error={veicQ.lista.error}
+            empty={veiculos.length === 0}
+            emptyTitle="Nenhum veículo cadastrado"
+          >
+            <ul className="grid gap-3">
+              {veiculos.map((v) => (
+                <li key={v.id}>
+                  <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+                    <div>
+                      <div className="font-medium">
+                        {v.codigo_frota} — {v.marca_modelo} {v.placa ? `(${v.placa})` : ""}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {v.tipo} · Ano {v.ano_fabricacao} · {v.medidor_tipo}: {v.medidor_atual}
+                      </div>
                     </div>
-                    <div className="text-xs text-muted-foreground">
-                      {v.tipo} · Ano {v.ano_fabricacao} · {v.medidor_tipo}: {v.medidor_atual}
-                    </div>
-                  </div>
-                  <Badge tone={v.situacao === "disponivel" ? "success" : "warning"}>
-                    {v.situacao}
-                  </Badge>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </DataState>
+                    <Badge tone={v.situacao === "disponivel" ? "success" : "warning"}>
+                      {v.situacao}
+                    </Badge>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </DataState>
+          <Pagination meta={veicQ.meta} onPage={veicQ.setPage} />
+        </>
       )}
 
       {aba === "motoristas" && (
-        <DataState
-          loading={motQ.isLoading}
-          error={motQ.error}
-          empty={motoristas.length === 0}
-          emptyTitle="Nenhum motorista cadastrado"
-        >
-          <ul className="grid gap-3">
-            {motoristas.map((m) => (
-              <li key={m.id}>
-                <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
-                  <div>
-                    <div className="font-medium">
-                      CNH {m.cnh_numero} · Cat. {m.cnh_categoria}
+        <>
+          <BarraBusca
+            valor={motQ.texto}
+            onChange={motQ.setTexto}
+            placeholder="Buscar por nome, CPF ou CNH..."
+          ></BarraBusca>
+          <DataState
+            loading={motQ.lista.isLoading}
+            error={motQ.lista.error}
+            empty={motoristas.length === 0}
+            emptyTitle="Nenhum motorista cadastrado"
+          >
+            <ul className="grid gap-3">
+              {motoristas.map((m) => (
+                <li key={m.id}>
+                  <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+                    <div>
+                      <div className="font-medium">
+                        {m.pessoa_nome ? `${m.pessoa_nome} · ` : ""}CNH {m.cnh_numero} · Cat.{" "}
+                        {m.cnh_categoria}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        Validade: {m.cnh_validade}
+                      </div>
                     </div>
-                    <div className="text-xs text-muted-foreground">Validade: {m.cnh_validade}</div>
-                  </div>
-                  <Badge tone={m.ativo ? "success" : "neutral"}>
-                    {m.ativo ? "Ativo" : "Inativo"}
-                  </Badge>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </DataState>
+                    <Badge tone={m.ativo ? "success" : "neutral"}>
+                      {m.ativo ? "Ativo" : "Inativo"}
+                    </Badge>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </DataState>
+          <Pagination meta={motQ.meta} onPage={motQ.setPage} />
+        </>
       )}
 
       {aba === "abastecimentos" && (
-        <DataState
-          loading={abastQ.isLoading}
-          error={abastQ.error}
-          empty={abastecimentos.length === 0}
-          emptyTitle="Nenhum abastecimento registrado"
-        >
-          <ul className="grid gap-3">
-            {abastecimentos.map((a) => (
-              <li key={a.id}>
-                <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
-                  <div>
-                    <div className="font-medium">
-                      {a.combustivel} · {a.litros} L · {BRL.format(a.valor_total)}
+        <>
+          <BarraBusca
+            valor={abastQ.texto}
+            onChange={abastQ.setTexto}
+            placeholder="Buscar por placa ou código do veículo..."
+          ></BarraBusca>
+          <DataState
+            loading={abastQ.lista.isLoading}
+            error={abastQ.lista.error}
+            empty={abastecimentos.length === 0}
+            emptyTitle="Nenhum abastecimento registrado"
+          >
+            <ul className="grid gap-3">
+              {abastecimentos.map((a) => (
+                <li key={a.id}>
+                  <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+                    <div>
+                      <div className="text-xs font-medium text-primary">{rotuloVeiculo(a)}</div>
+                      <div className="font-medium">
+                        {a.combustivel} · {a.litros} L · {BRL.format(a.valor_total)}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        Leitura: {a.medidor_leitura} ·{" "}
+                        {new Date(a.data_hora).toLocaleString("pt-BR")}
+                      </div>
                     </div>
-                    <div className="text-xs text-muted-foreground">
-                      Leitura: {a.medidor_leitura} · {new Date(a.data_hora).toLocaleString("pt-BR")}
-                    </div>
-                  </div>
-                  <Badge tone="neutral">{a.litros} L</Badge>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </DataState>
+                    <Badge tone="neutral">{a.litros} L</Badge>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </DataState>
+          <Pagination meta={abastQ.meta} onPage={abastQ.setPage} />
+        </>
       )}
 
       {aba === "multas" && (
-        <DataState
-          loading={multasQ.isLoading}
-          error={multasQ.error}
-          empty={multas.length === 0}
-          emptyTitle="Nenhuma multa registrada"
-        >
-          <ul className="grid gap-3">
-            {multas.map((m) => (
-              <li key={m.id}>
-                <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
-                  <div>
-                    <div className="font-medium">
-                      {m.auto_infracao ? `${m.auto_infracao} · ` : ""}
-                      {m.descricao}
+        <>
+          <BarraBusca
+            valor={multasQ.texto}
+            onChange={multasQ.setTexto}
+            placeholder="Buscar por placa, auto de infração ou descrição..."
+          >
+            <Select
+              aria-label="Status"
+              value={statusMulta}
+              onChange={(e) => setStatusMulta(e.target.value)}
+              options={[
+                { value: "", label: "Status: todas" },
+                { value: "aberta", label: "Aberta" },
+                { value: "paga", label: "Paga" },
+                { value: "recorrida", label: "Recorrida" },
+                { value: "cancelada", label: "Cancelada" },
+              ]}
+            />
+          </BarraBusca>
+          <DataState
+            loading={multasQ.lista.isLoading}
+            error={multasQ.lista.error}
+            empty={multas.length === 0}
+            emptyTitle="Nenhuma multa registrada"
+          >
+            <ul className="grid gap-3">
+              {multas.map((m) => (
+                <li key={m.id}>
+                  <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+                    <div>
+                      <div className="text-xs font-medium text-primary">{rotuloVeiculo(m)}</div>
+                      <div className="font-medium">
+                        {m.auto_infracao ? `${m.auto_infracao} · ` : ""}
+                        {m.descricao}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        Data: {m.data_infracao} · {m.pontos} pts · {BRL.format(m.valor)}
+                        {m.vencimento ? ` · Venc.: ${m.vencimento}` : ""}
+                        {m.local_infracao ? ` · ${m.local_infracao}` : ""}
+                      </div>
                     </div>
-                    <div className="text-xs text-muted-foreground">
-                      Data: {m.data_infracao} · {m.pontos} pts · {BRL.format(m.valor)}
-                      {m.vencimento ? ` · Venc.: ${m.vencimento}` : ""}
-                      {m.local_infracao ? ` · ${m.local_infracao}` : ""}
-                    </div>
-                  </div>
-                  <Badge tone={m.status === "paga" ? "success" : "warning"}>{m.status}</Badge>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </DataState>
+                    <Badge tone={m.status === "paga" ? "success" : "warning"}>{m.status}</Badge>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </DataState>
+          <Pagination meta={multasQ.meta} onPage={multasQ.setPage} />
+        </>
       )}
 
       {aba === "taxas" && (
-        <DataState
-          loading={taxasQ.isLoading}
-          error={taxasQ.error}
-          empty={taxas.length === 0}
-          emptyTitle="Nenhuma taxa ou licenciamento registrado"
-        >
-          <ul className="grid gap-3">
-            {taxas.map((t) => (
-              <li key={t.id}>
-                <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
-                  <div>
-                    <div className="font-medium">
-                      {t.tipo.toUpperCase()} {t.exercicio} · {BRL.format(t.valor)}
+        <>
+          <BarraBusca
+            valor={taxasQ.texto}
+            onChange={taxasQ.setTexto}
+            placeholder="Buscar por placa ou código do veículo..."
+          >
+            <Select
+              aria-label="Status"
+              value={statusTaxa}
+              onChange={(e) => setStatusTaxa(e.target.value)}
+              options={[
+                { value: "", label: "Status: todas" },
+                { value: "aberta", label: "Aberta" },
+                { value: "paga", label: "Paga" },
+                { value: "isenta", label: "Isenta" },
+              ]}
+            />
+          </BarraBusca>
+          <DataState
+            loading={taxasQ.lista.isLoading}
+            error={taxasQ.lista.error}
+            empty={taxas.length === 0}
+            emptyTitle="Nenhuma taxa ou licenciamento registrado"
+          >
+            <ul className="grid gap-3">
+              {taxas.map((t) => (
+                <li key={t.id}>
+                  <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+                    <div>
+                      <div className="text-xs font-medium text-primary">{rotuloVeiculo(t)}</div>
+                      <div className="font-medium">
+                        {t.tipo.toUpperCase()} {t.exercicio} · {BRL.format(t.valor)}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        Vencimento: {t.vencimento}
+                        {t.observacao ? ` · ${t.observacao}` : ""}
+                      </div>
                     </div>
-                    <div className="text-xs text-muted-foreground">
-                      Vencimento: {t.vencimento}
-                      {t.observacao ? ` · ${t.observacao}` : ""}
-                    </div>
-                  </div>
-                  <Badge tone={t.status === "paga" || t.status === "isenta" ? "success" : "warning"}>
-                    {t.status}
-                  </Badge>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </DataState>
+                    <Badge
+                      tone={t.status === "paga" || t.status === "isenta" ? "success" : "warning"}
+                    >
+                      {t.status}
+                    </Badge>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </DataState>
+          <Pagination meta={taxasQ.meta} onPage={taxasQ.setPage} />
+        </>
       )}
 
       {aba === "diarios" && (
-        <DataState
-          loading={diariosQ.isLoading}
-          error={diariosQ.error}
-          empty={diarios.length === 0}
-          emptyTitle="Nenhum diário de bordo registrado"
-        >
-          <ul className="grid gap-3">
-            {diarios.map((d) => (
-              <li key={d.id}>
-                <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
-                  <div>
-                    <div className="font-medium">
-                      {d.origem || "Origem"} → {d.destino || "Destino"}
+        <>
+          <BarraBusca
+            valor={diariosQ.texto}
+            onChange={diariosQ.setTexto}
+            placeholder="Buscar por placa, código, origem ou destino..."
+          ></BarraBusca>
+          <DataState
+            loading={diariosQ.lista.isLoading}
+            error={diariosQ.lista.error}
+            empty={diarios.length === 0}
+            emptyTitle="Nenhum diário de bordo registrado"
+          >
+            <ul className="grid gap-3">
+              {diarios.map((d) => (
+                <li key={d.id}>
+                  <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+                    <div>
+                      <div className="text-xs font-medium text-primary">{rotuloVeiculo(d)}</div>
+                      <div className="font-medium">
+                        {d.origem || "Origem"} → {d.destino || "Destino"}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        Saída: {new Date(d.saida_em).toLocaleString("pt-BR")}
+                        {d.chegada_em
+                          ? ` · Chegada: ${new Date(d.chegada_em).toLocaleString("pt-BR")}`
+                          : ""}
+                        {" · "}Medidor: {d.medidor_inicial}
+                        {d.medidor_final != null ? ` → ${d.medidor_final}` : ""}
+                      </div>
                     </div>
-                    <div className="text-xs text-muted-foreground">
-                      Saída: {new Date(d.saida_em).toLocaleString("pt-BR")}
-                      {d.chegada_em
-                        ? ` · Chegada: ${new Date(d.chegada_em).toLocaleString("pt-BR")}`
-                        : ""}
-                      {" · "}Medidor: {d.medidor_inicial}
-                      {d.medidor_final != null ? ` → ${d.medidor_final}` : ""}
-                    </div>
-                  </div>
-                  <Badge tone="neutral">
-                    {d.medidor_final != null
-                      ? `+${(d.medidor_final - d.medidor_inicial).toFixed(1)}`
-                      : "em curso"}
-                  </Badge>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </DataState>
+                    <Badge tone="neutral">
+                      {d.medidor_final != null
+                        ? `+${(d.medidor_final - d.medidor_inicial).toFixed(1)}`
+                        : "em curso"}
+                    </Badge>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </DataState>
+          <Pagination meta={diariosQ.meta} onPage={diariosQ.setPage} />
+        </>
       )}
 
       <Dialog
@@ -597,17 +711,12 @@ export default function FrotaPage() {
         title="Cadastrar motorista"
       >
         <form onSubmit={submitMotorista} className="flex flex-col gap-3">
-          <Select
+          <BuscaSelect<Pessoa>
             id="mt-pes"
             name="pessoa_id"
             label="Pessoa *"
-            options={[
-              {
-                value: "",
-                label: pessoas.length ? "Selecione uma pessoa..." : "Cadastre em /pessoas",
-              },
-              ...pessoas.map((p) => ({ value: p.id, label: `${p.nome} (${p.documento})` })),
-            ]}
+            path="v1/pessoas"
+            rotulo={(p) => `${p.nome} (${p.documento})`}
             required
           />
           <div className="grid gap-3 sm:grid-cols-3">
@@ -629,14 +738,12 @@ export default function FrotaPage() {
         title="Registrar abastecimento"
       >
         <form onSubmit={submitAbast} className="flex flex-col gap-3">
-          <Select
+          <BuscaSelect<Veiculo>
             id="ab-veic"
             name="veiculo_id"
             label="Veículo *"
-            options={veiculos.map((v) => ({
-              value: v.id,
-              label: `${v.codigo_frota} — ${v.marca_modelo}`,
-            }))}
+            path="v1/frota/veiculos"
+            rotulo={(v) => `${v.codigo_frota}${v.placa ? ` (${v.placa})` : ""} — ${v.marca_modelo}`}
             required
           />
           <div className="grid gap-3 sm:grid-cols-2">
@@ -684,14 +791,12 @@ export default function FrotaPage() {
 
       <Dialog open={dialog === "multa"} onClose={() => setDialog(null)} title="Registrar multa">
         <form onSubmit={submitMulta} className="flex flex-col gap-3">
-          <Select
+          <BuscaSelect<Veiculo>
             id="ml-veic"
             name="veiculo_id"
             label="Veículo *"
-            options={veiculos.map((v) => ({
-              value: v.id,
-              label: `${v.codigo_frota} — ${v.marca_modelo}`,
-            }))}
+            path="v1/frota/veiculos"
+            rotulo={(v) => `${v.codigo_frota}${v.placa ? ` (${v.placa})` : ""} — ${v.marca_modelo}`}
             required
           />
           <div className="grid gap-3 sm:grid-cols-2">
@@ -701,8 +806,22 @@ export default function FrotaPage() {
           <Input id="ml-desc" name="descricao" label="Descrição *" required />
           <Input id="ml-loc" name="local_infracao" label="Local" />
           <div className="grid gap-3 sm:grid-cols-3">
-            <Input id="ml-pts" name="pontos" label="Pontos" type="number" defaultValue="0" min={0} />
-            <Input id="ml-val" name="valor" label="Valor (R$) *" type="number" step="0.01" required />
+            <Input
+              id="ml-pts"
+              name="pontos"
+              label="Pontos"
+              type="number"
+              defaultValue="0"
+              min={0}
+            />
+            <Input
+              id="ml-val"
+              name="valor"
+              label="Valor (R$) *"
+              type="number"
+              step="0.01"
+              required
+            />
             <Input id="ml-venc" name="vencimento" label="Vencimento" type="date" />
           </div>
           <div className="flex justify-end">
@@ -719,14 +838,12 @@ export default function FrotaPage() {
         title="Registrar taxa / licenciamento"
       >
         <form onSubmit={submitTaxa} className="flex flex-col gap-3">
-          <Select
+          <BuscaSelect<Veiculo>
             id="tx-veic"
             name="veiculo_id"
             label="Veículo *"
-            options={veiculos.map((v) => ({
-              value: v.id,
-              label: `${v.codigo_frota} — ${v.marca_modelo}`,
-            }))}
+            path="v1/frota/veiculos"
+            rotulo={(v) => `${v.codigo_frota}${v.placa ? ` (${v.placa})` : ""} — ${v.marca_modelo}`}
             required
           />
           <div className="grid gap-3 sm:grid-cols-2">
@@ -754,7 +871,14 @@ export default function FrotaPage() {
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Input id="tx-venc" name="vencimento" label="Vencimento *" type="date" required />
-            <Input id="tx-val" name="valor" label="Valor (R$) *" type="number" step="0.01" required />
+            <Input
+              id="tx-val"
+              name="valor"
+              label="Valor (R$) *"
+              type="number"
+              step="0.01"
+              required
+            />
           </div>
           <Input id="tx-obs" name="observacao" label="Observação" />
           <div className="flex justify-end">
@@ -771,14 +895,12 @@ export default function FrotaPage() {
         title="Registrar diário de bordo"
       >
         <form onSubmit={submitDiario} className="flex flex-col gap-3">
-          <Select
+          <BuscaSelect<Veiculo>
             id="db-veic"
             name="veiculo_id"
             label="Veículo *"
-            options={veiculos.map((v) => ({
-              value: v.id,
-              label: `${v.codigo_frota} — ${v.marca_modelo}`,
-            }))}
+            path="v1/frota/veiculos"
+            rotulo={(v) => `${v.codigo_frota}${v.placa ? ` (${v.placa})` : ""} — ${v.marca_modelo}`}
             required
           />
           <div className="grid gap-3 sm:grid-cols-2">
@@ -794,13 +916,7 @@ export default function FrotaPage() {
               step="0.1"
               required
             />
-            <Input
-              id="db-mf"
-              name="medidor_final"
-              label="Medidor final"
-              type="number"
-              step="0.1"
-            />
+            <Input id="db-mf" name="medidor_final" label="Medidor final" type="number" step="0.1" />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Input id="db-ori" name="origem" label="Origem" />
