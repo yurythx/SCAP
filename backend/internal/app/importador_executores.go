@@ -315,6 +315,8 @@ func executoresImportador() map[string]importador.Executor {
 		"fin_contas_bancarias": importarContaBancaria,
 		"fin_titulos":          importarTitulo,
 		"frota_abastecimentos": importarAbastecimento,
+		"frota_multas":         importarMultaFrota,
+		"frota_taxas":          importarTaxaFrota,
 		"oficina_pneus":        importarPneu,
 	}
 }
@@ -989,5 +991,121 @@ func importarPneu(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (s
 			situacao = EXCLUDED.situacao,
 			updated_at = now()
 		RETURNING id`, fogo, marca, medida, strField(m, "dot"), veiculoID, strField(m, "posicao"), sulco, recap, sit).Scan(&id)
+	return id.String(), err
+}
+
+func resolverVeiculoImportacao(ctx context.Context, tx pgx.Tx, m map[string]any) (uuid.UUID, error) {
+	placa := placaNormalizada(strField(m, "placa"))
+	codFrota := strField(m, "codigo_frota")
+	if placa == "" && codFrota == "" {
+		return uuid.Nil, fmt.Errorf("%w: exige placa ou codigo_frota", importador.ErrInvalido)
+	}
+	var vid uuid.UUID
+	err := tx.QueryRow(ctx, `SELECT id FROM public.frota_veiculos
+		WHERE ($1 <> '' AND upper(regexp_replace(placa, '[^A-Za-z0-9]', '', 'g')) = $1) OR ($2 <> '' AND codigo_frota = $2)
+		ORDER BY (upper(regexp_replace(placa, '[^A-Za-z0-9]', '', 'g')) = $1) DESC LIMIT 1`, placa, codFrota).Scan(&vid)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, fmt.Errorf("%w: veículo não encontrado pela placa ou código de frota", importador.ErrInvalido)
+	}
+	return vid, err
+}
+
+func importarMultaFrota(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (string, error) {
+	veiculoID, err := resolverVeiculoImportacao(ctx, tx, m)
+	if err != nil {
+		return "", err
+	}
+	dt := strField(m, "data_infracao")
+	desc := strField(m, "descricao")
+	valor := numField(m, 0, "valor")
+	pontos := int(numField(m, 0, "pontos"))
+	if len(dt) < 10 || desc == "" || valor <= 0 || pontos < 0 {
+		return "", fmt.Errorf("%w: multa exige data_infracao, descricao, pontos >= 0 e valor > 0", importador.ErrInvalido)
+	}
+	dt = dt[:10]
+	if _, err := time.Parse(time.DateOnly, dt); err != nil {
+		return "", fmt.Errorf("%w: data_infracao inválida", importador.ErrInvalido)
+	}
+	var venc any
+	if v := strField(m, "vencimento"); v != "" {
+		if len(v) > 10 {
+			v = v[:10]
+		}
+		if _, err := time.Parse(time.DateOnly, v); err != nil {
+			return "", fmt.Errorf("%w: vencimento inválido", importador.ErrInvalido)
+		}
+		venc = v
+	}
+	status := strField(m, "status")
+	if status == "" {
+		status = "aberta"
+	}
+	if status != "aberta" && status != "paga" && status != "recorrida" && status != "cancelada" {
+		return "", fmt.Errorf("%w: status de multa inválido", importador.ErrInvalido)
+	}
+	auto := strField(m, "auto_infracao")
+	var existingID uuid.UUID
+	if err := tx.QueryRow(ctx, `SELECT id FROM public.frota_multas
+		WHERE veiculo_id = $1 AND data_infracao = $2::date AND auto_infracao = $3 AND valor = $4 LIMIT 1`,
+		veiculoID, dt, auto, valor).Scan(&existingID); err == nil {
+		return existingID.String(), nil
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return "", err
+	}
+	var motID any
+	if cnh := strField(m, "cnh_numero"); cnh != "" {
+		var mid uuid.UUID
+		if err := tx.QueryRow(ctx, `SELECT id FROM public.frota_motoristas WHERE cnh_numero = $1 LIMIT 1`, cnh).Scan(&mid); err == nil {
+			motID = mid
+		}
+	}
+	var id uuid.UUID
+	err = tx.QueryRow(ctx, `INSERT INTO public.frota_multas (veiculo_id, motorista_id, auto_infracao, data_infracao, vencimento, descricao, local_infracao, pontos, valor, status)
+		VALUES ($1, $2, $3, $4::date, $5::date, $6, $7, $8, $9, $10) RETURNING id`,
+		veiculoID, motID, auto, dt, venc, desc, strField(m, "local_infracao"), pontos, valor, status).Scan(&id)
+	return id.String(), err
+}
+
+func importarTaxaFrota(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (string, error) {
+	veiculoID, err := resolverVeiculoImportacao(ctx, tx, m)
+	if err != nil {
+		return "", err
+	}
+	tipo := strField(m, "tipo")
+	if tipo == "" {
+		tipo = "licenciamento"
+	}
+	if tipo != "ipva" && tipo != "licenciamento" && tipo != "dpvat" && tipo != "seguro" && tipo != "tacografo" && tipo != "outro" {
+		return "", fmt.Errorf("%w: tipo de taxa inválido", importador.ErrInvalido)
+	}
+	ex := int(numField(m, 0, "exercicio"))
+	venc := strField(m, "vencimento")
+	valor := numField(m, 0, "valor")
+	if ex < 1990 || ex > 2100 || len(venc) < 10 || valor < 0 {
+		return "", fmt.Errorf("%w: taxa exige exercicio (1990..2100), vencimento e valor >= 0", importador.ErrInvalido)
+	}
+	venc = venc[:10]
+	if _, err := time.Parse(time.DateOnly, venc); err != nil {
+		return "", fmt.Errorf("%w: vencimento inválido", importador.ErrInvalido)
+	}
+	status := strField(m, "status")
+	if status == "" {
+		status = "aberta"
+	}
+	if status != "aberta" && status != "paga" && status != "isenta" {
+		return "", fmt.Errorf("%w: status de taxa inválido", importador.ErrInvalido)
+	}
+	var existingID uuid.UUID
+	if err := tx.QueryRow(ctx, `SELECT id FROM public.frota_taxas
+		WHERE veiculo_id = $1 AND tipo = $2 AND exercicio = $3 AND vencimento = $4::date AND valor = $5 LIMIT 1`,
+		veiculoID, tipo, ex, venc, valor).Scan(&existingID); err == nil {
+		return existingID.String(), nil
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return "", err
+	}
+	var id uuid.UUID
+	err = tx.QueryRow(ctx, `INSERT INTO public.frota_taxas (veiculo_id, tipo, exercicio, vencimento, valor, status, observacao)
+		VALUES ($1, $2, $3, $4::date, $5, $6, $7) RETURNING id`,
+		veiculoID, tipo, ex, venc, valor, status, strField(m, "observacao")).Scan(&id)
 	return id.String(), err
 }

@@ -631,6 +631,48 @@ func TestImportadorPatrimonioEFrotaAbastecimentos(t *testing.T) {
 					t.Fatalf("esperava ErrInvalido para pneu %v, obteve %v", inv, err)
 				}
 			}
+
+			// Multas e taxas de frota (idempotentes + validações).
+			multa := map[string]any{
+				"placa":          "ABC-9Z99",
+				"cnh_numero":     cnh,
+				"auto_infracao":  "AI-" + sfx,
+				"data_infracao":  "2025-05-10",
+				"vencimento":     "2025-06-10",
+				"descricao":      "Excesso de velocidade",
+				"local_infracao": "Av. Principal",
+				"pontos":         4.0,
+				"valor":          195.23,
+				"status":         "paga",
+			}
+			mid1, err := ex["frota_multas"](ctx, tx, "frota_multas", multa)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if mid2, err := ex["frota_multas"](ctx, tx, "frota_multas", multa); err != nil || mid2 != mid1 {
+				t.Fatalf("idempotencia multa: %s vs %s err=%v", mid1, mid2, err)
+			}
+			taxa := map[string]any{
+				"placa":      "ABC-9Z99",
+				"tipo":       "licenciamento",
+				"exercicio":  2025.0,
+				"vencimento": "2025-07-30",
+				"valor":      180.50,
+				"status":     "paga",
+			}
+			tid1, err := ex["frota_taxas"](ctx, tx, "frota_taxas", taxa)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tid2, err := ex["frota_taxas"](ctx, tx, "frota_taxas", taxa); err != nil || tid2 != tid1 {
+				t.Fatalf("idempotencia taxa: %s vs %s err=%v", tid1, tid2, err)
+			}
+			if _, err := ex["frota_multas"](ctx, tx, "frota_multas", map[string]any{"placa": "ABC9Z99", "data_infracao": "2025-01-01", "descricao": "X", "valor": 0.0}); !errors.Is(err, importador.ErrInvalido) {
+				t.Fatalf("esperava ErrInvalido multa valor 0: %v", err)
+			}
+			if _, err := ex["frota_taxas"](ctx, tx, "frota_taxas", map[string]any{"placa": "ABC9Z99", "tipo": "invalido", "exercicio": 2025.0, "vencimento": "2025-01-01"}); !errors.Is(err, importador.ErrInvalido) {
+				t.Fatalf("esperava ErrInvalido taxa tipo invalido: %v", err)
+			}
 		})
 	})
 }
