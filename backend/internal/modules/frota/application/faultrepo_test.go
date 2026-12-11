@@ -120,3 +120,39 @@ func (fr *faultRepo) ListAbastecimentos(ctx context.Context, db database.DBTX, v
 	defer fr.post(ctx, db)
 	return fr.inner.ListAbastecimentos(ctx, db, veiculoID)
 }
+
+func (fr *faultRepo) CreateMulta(ctx context.Context, db database.DBTX, m domain.Multa) (domain.Multa, error) {
+	if err := fr.hook("CreateMulta"); err != nil {
+		var z0 domain.Multa
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.CreateMulta(ctx, db, m)
+}
+
+func (fr *faultRepo) ListMultas(ctx context.Context, db database.DBTX, veiculoID *uuid.UUID) ([]domain.Multa, error) {
+	if err := fr.hook("ListMultas"); err != nil {
+		var z0 []domain.Multa
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.ListMultas(ctx, db, veiculoID)
+}
+
+func (fr *faultRepo) CreateTaxa(ctx context.Context, db database.DBTX, t domain.Taxa) (domain.Taxa, error) {
+	if err := fr.hook("CreateTaxa"); err != nil {
+		var z0 domain.Taxa
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.CreateTaxa(ctx, db, t)
+}
+
+func (fr *faultRepo) ListTaxas(ctx context.Context, db database.DBTX, veiculoID *uuid.UUID) ([]domain.Taxa, error) {
+	if err := fr.hook("ListTaxas"); err != nil {
+		var z0 []domain.Taxa
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.ListTaxas(ctx, db, veiculoID)
+}

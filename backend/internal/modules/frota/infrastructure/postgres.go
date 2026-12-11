@@ -149,3 +149,65 @@ func (r *Repository) ListAbastecimentos(ctx context.Context, db database.DBTX, v
 	}
 	return out, mapErr(rows.Err())
 }
+
+func (r *Repository) CreateMulta(ctx context.Context, db database.DBTX, m domain.Multa) (domain.Multa, error) {
+	err := db.QueryRow(ctx, `
+		INSERT INTO frota_multas (veiculo_id, motorista_id, auto_infracao, data_infracao, vencimento, descricao, local_infracao, pontos, valor, status)
+		VALUES ($1, $2, $3, $4::date, $5::date, $6, $7, $8, $9, $10)
+		RETURNING id, veiculo_id, motorista_id, auto_infracao, to_char(data_infracao, 'YYYY-MM-DD'), to_char(vencimento, 'YYYY-MM-DD'), descricao, local_infracao, pontos, valor, status, created_at`,
+		m.VeiculoID, m.MotoristaID, m.AutoInfracao, m.DataInfracao, m.Vencimento, m.Descricao, m.LocalInfracao, m.Pontos, m.Valor, m.Status,
+	).Scan(&m.ID, &m.VeiculoID, &m.MotoristaID, &m.AutoInfracao, &m.DataInfracao, &m.Vencimento, &m.Descricao, &m.LocalInfracao, &m.Pontos, &m.Valor, &m.Status, &m.CreatedAt)
+	return m, mapErr(err)
+}
+
+func (r *Repository) ListMultas(ctx context.Context, db database.DBTX, veiculoID *uuid.UUID) ([]domain.Multa, error) {
+	rows, err := db.Query(ctx, `
+		SELECT id, veiculo_id, motorista_id, auto_infracao, to_char(data_infracao, 'YYYY-MM-DD'), to_char(vencimento, 'YYYY-MM-DD'), descricao, local_infracao, pontos, valor, status, created_at
+		FROM frota_multas
+		WHERE ($1::uuid IS NULL OR veiculo_id = $1)
+		ORDER BY data_infracao DESC LIMIT 200`, veiculoID)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	defer rows.Close()
+	out := []domain.Multa{}
+	for rows.Next() {
+		var m domain.Multa
+		if err := rows.Scan(&m.ID, &m.VeiculoID, &m.MotoristaID, &m.AutoInfracao, &m.DataInfracao, &m.Vencimento, &m.Descricao, &m.LocalInfracao, &m.Pontos, &m.Valor, &m.Status, &m.CreatedAt); err != nil {
+			return nil, mapErr(err)
+		}
+		out = append(out, m)
+	}
+	return out, mapErr(rows.Err())
+}
+
+func (r *Repository) CreateTaxa(ctx context.Context, db database.DBTX, t domain.Taxa) (domain.Taxa, error) {
+	err := db.QueryRow(ctx, `
+		INSERT INTO frota_taxas (veiculo_id, tipo, exercicio, vencimento, valor, status, observacao)
+		VALUES ($1, $2, $3, $4::date, $5, $6, $7)
+		RETURNING id, veiculo_id, tipo, exercicio, to_char(vencimento, 'YYYY-MM-DD'), valor, status, observacao, created_at`,
+		t.VeiculoID, t.Tipo, t.Exercicio, t.Vencimento, t.Valor, t.Status, t.Observacao,
+	).Scan(&t.ID, &t.VeiculoID, &t.Tipo, &t.Exercicio, &t.Vencimento, &t.Valor, &t.Status, &t.Observacao, &t.CreatedAt)
+	return t, mapErr(err)
+}
+
+func (r *Repository) ListTaxas(ctx context.Context, db database.DBTX, veiculoID *uuid.UUID) ([]domain.Taxa, error) {
+	rows, err := db.Query(ctx, `
+		SELECT id, veiculo_id, tipo, exercicio, to_char(vencimento, 'YYYY-MM-DD'), valor, status, observacao, created_at
+		FROM frota_taxas
+		WHERE ($1::uuid IS NULL OR veiculo_id = $1)
+		ORDER BY vencimento DESC LIMIT 200`, veiculoID)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	defer rows.Close()
+	out := []domain.Taxa{}
+	for rows.Next() {
+		var t domain.Taxa
+		if err := rows.Scan(&t.ID, &t.VeiculoID, &t.Tipo, &t.Exercicio, &t.Vencimento, &t.Valor, &t.Status, &t.Observacao, &t.CreatedAt); err != nil {
+			return nil, mapErr(err)
+		}
+		out = append(out, t)
+	}
+	return out, mapErr(rows.Err())
+}

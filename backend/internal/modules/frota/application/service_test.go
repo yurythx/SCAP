@@ -86,6 +86,26 @@ func TestFalhaDoRepositorioPropaga(t *testing.T) {
 				return err
 			}
 		},
+		"ListMultas": func() func(*application.Service) error {
+			return func(s *application.Service) error { _, err := s.ListMultas(ctx, nil); return err }
+		},
+		"RegistrarMulta": func() func(*application.Service) error {
+			v := e.veiculo("leve")
+			return func(s *application.Service) error {
+				_, err := s.RegistrarMulta(ctx, domain.Multa{VeiculoID: v.ID, DataInfracao: "2026-01-10", Descricao: "Excesso de velocidade", Pontos: 4, Valor: 195.23})
+				return err
+			}
+		},
+		"ListTaxas": func() func(*application.Service) error {
+			return func(s *application.Service) error { _, err := s.ListTaxas(ctx, nil); return err }
+		},
+		"RegistrarTaxa": func() func(*application.Service) error {
+			v := e.veiculo("leve")
+			return func(s *application.Service) error {
+				_, err := s.RegistrarTaxa(ctx, domain.Taxa{VeiculoID: v.ID, Tipo: "licenciamento", Exercicio: 2026, Vencimento: "2026-06-30", Valor: 180.0})
+				return err
+			}
+		},
 	}
 	for nome, o := range ops {
 		probe := &faultRepo{inner: infrastructure.NewRepository()}
@@ -149,6 +169,24 @@ func TestRegrasDaFrota(t *testing.T) {
 	}
 	if err := abastece(cam, nil, 140, time.Now()); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := s.RegistrarMulta(ctx, domain.Multa{VeiculoID: cam.ID, DataInfracao: "2026-01-10", Descricao: "", Valor: 100}); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatal("multa sem descrição")
+	}
+	if _, err := s.RegistrarTaxa(ctx, domain.Taxa{VeiculoID: cam.ID, Tipo: "ipva", Exercicio: 1900, Vencimento: "2026-03-10", Valor: 100}); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatal("taxa com exercício inválido")
+	}
+	if m, err := s.RegistrarMulta(ctx, domain.Multa{VeiculoID: cam.ID, AutoInfracao: "AI-001", DataInfracao: "2026-01-10", Descricao: "Avanço de sinal", Pontos: 7, Valor: 293.47}); err != nil || m.Status != "aberta" {
+		t.Fatalf("multa ok: %+v %v", m, err)
+	}
+	if lista, err := s.ListMultas(ctx, &cam.ID); err != nil || len(lista) != 1 {
+		t.Fatalf("list multas: %+v %v", lista, err)
+	}
+	if tx, err := s.RegistrarTaxa(ctx, domain.Taxa{VeiculoID: cam.ID, Tipo: "ipva", Exercicio: 2026, Vencimento: "2026-03-10", Valor: 1200}); err != nil || tx.Status != "aberta" {
+		t.Fatalf("taxa ok: %+v %v", tx, err)
+	}
+	if lista, err := s.ListTaxas(ctx, &cam.ID); err != nil || len(lista) != 1 {
+		t.Fatalf("list taxas: %+v %v", lista, err)
 	}
 }
 

@@ -20,4 +20,8 @@ type Repository interface {
 	GetMotorista(ctx context.Context, db database.DBTX, id uuid.UUID) (Motorista, error)
 	CreateAbastecimento(ctx context.Context, db database.DBTX, a Abastecimento) (Abastecimento, error)
 	ListAbastecimentos(ctx context.Context, db database.DBTX, veiculoID *uuid.UUID) ([]Abastecimento, error)
+	CreateMulta(ctx context.Context, db database.DBTX, m Multa) (Multa, error)
+	ListMultas(ctx context.Context, db database.DBTX, veiculoID *uuid.UUID) ([]Multa, error)
+	CreateTaxa(ctx context.Context, db database.DBTX, t Taxa) (Taxa, error)
+	ListTaxas(ctx context.Context, db database.DBTX, veiculoID *uuid.UUID) ([]Taxa, error)
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Fuel, Plus, Truck, Users } from "lucide-react";
+import { AlertTriangle, FileText, Fuel, Plus, Truck, Users } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { DataState } from "@/components/plataforma/DataState";
@@ -48,6 +48,30 @@ interface Abastecimento {
   medidor_leitura: number;
 }
 
+interface Multa {
+  id: string;
+  veiculo_id: string;
+  auto_infracao?: string;
+  data_infracao: string;
+  vencimento?: string;
+  descricao: string;
+  local_infracao?: string;
+  pontos: number;
+  valor: number;
+  status: string;
+}
+
+interface Taxa {
+  id: string;
+  veiculo_id: string;
+  tipo: string;
+  exercicio: number;
+  vencimento: string;
+  valor: number;
+  status: string;
+  observacao?: string;
+}
+
 const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 export default function FrotaPage() {
@@ -55,18 +79,26 @@ export default function FrotaPage() {
   const canManage = can("frota:manage");
   const { run, pending } = useAction();
 
-  const [aba, setAba] = useState<"veiculos" | "motoristas" | "abastecimentos">("veiculos");
-  const [dialog, setDialog] = useState<"veiculo" | "motorista" | "abast" | null>(null);
+  const [aba, setAba] = useState<"veiculos" | "motoristas" | "abastecimentos" | "multas" | "taxas">(
+    "veiculos",
+  );
+  const [dialog, setDialog] = useState<"veiculo" | "motorista" | "abast" | "multa" | "taxa" | null>(
+    null,
+  );
 
   const veicQ = useApiQuery<Veiculo[]>("v1/frota/veiculos");
   const motQ = useApiQuery<Motorista[]>("v1/frota/motoristas");
   const abastQ = useApiQuery<Abastecimento[]>("v1/frota/abastecimentos");
+  const multasQ = useApiQuery<Multa[]>("v1/frota/multas");
+  const taxasQ = useApiQuery<Taxa[]>("v1/frota/taxas");
   const orgQ = useApiQuery<OrgTree[]>("v1/iam/org-tree");
   const pessoasQ = useApiQuery<Pessoa[]>("v1/pessoas");
 
   const veiculos = veicQ.data ?? [];
   const motoristas = motQ.data ?? [];
   const abastecimentos = abastQ.data ?? [];
+  const multas = multasQ.data ?? [];
+  const taxas = taxasQ.data ?? [];
   const entidades = orgQ.data ?? [];
   const pessoas = pessoasQ.data ?? [];
 
@@ -137,11 +169,59 @@ export default function FrotaPage() {
     }
   }
 
+  async function submitMulta(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const s = (k: string) => String(fd.get(k) ?? "").trim();
+    const ok = await run(
+      () =>
+        apiClient.post("v1/frota/multas", {
+          veiculo_id: s("veiculo_id"),
+          auto_infracao: s("auto_infracao"),
+          data_infracao: s("data_infracao"),
+          vencimento: s("vencimento") || null,
+          descricao: s("descricao"),
+          local_infracao: s("local_infracao"),
+          pontos: Number(s("pontos") || "0"),
+          valor: Number(s("valor") || "0"),
+          status: s("status") || "aberta",
+        }),
+      "Multa registrada",
+    );
+    if (ok) {
+      setDialog(null);
+      void multasQ.mutate();
+    }
+  }
+
+  async function submitTaxa(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const s = (k: string) => String(fd.get(k) ?? "").trim();
+    const ok = await run(
+      () =>
+        apiClient.post("v1/frota/taxas", {
+          veiculo_id: s("veiculo_id"),
+          tipo: s("tipo") || "licenciamento",
+          exercicio: Number(s("exercicio") || new Date().getFullYear()),
+          vencimento: s("vencimento"),
+          valor: Number(s("valor") || "0"),
+          status: s("status") || "aberta",
+          observacao: s("observacao"),
+        }),
+      "Taxa / licenciamento registrado",
+    );
+    if (ok) {
+      setDialog(null);
+      void taxasQ.mutate();
+    }
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Frota e Maquinário"
-        description="Veículos leves, caminhões e máquinas pesadas (hodômetro e horímetro), motoristas e abastecimentos."
+        description="Veículos leves, caminhões e máquinas pesadas, motoristas, abastecimentos, multas e licenciamento."
         actions={
           canManage ? (
             <div className="flex flex-wrap gap-2">
@@ -152,6 +232,14 @@ export default function FrotaPage() {
               <Button size="sm" variant="secondary" onClick={() => setDialog("abast")}>
                 <Plus className="h-4 w-4" />
                 Abastecer
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => setDialog("multa")}>
+                <Plus className="h-4 w-4" />
+                Multa
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => setDialog("taxa")}>
+                <Plus className="h-4 w-4" />
+                Taxa / IPVA
               </Button>
               <Button size="sm" onClick={() => setDialog("veiculo")}>
                 <Plus className="h-4 w-4" />
@@ -186,6 +274,22 @@ export default function FrotaPage() {
         >
           <Fuel className="h-4 w-4" />
           Abastecimentos ({abastecimentos.length})
+        </Button>
+        <Button
+          size="sm"
+          variant={aba === "multas" ? "primary" : "secondary"}
+          onClick={() => setAba("multas")}
+        >
+          <AlertTriangle className="h-4 w-4" />
+          Multas ({multas.length})
+        </Button>
+        <Button
+          size="sm"
+          variant={aba === "taxas" ? "primary" : "secondary"}
+          onClick={() => setAba("taxas")}
+        >
+          <FileText className="h-4 w-4" />
+          Taxas / IPVA ({taxas.length})
         </Button>
       </div>
 
@@ -265,6 +369,66 @@ export default function FrotaPage() {
                     </div>
                   </div>
                   <Badge tone="neutral">{a.litros} L</Badge>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        </DataState>
+      )}
+
+      {aba === "multas" && (
+        <DataState
+          loading={multasQ.isLoading}
+          error={multasQ.error}
+          empty={multas.length === 0}
+          emptyTitle="Nenhuma multa registrada"
+        >
+          <ul className="grid gap-3">
+            {multas.map((m) => (
+              <li key={m.id}>
+                <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+                  <div>
+                    <div className="font-medium">
+                      {m.auto_infracao ? `${m.auto_infracao} · ` : ""}
+                      {m.descricao}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      Data: {m.data_infracao} · {m.pontos} pts · {BRL.format(m.valor)}
+                      {m.vencimento ? ` · Venc.: ${m.vencimento}` : ""}
+                      {m.local_infracao ? ` · ${m.local_infracao}` : ""}
+                    </div>
+                  </div>
+                  <Badge tone={m.status === "paga" ? "success" : "warning"}>{m.status}</Badge>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        </DataState>
+      )}
+
+      {aba === "taxas" && (
+        <DataState
+          loading={taxasQ.isLoading}
+          error={taxasQ.error}
+          empty={taxas.length === 0}
+          emptyTitle="Nenhuma taxa ou licenciamento registrado"
+        >
+          <ul className="grid gap-3">
+            {taxas.map((t) => (
+              <li key={t.id}>
+                <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+                  <div>
+                    <div className="font-medium">
+                      {t.tipo.toUpperCase()} {t.exercicio} · {BRL.format(t.valor)}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      Vencimento: {t.vencimento}
+                      {t.observacao ? ` · ${t.observacao}` : ""}
+                    </div>
+                  </div>
+                  <Badge tone={t.status === "paga" || t.status === "isenta" ? "success" : "warning"}>
+                    {t.status}
+                  </Badge>
                 </Card>
               </li>
             ))}
@@ -421,6 +585,89 @@ export default function FrotaPage() {
               defaultValue="0"
             />
           </div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Salvar
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      <Dialog open={dialog === "multa"} onClose={() => setDialog(null)} title="Registrar multa">
+        <form onSubmit={submitMulta} className="flex flex-col gap-3">
+          <Select
+            id="ml-veic"
+            name="veiculo_id"
+            label="Veículo *"
+            options={veiculos.map((v) => ({
+              value: v.id,
+              label: `${v.codigo_frota} — ${v.marca_modelo}`,
+            }))}
+            required
+          />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input id="ml-auto" name="auto_infracao" label="Auto de infração" />
+            <Input id="ml-dt" name="data_infracao" label="Data infração *" type="date" required />
+          </div>
+          <Input id="ml-desc" name="descricao" label="Descrição *" required />
+          <Input id="ml-loc" name="local_infracao" label="Local" />
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Input id="ml-pts" name="pontos" label="Pontos" type="number" defaultValue="0" min={0} />
+            <Input id="ml-val" name="valor" label="Valor (R$) *" type="number" step="0.01" required />
+            <Input id="ml-venc" name="vencimento" label="Vencimento" type="date" />
+          </div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Salvar
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      <Dialog
+        open={dialog === "taxa"}
+        onClose={() => setDialog(null)}
+        title="Registrar taxa / licenciamento"
+      >
+        <form onSubmit={submitTaxa} className="flex flex-col gap-3">
+          <Select
+            id="tx-veic"
+            name="veiculo_id"
+            label="Veículo *"
+            options={veiculos.map((v) => ({
+              value: v.id,
+              label: `${v.codigo_frota} — ${v.marca_modelo}`,
+            }))}
+            required
+          />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Select
+              id="tx-tipo"
+              name="tipo"
+              label="Tipo *"
+              options={[
+                { value: "licenciamento", label: "Licenciamento" },
+                { value: "ipva", label: "IPVA" },
+                { value: "seguro", label: "Seguro" },
+                { value: "tacografo", label: "Tacógrafo" },
+                { value: "dpvat", label: "DPVAT" },
+                { value: "outro", label: "Outro" },
+              ]}
+            />
+            <Input
+              id="tx-ex"
+              name="exercicio"
+              label="Exercício *"
+              type="number"
+              defaultValue={String(new Date().getFullYear())}
+              required
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input id="tx-venc" name="vencimento" label="Vencimento *" type="date" required />
+            <Input id="tx-val" name="valor" label="Valor (R$) *" type="number" step="0.01" required />
+          </div>
+          <Input id="tx-obs" name="observacao" label="Observação" />
           <div className="flex justify-end">
             <Button type="submit" disabled={pending}>
               Salvar

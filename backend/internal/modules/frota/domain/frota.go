@@ -49,3 +49,30 @@ type Abastecimento struct {
 	MedidorLeitura float64    `json:"medidor_leitura"`
 	CreatedAt      time.Time  `json:"created_at"`
 }
+
+type Multa struct {
+	ID            uuid.UUID  `json:"id"`
+	VeiculoID     uuid.UUID  `json:"veiculo_id"`
+	MotoristaID   *uuid.UUID `json:"motorista_id,omitempty"`
+	AutoInfracao  string     `json:"auto_infracao,omitempty"`
+	DataInfracao  string     `json:"data_infracao"`
+	Vencimento    *string    `json:"vencimento,omitempty"`
+	Descricao     string     `json:"descricao"`
+	LocalInfracao string     `json:"local_infracao,omitempty"`
+	Pontos        int        `json:"pontos"`
+	Valor         float64    `json:"valor"`
+	Status        string     `json:"status"`
+	CreatedAt     time.Time  `json:"created_at"`
+}
+
+type Taxa struct {
+	ID         uuid.UUID `json:"id"`
+	VeiculoID  uuid.UUID `json:"veiculo_id"`
+	Tipo       string    `json:"tipo"`
+	Exercicio  int       `json:"exercicio"`
+	Vencimento string    `json:"vencimento"`
+	Valor      float64   `json:"valor"`
+	Status     string    `json:"status"`
+	Observacao string    `json:"observacao,omitempty"`
+	CreatedAt  time.Time `json:"created_at"`
+}

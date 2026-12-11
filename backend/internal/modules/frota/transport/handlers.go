@@ -39,6 +39,10 @@ func RegisterRoutes(r chi.Router, h *Handlers, logger *slog.Logger) {
 		r.With(gerir).Post("/motoristas", h.CreateMotorista)
 		r.With(ler).Get("/abastecimentos", h.ListAbastecimentos)
 		r.With(gerir).Post("/abastecimentos", h.RegistrarAbastecimento)
+		r.With(ler).Get("/multas", h.ListMultas)
+		r.With(gerir).Post("/multas", h.RegistrarMulta)
+		r.With(ler).Get("/taxas", h.ListTaxas)
+		r.With(gerir).Post("/taxas", h.RegistrarTaxa)
 	})
 }
 
@@ -73,6 +77,29 @@ type AbastecimentoRequest struct {
 	Litros         float64    `json:"litros" validate:"required,gt=0"`
 	ValorTotal     float64    `json:"valor_total"`
 	MedidorLeitura float64    `json:"medidor_leitura"`
+}
+
+type MultaRequest struct {
+	VeiculoID     uuid.UUID  `json:"veiculo_id" validate:"required"`
+	MotoristaID   *uuid.UUID `json:"motorista_id"`
+	AutoInfracao  string     `json:"auto_infracao" validate:"max=60"`
+	DataInfracao  string     `json:"data_infracao" validate:"required,len=10"`
+	Vencimento    *string    `json:"vencimento" validate:"omitempty,len=10"`
+	Descricao     string     `json:"descricao" validate:"required,max=300"`
+	LocalInfracao string     `json:"local_infracao" validate:"max=200"`
+	Pontos        int        `json:"pontos" validate:"gte=0"`
+	Valor         float64    `json:"valor" validate:"required,gt=0"`
+	Status        string     `json:"status" validate:"omitempty,oneof=aberta paga recorrida cancelada"`
+}
+
+type TaxaRequest struct {
+	VeiculoID  uuid.UUID `json:"veiculo_id" validate:"required"`
+	Tipo       string    `json:"tipo" validate:"required,oneof=ipva licenciamento dpvat seguro tacografo outro"`
+	Exercicio  int       `json:"exercicio" validate:"required,min=1990,max=2100"`
+	Vencimento string    `json:"vencimento" validate:"required,len=10"`
+	Valor      float64   `json:"valor" validate:"gte=0"`
+	Status     string    `json:"status" validate:"omitempty,oneof=aberta paga isenta"`
+	Observacao string    `json:"observacao" validate:"max=300"`
 }
 
 func (h *Handlers) ListVeiculos(w http.ResponseWriter, r *http.Request) {
@@ -137,15 +164,23 @@ func (h *Handlers) CreateMotorista(w http.ResponseWriter, r *http.Request) {
 	httputil.WriteCreated(w, out)
 }
 
+func parseOptionalVeiculoID(r *http.Request) (*uuid.UUID, error) {
+	raw := r.URL.Query().Get("veiculo_id")
+	if raw == "" {
+		return nil, nil
+	}
+	id, err := uuid.Parse(raw)
+	if err != nil {
+		return nil, domain.ErrInvalid
+	}
+	return &id, nil
+}
+
 func (h *Handlers) ListAbastecimentos(w http.ResponseWriter, r *http.Request) {
-	var vid *uuid.UUID
-	if raw := r.URL.Query().Get("veiculo_id"); raw != "" {
-		id, err := uuid.Parse(raw)
-		if err != nil {
-			h.fail(w, r, domain.ErrInvalid)
-			return
-		}
-		vid = &id
+	vid, err := parseOptionalVeiculoID(r)
+	if err != nil {
+		h.fail(w, r, err)
+		return
 	}
 	out, err := h.svc.ListAbastecimentos(r.Context(), vid)
 	if err != nil {
@@ -164,6 +199,69 @@ func (h *Handlers) RegistrarAbastecimento(w http.ResponseWriter, r *http.Request
 	out, err := h.svc.RegistrarAbastecimento(r.Context(), domain.Abastecimento{
 		VeiculoID: req.VeiculoID, MotoristaID: req.MotoristaID, DataHora: req.DataHora,
 		Combustivel: req.Combustivel, Litros: req.Litros, ValorTotal: req.ValorTotal, MedidorLeitura: req.MedidorLeitura,
+	})
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteCreated(w, out)
+}
+
+func (h *Handlers) ListMultas(w http.ResponseWriter, r *http.Request) {
+	vid, err := parseOptionalVeiculoID(r)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	out, err := h.svc.ListMultas(r.Context(), vid)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteOK(w, out)
+}
+
+func (h *Handlers) RegistrarMulta(w http.ResponseWriter, r *http.Request) {
+	var req MultaRequest
+	if err := httputil.Bind(w, r, &req); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	out, err := h.svc.RegistrarMulta(r.Context(), domain.Multa{
+		VeiculoID: req.VeiculoID, MotoristaID: req.MotoristaID, AutoInfracao: req.AutoInfracao,
+		DataInfracao: req.DataInfracao, Vencimento: req.Vencimento, Descricao: req.Descricao,
+		LocalInfracao: req.LocalInfracao, Pontos: req.Pontos, Valor: req.Valor, Status: req.Status,
+	})
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteCreated(w, out)
+}
+
+func (h *Handlers) ListTaxas(w http.ResponseWriter, r *http.Request) {
+	vid, err := parseOptionalVeiculoID(r)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	out, err := h.svc.ListTaxas(r.Context(), vid)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteOK(w, out)
+}
+
+func (h *Handlers) RegistrarTaxa(w http.ResponseWriter, r *http.Request) {
+	var req TaxaRequest
+	if err := httputil.Bind(w, r, &req); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	out, err := h.svc.RegistrarTaxa(r.Context(), domain.Taxa{
+		VeiculoID: req.VeiculoID, Tipo: req.Tipo, Exercicio: req.Exercicio,
+		Vencimento: req.Vencimento, Valor: req.Valor, Status: req.Status, Observacao: req.Observacao,
 	})
 	if err != nil {
 		h.fail(w, r, err)

@@ -41,6 +41,12 @@ func (quebrado) ListMotoristas(context.Context, database.DBTX) ([]domain.Motoris
 func (quebrado) ListAbastecimentos(context.Context, database.DBTX, *uuid.UUID) ([]domain.Abastecimento, error) {
 	return nil, errFora
 }
+func (quebrado) ListMultas(context.Context, database.DBTX, *uuid.UUID) ([]domain.Multa, error) {
+	return nil, errFora
+}
+func (quebrado) ListTaxas(context.Context, database.DBTX, *uuid.UUID) ([]domain.Taxa, error) {
+	return nil, errFora
+}
 
 func roteador(svc *application.Service) http.Handler {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -82,7 +88,7 @@ func TestRotas(t *testing.T) {
 			t.Errorf("%s: %d (esperado %d) %s", caso, w.Code, want, w.Body.String())
 		}
 	}
-	for _, p := range []string{"/frota/veiculos", "/frota/motoristas", "/frota/abastecimentos"} {
+	for _, p := range []string{"/frota/veiculos", "/frota/motoristas", "/frota/abastecimentos", "/frota/multas", "/frota/taxas"} {
 		espera(200, pedir(r, "GET", p, ""), p)
 		espera(500, pedir(fora, "GET", p, ""), p+" fora")
 		espera(400, pedir(r, "POST", p, "{"), p+" json")
@@ -105,6 +111,14 @@ func TestRotas(t *testing.T) {
 	espera(422, pedir(r, "GET", "/frota/abastecimentos?veiculo_id=x", ""), "query")
 	espera(200, pedir(r, "GET", "/frota/abastecimentos?veiculo_id="+uuid.NewString(), ""), "query ok")
 	espera(404, pedir(r, "POST", "/frota/abastecimentos", `{"veiculo_id":"`+uuid.NewString()+`","data_hora":"2026-12-01T10:00:00Z","combustivel":"diesel","litros":10}`), "sem veículo")
+	espera(422, pedir(r, "GET", "/frota/multas?veiculo_id=x", ""), "multas query")
+	espera(200, pedir(r, "GET", "/frota/multas?veiculo_id="+env.Data.ID, ""), "multas query ok")
+	espera(201, pedir(r, "POST", "/frota/multas", `{"veiculo_id":"`+env.Data.ID+`","data_infracao":"2026-01-10","descricao":"Estacionamento irregular","pontos":3,"valor":130.16}`), "multa")
+	espera(422, pedir(r, "POST", "/frota/multas", `{"veiculo_id":"`+uuid.NewString()+`","data_infracao":"2026-01-10","descricao":"X","valor":100}`), "multa sem veículo")
+	espera(422, pedir(r, "GET", "/frota/taxas?veiculo_id=x", ""), "taxas query")
+	espera(200, pedir(r, "GET", "/frota/taxas?veiculo_id="+env.Data.ID, ""), "taxas query ok")
+	espera(201, pedir(r, "POST", "/frota/taxas", `{"veiculo_id":"`+env.Data.ID+`","tipo":"licenciamento","exercicio":2026,"vencimento":"2026-05-30","valor":180}`), "taxa")
+	espera(422, pedir(r, "POST", "/frota/taxas", `{"veiculo_id":"`+uuid.NewString()+`","tipo":"ipva","exercicio":2026,"vencimento":"2026-05-30","valor":100}`), "taxa sem veículo")
 }
 
 func TestModulo(t *testing.T) {

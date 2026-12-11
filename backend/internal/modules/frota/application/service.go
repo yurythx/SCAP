@@ -168,3 +168,49 @@ func (s *Service) RegistrarAbastecimento(ctx context.Context, a domain.Abastecim
 	})
 	return out, err
 }
+
+func (s *Service) ListMultas(ctx context.Context, veiculoID *uuid.UUID) ([]domain.Multa, error) {
+	return s.repo.ListMultas(ctx, s.pool, veiculoID)
+}
+
+func (s *Service) RegistrarMulta(ctx context.Context, m domain.Multa) (domain.Multa, error) {
+	if m.Status == "" {
+		m.Status = "aberta"
+	}
+	if m.Valor <= 0 || m.Pontos < 0 || strings.TrimSpace(m.Descricao) == "" {
+		return domain.Multa{}, domain.ErrInvalid
+	}
+	var out domain.Multa
+	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		out, err = s.repo.CreateMulta(ctx, tx, m)
+		if err != nil {
+			return err
+		}
+		return audit.NewWriter(tx).Record(ctx, audit.Meta(ctx, "frota.multa.registrada", "frota_multa", out.ID.String(), nil, map[string]any{"valor": out.Valor, "pontos": out.Pontos}))
+	})
+	return out, err
+}
+
+func (s *Service) ListTaxas(ctx context.Context, veiculoID *uuid.UUID) ([]domain.Taxa, error) {
+	return s.repo.ListTaxas(ctx, s.pool, veiculoID)
+}
+
+func (s *Service) RegistrarTaxa(ctx context.Context, t domain.Taxa) (domain.Taxa, error) {
+	if t.Status == "" {
+		t.Status = "aberta"
+	}
+	if t.Valor < 0 || t.Exercicio < 1990 || t.Exercicio > 2100 {
+		return domain.Taxa{}, domain.ErrInvalid
+	}
+	var out domain.Taxa
+	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		out, err = s.repo.CreateTaxa(ctx, tx, t)
+		if err != nil {
+			return err
+		}
+		return audit.NewWriter(tx).Record(ctx, audit.Meta(ctx, "frota.taxa.registrada", "frota_taxa", out.ID.String(), nil, map[string]any{"tipo": out.Tipo, "exercicio": out.Exercicio, "valor": out.Valor}))
+	})
+	return out, err
+}

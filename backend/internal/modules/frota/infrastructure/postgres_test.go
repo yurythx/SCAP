@@ -33,6 +33,10 @@ func TestFalhasDoBanco(t *testing.T) {
 		_, erros["GetMotorista"] = r.GetMotorista(ctx, db, id)
 		_, erros["CreateAbastecimento"] = r.CreateAbastecimento(ctx, db, domain.Abastecimento{})
 		_, erros["ListAbastecimentos"] = r.ListAbastecimentos(ctx, db, &id)
+		_, erros["CreateMulta"] = r.CreateMulta(ctx, db, domain.Multa{})
+		_, erros["ListMultas"] = r.ListMultas(ctx, db, &id)
+		_, erros["CreateTaxa"] = r.CreateTaxa(ctx, db, domain.Taxa{})
+		_, erros["ListTaxas"] = r.ListTaxas(ctx, db, &id)
 		for op, err := range erros {
 			if err == nil {
 				t.Errorf("%s/%s: erro engolido", nome, op)
