@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	apperrors "github.com/yurythx/scap/internal/domain/errors"
 	"github.com/yurythx/scap/internal/modules/compras/application"
 	"github.com/yurythx/scap/internal/modules/compras/domain"
 	"github.com/yurythx/scap/internal/platform/auth"
@@ -97,6 +98,7 @@ func (h *Handlers) ListRequisicoes(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	out = auth.FilterByScopeContext(r.Context(), PermRead, out, func(q domain.Requisicao) auth.Target { return auth.InEntidade(q.EntidadeID, q.UnidadeID) })
 	httputil.WriteOK(w, out)
 }
 
@@ -104,6 +106,10 @@ func (h *Handlers) CriarRequisicao(w http.ResponseWriter, r *http.Request) {
 	var req RequisicaoRequest
 	if err := httputil.Bind(w, r, &req); err != nil {
 		h.fail(w, r, err)
+		return
+	}
+	if !auth.CanContext(r.Context(), PermManage, auth.InEntidade(req.EntidadeID, req.UnidadeID)) {
+		httputil.WriteError(w, r, h.logger, apperrors.Forbidden("sem permissão nesta entidade"))
 		return
 	}
 	out, err := h.svc.CriarRequisicao(r.Context(), domain.Requisicao{

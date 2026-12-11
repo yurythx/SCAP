@@ -54,7 +54,19 @@ func roteador(svc *application.Service) http.Handler {
 func pedir(r http.Handler, metodo, url, corpo string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(metodo, url, strings.NewReader(corpo))
 	req.Header.Set("Content-Type", "application/json")
-	id := auth.Identity{Subject: "f", Permissions: []string{string(transport.PermRead), string(transport.PermManage), string(transport.PermPagar)}}
+	perms := []string{string(transport.PermRead), string(transport.PermManage), string(transport.PermPagar)}
+	id := auth.Identity{Subject: "f", Permissions: perms, Scopes: []auth.Scope{{Permissions: perms}}}
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req.WithContext(auth.WithIdentity(req.Context(), id)))
+	return w
+}
+
+func pedirOutraEntidade(r http.Handler, metodo, url, corpo string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(metodo, url, strings.NewReader(corpo))
+	req.Header.Set("Content-Type", "application/json")
+	outra := uuid.New()
+	perms := []string{string(transport.PermRead), string(transport.PermManage), string(transport.PermPagar)}
+	id := auth.Identity{Subject: "f-scoped", Permissions: perms, Scopes: []auth.Scope{{EntidadeID: &outra, Permissions: perms}}}
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req.WithContext(auth.WithIdentity(req.Context(), id)))
 	return w
@@ -112,6 +124,12 @@ func TestRotas(t *testing.T) {
 	lanc := `{"entidade_id":"` + ent + `","data_lancamento":"2026-01-10","historico":"x","itens":[{"conta_id":"` + idDe(t, deb) + `","tipo":"debito","valor":5},{"conta_id":"` + idDe(t, cred) + `","tipo":"credito","valor":5}]}`
 	espera(201, pedir(r, "POST", "/financeiro/lancamentos", lanc), "lançamento")
 	espera(422, pedir(r, "POST", "/financeiro/lancamentos", strings.Replace(lanc, `"valor":5}]`, `"valor":4}]`, 1)), "lançamento desbalanceado")
+	espera(403, pedirOutraEntidade(r, "POST", "/financeiro/contas", `{"entidade_id":"`+ent+`","codigo":"CB-FORA","nome":"x"}`), "conta fora escopo")
+	espera(403, pedirOutraEntidade(r, "POST", "/financeiro/titulos", `{"entidade_id":"`+ent+`","pessoa_id":"`+pes+`","tipo":"pagar","descricao":"x","valor_original":10,"data_emissao":"2026-01-10","data_vencimento":"2026-02-10"}`), "título fora escopo")
+	espera(403, pedirOutraEntidade(r, "POST", "/financeiro/lancamentos", lanc), "lançamento fora escopo")
+	espera(200, pedirOutraEntidade(r, "GET", "/financeiro/contas", ""), "list contas filtrado")
+	espera(200, pedirOutraEntidade(r, "GET", "/financeiro/titulos", ""), "list títulos filtrado")
+	espera(200, pedirOutraEntidade(r, "GET", "/financeiro/lancamentos", ""), "list lançamentos filtrado")
 }
 
 func TestModulo(t *testing.T) {

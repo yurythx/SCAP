@@ -55,7 +55,20 @@ func roteador(svc *application.Service) http.Handler {
 func pedir(r http.Handler, metodo, url, corpo string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(metodo, url, strings.NewReader(corpo))
 	req.Header.Set("Content-Type", "application/json")
-	id := auth.Identity{Subject: "rh", Permissions: []string{string(transport.PermRead), string(transport.PermManage)}}
+	perms := []string{string(transport.PermRead), string(transport.PermManage)}
+	id := auth.Identity{Subject: "rh", Permissions: perms, Scopes: []auth.Scope{{Permissions: perms}}}
+	req = req.WithContext(auth.WithIdentity(req.Context(), id))
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	return w
+}
+
+func pedirOutraEntidade(r http.Handler, metodo, url, corpo string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(metodo, url, strings.NewReader(corpo))
+	req.Header.Set("Content-Type", "application/json")
+	outra := uuid.New()
+	perms := []string{string(transport.PermRead), string(transport.PermManage)}
+	id := auth.Identity{Subject: "rh-scoped", Permissions: perms, Scopes: []auth.Scope{{EntidadeID: &outra, Permissions: perms}}}
 	req = req.WithContext(auth.WithIdentity(req.Context(), id))
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
@@ -105,6 +118,9 @@ func TestRotas(t *testing.T) {
 	espera(400, pedir(r, "GET", "/rh/vinculos/x", ""), "vínculo id")
 	espera(404, pedir(r, "GET", "/rh/vinculos/"+uuid.NewString(), ""), "vínculo inexistente")
 	espera(200, pedir(r, "GET", "/rh/vinculos/"+vinc, ""), "vínculo")
+	espera(403, pedirOutraEntidade(r, "POST", "/rh/vinculos", strings.Replace(corpo, "%s", "rgps", 1)), "vínculo fora escopo")
+	espera(403, pedirOutraEntidade(r, "GET", "/rh/vinculos/"+vinc, ""), "get vínculo fora escopo")
+	espera(200, pedirOutraEntidade(r, "GET", "/rh/vinculos", ""), "list vínculos filtrado")
 
 	espera(400, pedir(r, "GET", "/rh/afastamentos?vinculo_id=x", ""), "afastamentos query")
 	espera(200, pedir(r, "GET", "/rh/afastamentos?vinculo_id="+vinc, ""), "afastamentos")

@@ -52,7 +52,19 @@ func roteador(svc *application.Service) http.Handler {
 func pedir(r http.Handler, metodo, url, corpo string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(metodo, url, strings.NewReader(corpo))
 	req.Header.Set("Content-Type", "application/json")
-	id := auth.Identity{Subject: "f", Permissions: []string{string(transport.PermRead), string(transport.PermManage)}}
+	perms := []string{string(transport.PermRead), string(transport.PermManage)}
+	id := auth.Identity{Subject: "f", Permissions: perms, Scopes: []auth.Scope{{Permissions: perms}}}
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req.WithContext(auth.WithIdentity(req.Context(), id)))
+	return w
+}
+
+func pedirOutraEntidade(r http.Handler, metodo, url, corpo string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(metodo, url, strings.NewReader(corpo))
+	req.Header.Set("Content-Type", "application/json")
+	outra := uuid.New()
+	perms := []string{string(transport.PermRead), string(transport.PermManage)}
+	id := auth.Identity{Subject: "f-scoped", Permissions: perms, Scopes: []auth.Scope{{EntidadeID: &outra, Permissions: perms}}}
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req.WithContext(auth.WithIdentity(req.Context(), id)))
 	return w
@@ -78,6 +90,8 @@ func TestRotas(t *testing.T) {
 	espera(422, pedir(r, "POST", "/frota/veiculos", `{"entidade_id":"`+ent.String()+`","codigo_frota":"X","marca_modelo":"x","ano_fabricacao":1900}`), "ano")
 	veic := pedir(r, "POST", "/frota/veiculos", `{"entidade_id":"`+ent.String()+`","codigo_frota":"V-`+uuid.NewString()[:8]+`","marca_modelo":"x","ano_fabricacao":2020}`)
 	espera(201, veic, "veículo")
+	espera(403, pedirOutraEntidade(r, "POST", "/frota/veiculos", `{"entidade_id":"`+ent.String()+`","codigo_frota":"V-FORA","marca_modelo":"x","ano_fabricacao":2020}`), "veículo fora escopo")
+	espera(200, pedirOutraEntidade(r, "GET", "/frota/veiculos", ""), "list veículos filtrado")
 	var env struct {
 		Data struct {
 			ID string `json:"id"`

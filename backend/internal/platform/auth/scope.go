@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"slices"
 	"sort"
 
@@ -38,6 +39,12 @@ var ScopedPermissions = []Permission{
 	PermCofreRead, PermCofreReveal, PermCofreManage, PermCofreGrant,
 	PermFazendaProtocolar, PermFazendaAnalisar, PermFazendaDecidir,
 	PermProtocolosGerir, PermProtocolosTratar, PermProtocolosAbrir,
+	PermRHRead, PermRHManage,
+	PermFolhaRead, PermFolhaManage, PermFolhaFechar,
+	PermComprasRead, PermComprasManage, PermComprasAprovar,
+	PermFinanceiroRead, PermFinanceiroManage, PermFinanceiroPagar,
+	PermPatrimonioRead, PermPatrimonioManage,
+	PermFrotaRead, PermFrotaManage,
 }
 
 // IsScoped reporta se a permissão (concreta, sem curinga) vale com escopo.
@@ -56,6 +63,43 @@ type Target struct {
 
 // InUnidade é o alvo de um recurso posicionado numa unidade.
 func InUnidade(id uuid.UUID) Target { return Target{UnidadeID: &id} }
+
+// InEntidade é o alvo de um recurso posicionado numa entidade (com unidade opcional).
+func InEntidade(entidade uuid.UUID, unidade ...*uuid.UUID) Target {
+	t := Target{EntidadeID: &entidade}
+	if len(unidade) > 0 && unidade[0] != nil {
+		t.UnidadeID = unidade[0]
+	}
+	return t
+}
+
+// CanContext verifica se a identidade do contexto tem permission sobre t (ADR 013).
+func CanContext(ctx context.Context, permission Permission, t Target) bool {
+	id, _ := IdentityFromContext(ctx)
+	return Can(id, permission, t)
+}
+
+// FilterByScope filtra itens cujo alvo organizacional é coberto pelas
+// concessões da identidade para permission (ADR 013). Com cobertura global,
+// devolve o slice intacto.
+func FilterByScope[T any](identity Identity, permission Permission, items []T, target func(T) Target) []T {
+	if CanGlobal(identity, permission) {
+		return items
+	}
+	out := make([]T, 0, len(items))
+	for _, it := range items {
+		if Can(identity, permission, target(it)) {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
+// FilterByScopeContext filtra itens pelo escopo da identidade no contexto (ADR 013).
+func FilterByScopeContext[T any](ctx context.Context, permission Permission, items []T, target func(T) Target) []T {
+	id, _ := IdentityFromContext(ctx)
+	return FilterByScope(id, permission, items, target)
+}
 
 // Global reporta se a concessão não tem escopo (vale na plataforma toda).
 func (s Scope) Global() bool {

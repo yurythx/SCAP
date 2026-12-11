@@ -58,7 +58,8 @@ func pedirComo(r http.Handler, comIdentidade bool, metodo, url, corpo string) *h
 	req := httptest.NewRequest(metodo, url, strings.NewReader(corpo))
 	req.Header.Set("Content-Type", "application/json")
 	if comIdentidade {
-		id := auth.Identity{Subject: "f", Username: "gestor", Permissions: []string{string(transport.PermRead), string(transport.PermManage), string(transport.PermFechar)}}
+		perms := []string{string(transport.PermRead), string(transport.PermManage), string(transport.PermFechar)}
+		id := auth.Identity{Subject: "f", Username: "gestor", Permissions: perms, Scopes: []auth.Scope{{Permissions: perms}}}
 		req = req.WithContext(auth.WithIdentity(req.Context(), id))
 	}
 	w := httptest.NewRecorder()
@@ -68,6 +69,17 @@ func pedirComo(r http.Handler, comIdentidade bool, metodo, url, corpo string) *h
 
 func pedir(r http.Handler, metodo, url, corpo string) *httptest.ResponseRecorder {
 	return pedirComo(r, true, metodo, url, corpo)
+}
+
+func pedirOutraEntidade(r http.Handler, metodo, url, corpo string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(metodo, url, strings.NewReader(corpo))
+	req.Header.Set("Content-Type", "application/json")
+	outra := uuid.New()
+	perms := []string{string(transport.PermRead), string(transport.PermManage), string(transport.PermFechar)}
+	id := auth.Identity{Subject: "f-scoped", Username: "gestor", Permissions: perms, Scopes: []auth.Scope{{EntidadeID: &outra, Permissions: perms}}}
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req.WithContext(auth.WithIdentity(req.Context(), id)))
+	return w
 }
 
 func idDe(t *testing.T, w *httptest.ResponseRecorder) string {
@@ -133,6 +145,10 @@ func TestRotas(t *testing.T) {
 	paramBody := `{"aliquota_rpps_servidor":0.14,"aliquota_rpps_patronal":0.18,"aliquota_inss_patronal":0.20,"aliquota_rat":0.02,"fap":1.0,"aliquota_terceiros":0.058}`
 	espera(422, pedir(r, "PUT", "/folha/parametros/"+uuid.NewString(), paramBody), "parametros put entidade inexistente")
 	espera(200, pedir(r, "PUT", "/folha/parametros/"+v.EntidadeID.String(), paramBody), "parametros put ok")
+	espera(403, pedirOutraEntidade(r, "POST", "/folha/competencias", `{"entidade_id":"`+v.EntidadeID.String()+`","ano":2025,"mes":7}`), "competência fora escopo")
+	espera(403, pedirOutraEntidade(r, "GET", "/folha/parametros/"+v.EntidadeID.String(), ""), "parametros get fora escopo")
+	espera(403, pedirOutraEntidade(r, "PUT", "/folha/parametros/"+v.EntidadeID.String(), paramBody), "parametros put fora escopo")
+	espera(200, pedirOutraEntidade(r, "GET", "/folha/competencias", ""), "list competências filtrado")
 }
 
 func TestFecharSemIdentidade(t *testing.T) {

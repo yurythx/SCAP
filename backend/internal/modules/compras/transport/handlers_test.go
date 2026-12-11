@@ -56,7 +56,19 @@ var usuario = uuid.New()
 func pedir(r http.Handler, metodo, url, corpo string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(metodo, url, strings.NewReader(corpo))
 	req.Header.Set("Content-Type", "application/json")
-	id := auth.Identity{Subject: "c", UserID: usuario, Permissions: []string{string(transport.PermRead), string(transport.PermManage), string(transport.PermAprovar)}}
+	perms := []string{string(transport.PermRead), string(transport.PermManage), string(transport.PermAprovar)}
+	id := auth.Identity{Subject: "c", UserID: usuario, Permissions: perms, Scopes: []auth.Scope{{Permissions: perms}}}
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req.WithContext(auth.WithIdentity(req.Context(), id)))
+	return w
+}
+
+func pedirOutraEntidade(r http.Handler, metodo, url, corpo string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(metodo, url, strings.NewReader(corpo))
+	req.Header.Set("Content-Type", "application/json")
+	outra := uuid.New()
+	perms := []string{string(transport.PermRead), string(transport.PermManage), string(transport.PermAprovar)}
+	id := auth.Identity{Subject: "c-scoped", UserID: usuario, Permissions: perms, Scopes: []auth.Scope{{EntidadeID: &outra, Permissions: perms}}}
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req.WithContext(auth.WithIdentity(req.Context(), id)))
 	return w
@@ -101,6 +113,8 @@ func TestRotas(t *testing.T) {
 
 	propria := pedir(r, "POST", "/compras/requisicoes", `{"entidade_id":"`+ent+`","perfil_contratacao":"privado","objeto":"x","valor_estimado":100}`)
 	espera(201, propria, "requisição")
+	espera(403, pedirOutraEntidade(r, "POST", "/compras/requisicoes", `{"entidade_id":"`+ent+`","perfil_contratacao":"privado","objeto":"x","valor_estimado":100}`), "requisição fora escopo")
+	espera(200, pedirOutraEntidade(r, "GET", "/compras/requisicoes", ""), "list requisições filtrado")
 	espera(422, pedir(r, "POST", "/compras/requisicoes", `{"entidade_id":"`+uuid.NewString()+`","perfil_contratacao":"privado","objeto":"x","valor_estimado":1}`), "requisição sem entidade")
 	espera(422, pedir(r, "POST", "/compras/requisicoes/x/decidir", `{}`), "decidir id")
 	espera(400, pedir(r, "POST", "/compras/requisicoes/"+idDe(t, propria)+"/decidir", "{"), "decidir json")

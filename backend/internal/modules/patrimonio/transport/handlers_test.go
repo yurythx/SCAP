@@ -46,7 +46,19 @@ func roteador(svc *application.Service) http.Handler {
 func pedir(r http.Handler, metodo, url, corpo string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(metodo, url, strings.NewReader(corpo))
 	req.Header.Set("Content-Type", "application/json")
-	id := auth.Identity{Subject: "p", Permissions: []string{string(transport.PermRead), string(transport.PermManage)}}
+	perms := []string{string(transport.PermRead), string(transport.PermManage)}
+	id := auth.Identity{Subject: "p", Permissions: perms, Scopes: []auth.Scope{{Permissions: perms}}}
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req.WithContext(auth.WithIdentity(req.Context(), id)))
+	return w
+}
+
+func pedirOutraEntidade(r http.Handler, metodo, url, corpo string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(metodo, url, strings.NewReader(corpo))
+	req.Header.Set("Content-Type", "application/json")
+	outra := uuid.New()
+	perms := []string{string(transport.PermRead), string(transport.PermManage)}
+	id := auth.Identity{Subject: "p-scoped", Permissions: perms, Scopes: []auth.Scope{{EntidadeID: &outra, Permissions: perms}}}
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req.WithContext(auth.WithIdentity(req.Context(), id)))
 	return w
@@ -84,6 +96,9 @@ func TestRotas(t *testing.T) {
 	espera(422, pedir(r, "GET", "/patrimonio/bens/x", ""), "id")
 	espera(404, pedir(r, "GET", "/patrimonio/bens/"+uuid.NewString(), ""), "inexistente")
 	espera(200, pedir(r, "GET", "/patrimonio/bens/"+bem, ""), "bem")
+	espera(403, pedirOutraEntidade(r, "POST", "/patrimonio/bens", `{"entidade_id":"`+ent.String()+`","tombamento":"T-FORA","descricao":"x","data_aquisicao":"2026-01-01","valor_aquisicao":10}`), "bem fora escopo")
+	espera(403, pedirOutraEntidade(r, "GET", "/patrimonio/bens/"+bem, ""), "get bem fora escopo")
+	espera(200, pedirOutraEntidade(r, "GET", "/patrimonio/bens", ""), "list bens filtrado")
 	espera(422, pedir(r, "GET", "/patrimonio/movimentacoes?bem_id=x", ""), "query")
 	espera(200, pedir(r, "GET", "/patrimonio/movimentacoes?bem_id="+bem, ""), "movs")
 	espera(500, pedir(fora, "GET", "/patrimonio/movimentacoes", ""), "movs fora")

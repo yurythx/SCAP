@@ -148,6 +148,7 @@ func (h *Handlers) ListCompetencias(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	items = auth.FilterByScopeContext(r.Context(), PermRead, items, func(c domain.Competencia) auth.Target { return auth.InEntidade(c.EntidadeID) })
 	httputil.WriteOK(w, items)
 }
 
@@ -163,6 +164,10 @@ func (h *Handlers) CriarCompetencia(w http.ResponseWriter, r *http.Request) {
 	var req CompetenciaRequest
 	if err := httputil.Bind(w, r, &req); err != nil {
 		h.fail(w, r, err)
+		return
+	}
+	if !auth.CanContext(r.Context(), PermManage, auth.InEntidade(req.EntidadeID)) {
+		httputil.WriteError(w, r, h.logger, apperrors.Forbidden("sem permissão nesta entidade"))
 		return
 	}
 	out, err := h.svc.CriarCompetencia(r.Context(), domain.Competencia{
@@ -307,6 +312,10 @@ func (h *Handlers) GetParametrosEntidade(w http.ResponseWriter, r *http.Request)
 		httputil.WriteError(w, r, h.logger, apperrors.Validation("entidade_id inválido"))
 		return
 	}
+	if !auth.CanContext(r.Context(), PermRead, auth.InEntidade(entID)) {
+		httputil.WriteError(w, r, h.logger, apperrors.Forbidden("sem permissão nesta entidade"))
+		return
+	}
 	out, err := h.svc.GetParametrosEntidade(r.Context(), entID)
 	if err != nil {
 		h.fail(w, r, err)
@@ -328,6 +337,10 @@ func (h *Handlers) SalvarParametrosEntidade(w http.ResponseWriter, r *http.Reque
 	entID, err := uuid.Parse(chi.URLParam(r, "entidade_id"))
 	if err != nil {
 		httputil.WriteError(w, r, h.logger, apperrors.Validation("entidade_id inválido"))
+		return
+	}
+	if !auth.CanContext(r.Context(), PermManage, auth.InEntidade(entID)) {
+		httputil.WriteError(w, r, h.logger, apperrors.Forbidden("sem permissão nesta entidade"))
 		return
 	}
 	var req ParametrosEntidadeRequest

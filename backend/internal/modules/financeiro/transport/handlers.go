@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	apperrors "github.com/yurythx/scap/internal/domain/errors"
 	"github.com/yurythx/scap/internal/modules/financeiro/application"
 	"github.com/yurythx/scap/internal/modules/financeiro/domain"
 	"github.com/yurythx/scap/internal/platform/auth"
@@ -107,6 +108,7 @@ func (h *Handlers) ListContas(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	out = auth.FilterByScopeContext(r.Context(), PermRead, out, func(c domain.ContaBancaria) auth.Target { return auth.InEntidade(c.EntidadeID) })
 	httputil.WriteOK(w, out)
 }
 
@@ -114,6 +116,10 @@ func (h *Handlers) CriarConta(w http.ResponseWriter, r *http.Request) {
 	var req ContaRequest
 	if err := httputil.Bind(w, r, &req); err != nil {
 		h.fail(w, r, err)
+		return
+	}
+	if !auth.CanContext(r.Context(), PermManage, auth.InEntidade(req.EntidadeID)) {
+		httputil.WriteError(w, r, h.logger, apperrors.Forbidden("sem permissão nesta entidade"))
 		return
 	}
 	ativo := true
@@ -168,6 +174,7 @@ func (h *Handlers) ListTitulos(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	out = auth.FilterByScopeContext(r.Context(), PermRead, out, func(t domain.Titulo) auth.Target { return auth.InEntidade(t.EntidadeID) })
 	httputil.WriteOK(w, out)
 }
 
@@ -175,6 +182,10 @@ func (h *Handlers) CriarTitulo(w http.ResponseWriter, r *http.Request) {
 	var req TituloRequest
 	if err := httputil.Bind(w, r, &req); err != nil {
 		h.fail(w, r, err)
+		return
+	}
+	if !auth.CanContext(r.Context(), PermManage, auth.InEntidade(req.EntidadeID)) {
+		httputil.WriteError(w, r, h.logger, apperrors.Forbidden("sem permissão nesta entidade"))
 		return
 	}
 	out, err := h.svc.CriarTitulo(r.Context(), domain.Titulo{
@@ -217,6 +228,7 @@ func (h *Handlers) ListLancamentos(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	out = auth.FilterByScopeContext(r.Context(), PermRead, out, func(l domain.Lancamento) auth.Target { return auth.InEntidade(l.EntidadeID) })
 	httputil.WriteOK(w, out)
 }
 
@@ -224,6 +236,10 @@ func (h *Handlers) RegistrarLancamento(w http.ResponseWriter, r *http.Request) {
 	var req LancamentoRequest
 	if err := httputil.Bind(w, r, &req); err != nil {
 		h.fail(w, r, err)
+		return
+	}
+	if !auth.CanContext(r.Context(), PermManage, auth.InEntidade(req.EntidadeID)) {
+		httputil.WriteError(w, r, h.logger, apperrors.Forbidden("sem permissão nesta entidade"))
 		return
 	}
 	itens := make([]domain.LancamentoItem, len(req.Itens))

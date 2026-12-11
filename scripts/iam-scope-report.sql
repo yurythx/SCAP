@@ -62,7 +62,22 @@ escopo AS (
         'fazenda:decidir',
         'protocolos:gerir',
         'protocolos:tratar',
-        'protocolos:abrir'
+        'protocolos:abrir',
+        'rh:read',
+        'rh:manage',
+        'folha:read',
+        'folha:manage',
+        'folha:fechar',
+        'compras:read',
+        'compras:manage',
+        'compras:aprovar',
+        'financeiro:read',
+        'financeiro:manage',
+        'financeiro:pagar',
+        'patrimonio:read',
+        'patrimonio:manage',
+        'frota:read',
+        'frota:manage'
     ]) AS perm
 )
 SELECT c.origem, c.quem, c.perfil,

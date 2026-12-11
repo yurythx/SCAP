@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	apperrors "github.com/yurythx/scap/internal/domain/errors"
 	"github.com/yurythx/scap/internal/modules/rh/application"
 	"github.com/yurythx/scap/internal/modules/rh/domain"
 	"github.com/yurythx/scap/internal/platform/auth"
@@ -127,6 +128,7 @@ func (h *Handlers) ListVinculos(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	out = auth.FilterByScopeContext(r.Context(), PermRead, out, func(v domain.Vinculo) auth.Target { return auth.InEntidade(v.EntidadeID, v.UnidadeID) })
 	httputil.WriteOK(w, out)
 }
 
@@ -141,6 +143,10 @@ func (h *Handlers) GetVinculo(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	if !auth.CanContext(r.Context(), PermRead, auth.InEntidade(out.EntidadeID, out.UnidadeID)) {
+		httputil.WriteError(w, r, h.logger, apperrors.Forbidden("sem permissão nesta entidade"))
+		return
+	}
 	httputil.WriteOK(w, out)
 }
 
@@ -148,6 +154,10 @@ func (h *Handlers) CreateVinculo(w http.ResponseWriter, r *http.Request) {
 	var req VinculoRequest
 	if err := httputil.Bind(w, r, &req); err != nil {
 		h.fail(w, r, err)
+		return
+	}
+	if !auth.CanContext(r.Context(), PermManage, auth.InEntidade(req.EntidadeID, req.UnidadeID)) {
+		httputil.WriteError(w, r, h.logger, apperrors.Forbidden("sem permissão nesta entidade"))
 		return
 	}
 	out, err := h.svc.CreateVinculo(r.Context(), domain.Vinculo{

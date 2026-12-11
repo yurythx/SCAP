@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	apperrors "github.com/yurythx/scap/internal/domain/errors"
 	"github.com/yurythx/scap/internal/modules/patrimonio/application"
 	"github.com/yurythx/scap/internal/modules/patrimonio/domain"
 	"github.com/yurythx/scap/internal/platform/auth"
@@ -73,6 +74,7 @@ func (h *Handlers) ListBens(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	out = auth.FilterByScopeContext(r.Context(), PermRead, out, func(b domain.Bem) auth.Target { return auth.InEntidade(b.EntidadeID, b.UnidadeID) })
 	httputil.WriteOK(w, out)
 }
 
@@ -80,6 +82,10 @@ func (h *Handlers) TombarBem(w http.ResponseWriter, r *http.Request) {
 	var req BemRequest
 	if err := httputil.Bind(w, r, &req); err != nil {
 		h.fail(w, r, err)
+		return
+	}
+	if !auth.CanContext(r.Context(), PermManage, auth.InEntidade(req.EntidadeID, req.UnidadeID)) {
+		httputil.WriteError(w, r, h.logger, apperrors.Forbidden("sem permissão nesta entidade"))
 		return
 	}
 	var valAtual float64
@@ -108,6 +114,10 @@ func (h *Handlers) GetBem(w http.ResponseWriter, r *http.Request) {
 	out, err := h.svc.GetBem(r.Context(), id)
 	if err != nil {
 		h.fail(w, r, err)
+		return
+	}
+	if !auth.CanContext(r.Context(), PermRead, auth.InEntidade(out.EntidadeID, out.UnidadeID)) {
+		httputil.WriteError(w, r, h.logger, apperrors.Forbidden("sem permissão nesta entidade"))
 		return
 	}
 	httputil.WriteOK(w, out)

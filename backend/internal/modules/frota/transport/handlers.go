@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	apperrors "github.com/yurythx/scap/internal/domain/errors"
 	"github.com/yurythx/scap/internal/modules/frota/application"
 	"github.com/yurythx/scap/internal/modules/frota/domain"
 	"github.com/yurythx/scap/internal/platform/auth"
@@ -80,6 +81,7 @@ func (h *Handlers) ListVeiculos(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	out = auth.FilterByScopeContext(r.Context(), PermRead, out, func(v domain.Veiculo) auth.Target { return auth.InEntidade(v.EntidadeID) })
 	httputil.WriteOK(w, out)
 }
 
@@ -87,6 +89,10 @@ func (h *Handlers) CreateVeiculo(w http.ResponseWriter, r *http.Request) {
 	var req VeiculoRequest
 	if err := httputil.Bind(w, r, &req); err != nil {
 		h.fail(w, r, err)
+		return
+	}
+	if !auth.CanContext(r.Context(), PermManage, auth.InEntidade(req.EntidadeID)) {
+		httputil.WriteError(w, r, h.logger, apperrors.Forbidden("sem permissão nesta entidade"))
 		return
 	}
 	out, err := h.svc.CreateVeiculo(r.Context(), domain.Veiculo{

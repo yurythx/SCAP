@@ -139,6 +139,22 @@ const (
 	PermProtocolosGerir  Permission = "protocolos:gerir"
 	PermProtocolosTratar Permission = "protocolos:tratar"
 	PermProtocolosAbrir  Permission = "protocolos:abrir"
+	// Módulos operacionais (ADR 099, escopo por entidade/unidade — ADR 013).
+	PermRHRead           Permission = "rh:read"
+	PermRHManage         Permission = "rh:manage"
+	PermFolhaRead        Permission = "folha:read"
+	PermFolhaManage      Permission = "folha:manage"
+	PermFolhaFechar      Permission = "folha:fechar"
+	PermComprasRead      Permission = "compras:read"
+	PermComprasManage    Permission = "compras:manage"
+	PermComprasAprovar   Permission = "compras:aprovar"
+	PermFinanceiroRead   Permission = "financeiro:read"
+	PermFinanceiroManage Permission = "financeiro:manage"
+	PermFinanceiroPagar  Permission = "financeiro:pagar"
+	PermPatrimonioRead   Permission = "patrimonio:read"
+	PermPatrimonioManage Permission = "patrimonio:manage"
+	PermFrotaRead        Permission = "frota:read"
+	PermFrotaManage      Permission = "frota:manage"
 )
 
 // HasPermission reporta se identity possui permission, considerando os

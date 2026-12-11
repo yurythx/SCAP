@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"slices"
 	"testing"
 
@@ -142,5 +143,38 @@ func TestLotadoEm(t *testing.T) {
 	global := Identity{Scopes: []Scope{grant([]string{"*"}, nil, nil, nil)}}
 	if LotadoEm(global, idU) || LotadoEm(Identity{}, idU) {
 		t.Error("concessão global não é lotação; sem concessão, nada")
+	}
+}
+
+func TestInEntidadeEFilterByScope(t *testing.T) {
+	entA := uuid.New()
+	entB := uuid.New()
+	unidA := uuid.New()
+
+	tEnt := InEntidade(entA)
+	if tEnt.EntidadeID == nil || *tEnt.EntidadeID != entA || tEnt.UnidadeID != nil {
+		t.Fatalf("InEntidade sem unidade: %+v", tEnt)
+	}
+	tComUnid := InEntidade(entA, &unidA)
+	if tComUnid.UnidadeID == nil || *tComUnid.UnidadeID != unidA {
+		t.Fatalf("InEntidade com unidade: %+v", tComUnid)
+	}
+
+	scopedA := Identity{Scopes: []Scope{grant([]string{"patrimonio:read", "patrimonio:manage"}, &entA, nil, nil, unidA)}}
+	ctxA := WithIdentity(context.Background(), scopedA)
+	if !CanContext(ctxA, PermPatrimonioManage, InEntidade(entA)) || CanContext(ctxA, PermPatrimonioManage, InEntidade(entB)) {
+		t.Fatal("CanContext deveria permitir entA e negar entB")
+	}
+
+	itens := []uuid.UUID{entA, entB}
+	filtrados := FilterByScopeContext(ctxA, PermPatrimonioRead, itens, func(e uuid.UUID) Target { return InEntidade(e) })
+	if len(filtrados) != 1 || filtrados[0] != entA {
+		t.Fatalf("FilterByScopeContext esperado [entA], obteve %v", filtrados)
+	}
+
+	global := Identity{Scopes: []Scope{grant([]string{"*"}, nil, nil, nil)}}
+	todos := FilterByScope(global, PermPatrimonioRead, itens, func(e uuid.UUID) Target { return InEntidade(e) })
+	if len(todos) != 2 {
+		t.Fatalf("FilterByScope global esperado 2, obteve %d", len(todos))
 	}
 }
