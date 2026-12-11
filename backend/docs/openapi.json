@@ -10157,6 +10157,105 @@
         "type": "object",
         "x-projeto-nova-generated": true
       },
+      "FrotaDiarioBordo": {
+        "properties": {
+          "chegada_em": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "destino": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "medidor_final": {
+            "type": "number"
+          },
+          "medidor_inicial": {
+            "type": "number"
+          },
+          "motorista_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "observacao": {
+            "type": "string"
+          },
+          "origem": {
+            "type": "string"
+          },
+          "saida_em": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "veiculo_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "id",
+          "medidor_inicial",
+          "saida_em",
+          "veiculo_id"
+        ],
+        "type": "object",
+        "x-projeto-nova-generated": true
+      },
+      "FrotaDiarioBordoRequest": {
+        "properties": {
+          "chegada_em": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "destino": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "medidor_final": {
+            "nullable": true,
+            "type": "number"
+          },
+          "medidor_inicial": {
+            "type": "number"
+          },
+          "motorista_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "observacao": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "origem": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "saida_em": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "veiculo_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "saida_em",
+          "veiculo_id"
+        ],
+        "type": "object",
+        "x-projeto-nova-generated": true
+      },
       "FrotaMotorista": {
         "properties": {
           "ativo": {
@@ -10225,6 +10324,219 @@
           "cnh_numero",
           "cnh_validade",
           "pessoa_id"
+        ],
+        "type": "object",
+        "x-projeto-nova-generated": true
+      },
+      "FrotaMulta": {
+        "properties": {
+          "auto_infracao": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "data_infracao": {
+            "type": "string"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "local_infracao": {
+            "type": "string"
+          },
+          "motorista_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "pontos": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "valor": {
+            "type": "number"
+          },
+          "veiculo_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "vencimento": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "data_infracao",
+          "descricao",
+          "id",
+          "pontos",
+          "status",
+          "valor",
+          "veiculo_id"
+        ],
+        "type": "object",
+        "x-projeto-nova-generated": true
+      },
+      "FrotaMultaRequest": {
+        "properties": {
+          "auto_infracao": {
+            "maxLength": 60,
+            "type": "string"
+          },
+          "data_infracao": {
+            "maxLength": 10,
+            "minLength": 10,
+            "type": "string"
+          },
+          "descricao": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "local_infracao": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "motorista_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "pontos": {
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "aberta",
+              "paga",
+              "recorrida",
+              "cancelada"
+            ],
+            "type": "string"
+          },
+          "valor": {
+            "type": "number"
+          },
+          "veiculo_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "vencimento": {
+            "maxLength": 10,
+            "minLength": 10,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "data_infracao",
+          "descricao",
+          "valor",
+          "veiculo_id"
+        ],
+        "type": "object",
+        "x-projeto-nova-generated": true
+      },
+      "FrotaTaxa": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "exercicio": {
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "observacao": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "valor": {
+            "type": "number"
+          },
+          "veiculo_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "vencimento": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "exercicio",
+          "id",
+          "status",
+          "tipo",
+          "valor",
+          "veiculo_id",
+          "vencimento"
+        ],
+        "type": "object",
+        "x-projeto-nova-generated": true
+      },
+      "FrotaTaxaRequest": {
+        "properties": {
+          "exercicio": {
+            "maximum": 2100,
+            "minimum": 1990,
+            "type": "integer"
+          },
+          "observacao": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "aberta",
+              "paga",
+              "isenta"
+            ],
+            "type": "string"
+          },
+          "tipo": {
+            "enum": [
+              "ipva",
+              "licenciamento",
+              "dpvat",
+              "seguro",
+              "tacografo",
+              "outro"
+            ],
+            "type": "string"
+          },
+          "valor": {
+            "type": "number"
+          },
+          "veiculo_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "vencimento": {
+            "maxLength": 10,
+            "minLength": 10,
+            "type": "string"
+          }
+        },
+        "required": [
+          "exercicio",
+          "tipo",
+          "veiculo_id",
+          "vencimento"
         ],
         "type": "object",
         "x-projeto-nova-generated": true
@@ -18865,6 +19177,102 @@
           "agente_codigo",
           "agente_descricao",
           "vigencia_inicio"
+        ],
+        "type": "object",
+        "x-projeto-nova-generated": true
+      },
+      "SesmtTreinamento": {
+        "properties": {
+          "carga_horaria": {
+            "type": "integer"
+          },
+          "certificado_numero": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "data_realizacao": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "ministrante": {
+            "type": "string"
+          },
+          "nr_codigo": {
+            "type": "string"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "validade": {
+            "type": "string"
+          },
+          "vinculo_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "carga_horaria",
+          "created_at",
+          "data_realizacao",
+          "id",
+          "nr_codigo",
+          "titulo",
+          "vinculo_id"
+        ],
+        "type": "object",
+        "x-projeto-nova-generated": true
+      },
+      "SesmtTreinamentoRequest": {
+        "properties": {
+          "carga_horaria": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "certificado_numero": {
+            "maxLength": 60,
+            "type": "string"
+          },
+          "data_realizacao": {
+            "maxLength": 10,
+            "minLength": 10,
+            "type": "string"
+          },
+          "ministrante": {
+            "maxLength": 160,
+            "type": "string"
+          },
+          "nr_codigo": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "titulo": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "validade": {
+            "maxLength": 10,
+            "minLength": 10,
+            "nullable": true,
+            "type": "string"
+          },
+          "vinculo_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "carga_horaria",
+          "data_realizacao",
+          "nr_codigo",
+          "titulo",
+          "vinculo_id"
         ],
         "type": "object",
         "x-projeto-nova-generated": true
@@ -40210,6 +40618,144 @@
         ]
       }
     },
+    "/api/v1/frota/diarios": {
+      "get": {
+        "description": "Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.",
+        "operationId": "getFrotaDiarios",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "veiculo_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "x-projeto-nova-generated": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "items": {
+                            "$ref": "#/components/schemas/FrotaDiarioBordo"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Sucesso — payload em `data`.",
+            "x-projeto-nova-generated": true
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModuleDisabledOrNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Frota e Maquinário — Listar/consultar /frota/diarios",
+        "tags": [
+          "frota"
+        ]
+      },
+      "post": {
+        "description": "Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.",
+        "operationId": "postFrotaDiarios",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FrotaDiarioBordoRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-projeto-nova-generated": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/FrotaDiarioBordo"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Sucesso — payload em `data`.",
+            "x-projeto-nova-generated": true
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModuleDisabledOrNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Frota e Maquinário — Criar /frota/diarios",
+        "tags": [
+          "frota"
+        ]
+      }
+    },
     "/api/v1/frota/motoristas": {
       "get": {
         "description": "Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.",
@@ -40332,6 +40878,282 @@
           }
         ],
         "summary": "Frota e Maquinário — Criar /frota/motoristas",
+        "tags": [
+          "frota"
+        ]
+      }
+    },
+    "/api/v1/frota/multas": {
+      "get": {
+        "description": "Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.",
+        "operationId": "getFrotaMultas",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "veiculo_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "x-projeto-nova-generated": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "items": {
+                            "$ref": "#/components/schemas/FrotaMulta"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Sucesso — payload em `data`.",
+            "x-projeto-nova-generated": true
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModuleDisabledOrNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Frota e Maquinário — Listar/consultar /frota/multas",
+        "tags": [
+          "frota"
+        ]
+      },
+      "post": {
+        "description": "Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.",
+        "operationId": "postFrotaMultas",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FrotaMultaRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-projeto-nova-generated": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/FrotaMulta"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Sucesso — payload em `data`.",
+            "x-projeto-nova-generated": true
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModuleDisabledOrNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Frota e Maquinário — Criar /frota/multas",
+        "tags": [
+          "frota"
+        ]
+      }
+    },
+    "/api/v1/frota/taxas": {
+      "get": {
+        "description": "Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.",
+        "operationId": "getFrotaTaxas",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "veiculo_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "x-projeto-nova-generated": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "items": {
+                            "$ref": "#/components/schemas/FrotaTaxa"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Sucesso — payload em `data`.",
+            "x-projeto-nova-generated": true
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModuleDisabledOrNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Frota e Maquinário — Listar/consultar /frota/taxas",
+        "tags": [
+          "frota"
+        ]
+      },
+      "post": {
+        "description": "Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.",
+        "operationId": "postFrotaTaxas",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FrotaTaxaRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-projeto-nova-generated": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/FrotaTaxa"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Sucesso — payload em `data`.",
+            "x-projeto-nova-generated": true
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModuleDisabledOrNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Frota e Maquinário — Criar /frota/taxas",
         "tags": [
           "frota"
         ]
@@ -57107,6 +57929,144 @@
           }
         ],
         "summary": "SESMT — Criar /sesmt/riscos",
+        "tags": [
+          "sesmt"
+        ]
+      }
+    },
+    "/api/v1/sesmt/treinamentos": {
+      "get": {
+        "description": "Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.",
+        "operationId": "getSesmtTreinamentos",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "vinculo_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "x-projeto-nova-generated": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "items": {
+                            "$ref": "#/components/schemas/SesmtTreinamento"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Sucesso — payload em `data`.",
+            "x-projeto-nova-generated": true
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModuleDisabledOrNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "SESMT — Listar/consultar /sesmt/treinamentos",
+        "tags": [
+          "sesmt"
+        ]
+      },
+      "post": {
+        "description": "Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.",
+        "operationId": "postSesmtTreinamentos",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SesmtTreinamentoRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-projeto-nova-generated": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/SesmtTreinamento"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Sucesso — payload em `data`.",
+            "x-projeto-nova-generated": true
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ModuleDisabledOrNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "SESMT — Criar /sesmt/treinamentos",
         "tags": [
           "sesmt"
         ]

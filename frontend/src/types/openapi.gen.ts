@@ -4517,6 +4517,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/frota/diarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Frota e Maquinário — Listar/consultar /frota/diarios
+         * @description Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+         */
+        get: operations["getFrotaDiarios"];
+        put?: never;
+        /**
+         * Frota e Maquinário — Criar /frota/diarios
+         * @description Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+         */
+        post: operations["postFrotaDiarios"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/frota/motoristas": {
         parameters: {
             query?: never;
@@ -4535,6 +4559,54 @@ export interface paths {
          * @description Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
          */
         post: operations["postFrotaMotoristas"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/frota/multas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Frota e Maquinário — Listar/consultar /frota/multas
+         * @description Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+         */
+        get: operations["getFrotaMultas"];
+        put?: never;
+        /**
+         * Frota e Maquinário — Criar /frota/multas
+         * @description Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+         */
+        post: operations["postFrotaMultas"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/frota/taxas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Frota e Maquinário — Listar/consultar /frota/taxas
+         * @description Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+         */
+        get: operations["getFrotaTaxas"];
+        put?: never;
+        /**
+         * Frota e Maquinário — Criar /frota/taxas
+         * @description Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+         */
+        post: operations["postFrotaTaxas"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8257,6 +8329,30 @@ export interface paths {
          * @description Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
          */
         post: operations["postSesmtRiscos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sesmt/treinamentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SESMT — Listar/consultar /sesmt/treinamentos
+         * @description Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+         */
+        get: operations["getSesmtTreinamentos"];
+        put?: never;
+        /**
+         * SESMT — Criar /sesmt/treinamentos
+         * @description Exige uma permissão específica (recurso:ação) declarada no manifesto do módulo — ver GET /api/v1/iam/permissions.
+         */
+        post: operations["postSesmtTreinamentos"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12125,6 +12221,40 @@ export interface components {
             /** Format: uuid */
             veiculo_id: string;
         };
+        FrotaDiarioBordo: {
+            /** Format: date-time */
+            chegada_em?: string;
+            /** Format: date-time */
+            created_at: string;
+            destino?: string;
+            /** Format: uuid */
+            id: string;
+            medidor_final?: number;
+            medidor_inicial: number;
+            /** Format: uuid */
+            motorista_id?: string;
+            observacao?: string;
+            origem?: string;
+            /** Format: date-time */
+            saida_em: string;
+            /** Format: uuid */
+            veiculo_id: string;
+        };
+        FrotaDiarioBordoRequest: {
+            /** Format: date-time */
+            chegada_em?: string | null;
+            destino?: string;
+            medidor_final?: number | null;
+            medidor_inicial?: number;
+            /** Format: uuid */
+            motorista_id?: string | null;
+            observacao?: string;
+            origem?: string;
+            /** Format: date-time */
+            saida_em: string;
+            /** Format: uuid */
+            veiculo_id: string;
+        };
         FrotaMotorista: {
             ativo: boolean;
             cnh_categoria: string;
@@ -12144,6 +12274,65 @@ export interface components {
             cnh_validade: string;
             /** Format: uuid */
             pessoa_id: string;
+        };
+        FrotaMulta: {
+            auto_infracao?: string;
+            /** Format: date-time */
+            created_at: string;
+            data_infracao: string;
+            descricao: string;
+            /** Format: uuid */
+            id: string;
+            local_infracao?: string;
+            /** Format: uuid */
+            motorista_id?: string;
+            pontos: number;
+            status: string;
+            valor: number;
+            /** Format: uuid */
+            veiculo_id: string;
+            vencimento?: string;
+        };
+        FrotaMultaRequest: {
+            auto_infracao?: string;
+            data_infracao: string;
+            descricao: string;
+            local_infracao?: string;
+            /** Format: uuid */
+            motorista_id?: string | null;
+            pontos?: number;
+            /** @enum {string} */
+            status?: "aberta" | "paga" | "recorrida" | "cancelada";
+            valor: number;
+            /** Format: uuid */
+            veiculo_id: string;
+            vencimento?: string | null;
+        };
+        FrotaTaxa: {
+            /** Format: date-time */
+            created_at: string;
+            exercicio: number;
+            /** Format: uuid */
+            id: string;
+            observacao?: string;
+            status: string;
+            tipo: string;
+            valor: number;
+            /** Format: uuid */
+            veiculo_id: string;
+            vencimento: string;
+        };
+        FrotaTaxaRequest: {
+            exercicio: number;
+            observacao?: string;
+            /** @enum {string} */
+            status?: "aberta" | "paga" | "isenta";
+            /** @enum {string} */
+            tipo: "ipva" | "licenciamento" | "dpvat" | "seguro" | "tacografo" | "outro";
+            valor?: number;
+            /** Format: uuid */
+            veiculo_id: string;
+            vencimento: string;
         };
         FrotaVeiculo: {
             ano_fabricacao: number;
@@ -14686,6 +14875,32 @@ export interface components {
             unidade_id?: string | null;
             vigencia_fim?: string | null;
             vigencia_inicio: string;
+        };
+        SesmtTreinamento: {
+            carga_horaria: number;
+            certificado_numero?: string;
+            /** Format: date-time */
+            created_at: string;
+            data_realizacao: string;
+            /** Format: uuid */
+            id: string;
+            ministrante?: string;
+            nr_codigo: string;
+            titulo: string;
+            validade?: string;
+            /** Format: uuid */
+            vinculo_id: string;
+        };
+        SesmtTreinamentoRequest: {
+            carga_horaria: number;
+            certificado_numero?: string;
+            data_realizacao: string;
+            ministrante?: string;
+            nr_codigo: string;
+            titulo: string;
+            validade?: string | null;
+            /** Format: uuid */
+            vinculo_id: string;
         };
         SignumChallengeResponse: {
             /** Format: uuid */
@@ -25007,6 +25222,72 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    getFrotaDiarios: {
+        parameters: {
+            query?: {
+                veiculo_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sucesso — payload em `data`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["FrotaDiarioBordo"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ModuleDisabledOrNotFound"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    postFrotaDiarios: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Chave única por operação lógica (recomenda-se um UUID gerado no cliente), escopada ao usuário autenticado. Reenviar a mesma requisição com a mesma chave reproduz a resposta original em vez de reexecutar a operação — ver a nota de Idempotência na descrição geral da API.
+                 * @example 3f2b9e0a-6d34-4e77-9c3e-2b6f8e6b6a3d
+                 */
+                "X-Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FrotaDiarioBordoRequest"];
+            };
+        };
+        responses: {
+            /** @description Sucesso — payload em `data`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["FrotaDiarioBordo"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ModuleDisabledOrNotFound"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
     getFrotaMotoristas: {
         parameters: {
             query?: never;
@@ -25061,6 +25342,138 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
                         data?: components["schemas"]["FrotaMotorista"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ModuleDisabledOrNotFound"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getFrotaMultas: {
+        parameters: {
+            query?: {
+                veiculo_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sucesso — payload em `data`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["FrotaMulta"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ModuleDisabledOrNotFound"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    postFrotaMultas: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Chave única por operação lógica (recomenda-se um UUID gerado no cliente), escopada ao usuário autenticado. Reenviar a mesma requisição com a mesma chave reproduz a resposta original em vez de reexecutar a operação — ver a nota de Idempotência na descrição geral da API.
+                 * @example 3f2b9e0a-6d34-4e77-9c3e-2b6f8e6b6a3d
+                 */
+                "X-Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FrotaMultaRequest"];
+            };
+        };
+        responses: {
+            /** @description Sucesso — payload em `data`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["FrotaMulta"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ModuleDisabledOrNotFound"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getFrotaTaxas: {
+        parameters: {
+            query?: {
+                veiculo_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sucesso — payload em `data`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["FrotaTaxa"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ModuleDisabledOrNotFound"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    postFrotaTaxas: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Chave única por operação lógica (recomenda-se um UUID gerado no cliente), escopada ao usuário autenticado. Reenviar a mesma requisição com a mesma chave reproduz a resposta original em vez de reexecutar a operação — ver a nota de Idempotência na descrição geral da API.
+                 * @example 3f2b9e0a-6d34-4e77-9c3e-2b6f8e6b6a3d
+                 */
+                "X-Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FrotaTaxaRequest"];
+            };
+        };
+        responses: {
+            /** @description Sucesso — payload em `data`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["FrotaTaxa"];
                     };
                 };
             };
@@ -33303,6 +33716,72 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Envelope"] & {
                         data?: components["schemas"]["SesmtAmbienteRisco"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ModuleDisabledOrNotFound"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getSesmtTreinamentos: {
+        parameters: {
+            query?: {
+                vinculo_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sucesso — payload em `data`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["SesmtTreinamento"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ModuleDisabledOrNotFound"];
+            422: components["responses"]["ValidationError"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    postSesmtTreinamentos: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Chave única por operação lógica (recomenda-se um UUID gerado no cliente), escopada ao usuário autenticado. Reenviar a mesma requisição com a mesma chave reproduz a resposta original em vez de reexecutar a operação — ver a nota de Idempotência na descrição geral da API.
+                 * @example 3f2b9e0a-6d34-4e77-9c3e-2b6f8e6b6a3d
+                 */
+                "X-Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SesmtTreinamentoRequest"];
+            };
+        };
+        responses: {
+            /** @description Sucesso — payload em `data`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: components["schemas"]["SesmtTreinamento"];
                     };
                 };
             };
