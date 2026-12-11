@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/yurythx/scap/internal/platform/calendario"
 	"github.com/yurythx/scap/internal/platform/database"
 )
 
@@ -488,7 +489,13 @@ func (s *Store) Decidir(ctx context.Context, db database.DBTX, instanciaID, ator
 
 	var prazoEm *time.Time
 	if etapa.PrazoDiasUteis > 0 {
-		t := somarDiasUteis(inst.UpdatedAt, etapa.PrazoDiasUteis)
+		de := inst.UpdatedAt.AddDate(0, 0, 1).Format(time.DateOnly)
+		ate := inst.UpdatedAt.AddDate(0, 0, etapa.PrazoDiasUteis*3+14).Format(time.DateOnly)
+		feriados, err := carregarFeriados(ctx, db, inst.UnidadeID, de, ate)
+		if err != nil {
+			return Instancia{}, fmt.Errorf("fluxo: carregar feriados: %w", err)
+		}
+		t := somarDiasUteis(inst.UpdatedAt, etapa.PrazoDiasUteis, feriados)
 		prazoEm = &t
 	}
 
@@ -563,13 +570,50 @@ func (s *Store) obterInstancia(ctx context.Context, db database.DBTX, id uuid.UU
 	return inst, rows.Err()
 }
 
-func somarDiasUteis(inicio time.Time, dias int) time.Time {
+// carregarFeriados combina os feriados nacionais calculados (calendario)
+// com os feriados cadastrados em public.feriados para o órgão e a unidade
+// (e suas unidades superiores na árvore).
+func carregarFeriados(ctx context.Context, db database.DBTX, unidadeID *uuid.UUID, de, ate string) (map[string]bool, error) {
+	feriados := map[string]bool{}
+	for _, f := range calendario.NacionaisEntre(de, ate) {
+		feriados[f.Data] = true
+	}
+	rows, err := db.Query(ctx, `
+		WITH RECURSIVE acima (id, nivel) AS (
+			SELECT $1::uuid, 0 WHERE $1::uuid IS NOT NULL
+			UNION ALL
+			SELECT u.parent_id, a.nivel + 1 FROM public.unidades u JOIN acima a ON u.id = a.id
+			WHERE u.parent_id IS NOT NULL AND a.nivel < 32
+		)
+		SELECT to_char(data, 'YYYY-MM-DD')
+		FROM public.feriados
+		WHERE (unidade_id IS NULL OR unidade_id IN (SELECT id FROM acima))
+		  AND data BETWEEN $2::date AND $3::date`, unidadeID, de, ate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var dia string
+		if err := rows.Scan(&dia); err != nil {
+			return nil, err
+		}
+		feriados[dia] = true
+	}
+	return feriados, rows.Err()
+}
+
+func somarDiasUteis(inicio time.Time, dias int, feriados map[string]bool) time.Time {
 	cur := inicio
 	for adicionados := 0; adicionados < dias; {
 		cur = cur.AddDate(0, 0, 1)
-		if cur.Weekday() != time.Saturday && cur.Weekday() != time.Sunday {
-			adicionados++
+		if cur.Weekday() == time.Saturday || cur.Weekday() == time.Sunday {
+			continue
 		}
+		if feriados[cur.Format(time.DateOnly)] {
+			continue
+		}
+		adicionados++
 	}
 	return cur
 }

@@ -113,8 +113,13 @@ func TestValidacoes(t *testing.T) {
 			t.Errorf("decisão %q sem justificativa", d)
 		}
 	}
-	if d := somarDiasUteis(time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC), 1); d.Weekday() != time.Monday {
+	if d := somarDiasUteis(time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC), 1, nil); d.Weekday() != time.Monday {
 		t.Errorf("sexta + 1 dia útil = segunda, veio %v", d.Weekday())
+	}
+	// Pula feriado nacional ou cadastrado na segunda-feira (2026-12-14) → terça (2026-12-15).
+	feriados := map[string]bool{"2026-12-14": true}
+	if d := somarDiasUteis(time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC), 1, feriados); d.Format(time.DateOnly) != "2026-12-15" {
+		t.Errorf("sexta + 1 dia útil com feriado na segunda = 2026-12-15, veio %s", d.Format(time.DateOnly))
 	}
 }
 
@@ -135,6 +140,7 @@ func TestFalhasDoBanco(t *testing.T) {
 		_, erros[nome+" etapas"] = listarEtapas(ctx, st.db, uuid.New())
 		_, erros[nome+" obter definição"] = st.ObterDefinicao(ctx, st.db, "x")
 		_, erros[nome+" obter instância"] = st.ObterInstancia(ctx, st.db, uuid.New())
+		_, erros[nome+" carregar feriados"] = carregarFeriados(ctx, st.db, nil, "2026-01-01", "2026-01-10")
 	}
 	_, erros["criar delegação"] = (&Store{db: dbtest.Fail{}}).CriarDelegacao(ctx, Delegacao{DeleganteID: uuid.New(), DelegadoID: uuid.New(), Inicio: "2026-01-01", Fim: "2026-01-02"})
 	_, erros["etapas da listagem"] = (&Store{db: &dbtest.Seq{Queries: []dbtest.QueryResult{{Rows: &umaLinha{}}, {Err: dbtest.ErrInjected}}}}).ListarDefinicoes(ctx)
@@ -285,24 +291,40 @@ func TestMotor(t *testing.T) {
 	for nome, db := range map[string]database.DBTX{
 		"decisão":   &falhaEm{DBTX: pool, exec: 1},
 		"instância": &falhaEm{DBTX: pool, exec: 2},
-		"etapas":    &falhaQuery{DBTX: pool},
+		"etapas":    &falhaQuery{DBTX: pool, alvo: 2},
 	} {
 		if _, err := st.Decidir(ctx, db, iniciar(direto, sol, nil).ID, dir, DecisaoAprovado, ""); err == nil {
 			t.Errorf("%s (usuário): erro engolido", nome)
 		}
 	}
+	// Feriado cadastrado em public.feriados entra em carregarFeriados e falha na 3ª Query propaga em Decidir.
+	if _, err := pool.Exec(ctx, `INSERT INTO public.feriados (data, nome, tipo) VALUES ('2026-12-14', 'Feriado Teste Fluxo', 'municipal') ON CONFLICT DO NOTHING`); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM public.feriados WHERE nome = 'Feriado Teste Fluxo'`)
+	})
+	fer, err := carregarFeriados(ctx, pool, nil, "2026-12-10", "2026-12-31")
+	if err != nil || !fer["2026-12-14"] || !fer["2026-12-25"] {
+		t.Fatalf("carregarFeriados: err=%v fer=%v", err, fer)
+	}
+	comPrazo := novoTipo()
+	salvar(comPrazo, true, Etapa{Nome: "Prazo", AprovadorTipo: AprovadorUsuario, AprovadorRef: dir.String(), PrazoDiasUteis: 2, AoVencer: AoVencerAvisar})
+	if _, err := st.Decidir(ctx, &falhaQuery{DBTX: pool, alvo: 3}, iniciar(comPrazo, sol, nil).ID, dir, DecisaoAprovado, ""); err == nil {
+		t.Errorf("feriados: erro engolido")
+	}
 }
 
-// falhaQuery faz falhar a segunda Query (na decisão: a 1ª lê as decisões
-// da instância, a 2ª as etapas).
+// falhaQuery faz falhar a N-ésima Query (na decisão: 1ª decisões, 2ª etapas, 3ª feriados).
 type falhaQuery struct {
 	database.DBTX
-	n int
+	n    int
+	alvo int
 }
 
 func (f *falhaQuery) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
 	f.n++
-	if f.n == 2 {
+	if f.n == f.alvo {
 		return nil, dbtest.ErrInjected
 	}
 	return f.DBTX.Query(ctx, sql, args...)
