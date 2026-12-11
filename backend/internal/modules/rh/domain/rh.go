@@ -159,6 +159,7 @@ type Repository interface {
 	CreateAfastamento(ctx context.Context, db database.DBTX, a Afastamento) (Afastamento, error)
 	DecidirAfastamento(ctx context.Context, db database.DBTX, id uuid.UUID, status, obs string) (Afastamento, error)
 	UpdateVinculoSituacao(ctx context.Context, db database.DBTX, vinculoID uuid.UUID, situacao string) error
+	SincronizarSituacaoAfastamentos(ctx context.Context, db database.DBTX, hoje string) (int, error)
 	GetPessoaNome(ctx context.Context, db database.DBTX, pessoaID uuid.UUID) (string, error)
 	GetPessoaNascimento(ctx context.Context, db database.DBTX, pessoaID uuid.UUID) (*time.Time, error)
 	ListDependentes(ctx context.Context, db database.DBTX, servidorPessoaID uuid.UUID) ([]Dependente, error)

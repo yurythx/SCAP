@@ -4,6 +4,9 @@
 package rh
 
 import (
+	"context"
+	"time"
+
 	"github.com/yurythx/scap/internal/modules/rh/application"
 	"github.com/yurythx/scap/internal/modules/rh/infrastructure"
 	"github.com/yurythx/scap/internal/modules/rh/transport"
@@ -43,4 +46,16 @@ func (m *Module) Manifest() kernel.Manifest {
 
 func (m *Module) RegisterRoutes(r kernel.Routes) {
 	transport.RegisterRoutes(r.Authed, m.handlers, m.deps.Logger)
+}
+
+// Workers registra a rotina periódica (por cliente, supervisionada pelo Kernel)
+// que aplica início e término de afastamentos aprovados em rh_vinculos.situacao.
+func (m *Module) Workers() []kernel.Worker {
+	return []kernel.Worker{{
+		Name:    "rh_afastamentos_sync",
+		Process: kernel.ProcessWorker,
+		Run: func(ctx context.Context) error {
+			return m.service.RunSincronizacaoDiaria(ctx, time.Hour)
+		},
+	}}
 }

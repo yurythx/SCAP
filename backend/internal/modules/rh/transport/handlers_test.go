@@ -149,4 +149,13 @@ func TestModulo(t *testing.T) {
 	if w := pedir(r, "GET", "/rh/cargos", ""); w.Code != http.StatusOK {
 		t.Fatalf("rota montada: %d", w.Code)
 	}
+	ws := m.Workers()
+	if len(ws) != 1 || ws[0].Name != "rh_afastamentos_sync" {
+		t.Fatalf("workers: %+v", ws)
+	}
+	cctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := ws[0].Run(cctx); err != nil {
+		t.Fatalf("worker run: %v", err)
+	}
 }

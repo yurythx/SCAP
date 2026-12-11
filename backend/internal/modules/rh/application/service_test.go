@@ -286,3 +286,53 @@ func TestMapError(t *testing.T) {
 		t.Fatal("desconhecido passa adiante")
 	}
 }
+
+func TestSincronizacaoDiariaAfastamentos(t *testing.T) {
+	e := novoEnv(t)
+	s := e.svc(infrastructure.NewRepository())
+	ctx := context.Background()
+
+	v := e.vinculo()
+	// Aprova férias futuras (daqui a 90..95 dias): hoje continua 'ativo'.
+	af := e.afastamento(v, "ferias", 90, 95)
+	if _, err := s.DecidirAfastamento(ctx, af.ID, "aprovado", ""); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.GetVinculo(ctx, v.ID)
+	if err != nil || got.Situacao != domain.SituacaoAtivo {
+		t.Fatalf("antes do início deveria ser ativo: %+v %v", got, err)
+	}
+
+	// No dia +91, a rotina diária vira para 'ferias'.
+	noMeio := time.Now().UTC().AddDate(0, 0, 91)
+	if n, err := s.SincronizarSituacaoAfastamentos(ctx, noMeio); err != nil || n < 1 {
+		t.Fatalf("sincronizar início: n=%d err=%v", n, err)
+	}
+	if got, _ = s.GetVinculo(ctx, v.ID); got.Situacao != domain.SituacaoFerias {
+		t.Fatalf("em curso deveria ser ferias: %s", got.Situacao)
+	}
+	// Idempotente na segunda chamada no mesmo dia.
+	if n, err := s.SincronizarSituacaoAfastamentos(ctx, noMeio); err != nil || n != 0 {
+		t.Fatalf("idempotência: n=%d err=%v", n, err)
+	}
+	// Após o término (dia +100), volta para 'ativo'.
+	depois := time.Now().UTC().AddDate(0, 0, 100)
+	if n, err := s.SincronizarSituacaoAfastamentos(ctx, depois); err != nil || n < 1 {
+		t.Fatalf("sincronizar fim: n=%d err=%v", n, err)
+	}
+	if got, _ = s.GetVinculo(ctx, v.ID); got.Situacao != domain.SituacaoAtivo {
+		t.Fatalf("após o fim deveria voltar a ativo: %s", got.Situacao)
+	}
+
+	// Erro do repositório propaga.
+	if _, err := e.svc(&faultRepo{inner: infrastructure.NewRepository(), failAt: 1}).SincronizarSituacaoAfastamentos(ctx, noMeio); err == nil {
+		t.Fatal("erro do repositório deveria propagar")
+	}
+
+	// Worker periódico dispara na partida, no ticker e encerra limpo ao cancelar ctx.
+	runCtx, cancel := context.WithTimeout(ctx, 20*time.Millisecond)
+	defer cancel()
+	if err := s.RunSincronizacaoDiaria(runCtx, 5*time.Millisecond); err != nil {
+		t.Fatalf("RunSincronizacaoDiaria: %v", err)
+	}
+}

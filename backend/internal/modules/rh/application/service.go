@@ -150,10 +150,9 @@ func (s *Service) DecidirAfastamento(ctx context.Context, id uuid.UUID, status, 
 			return err
 		}
 		if status == domain.AfastamentoAprovado {
-			// A situação só muda se o período já está em curso (fuso da
-			// instalação). Afastamento futuro não altera o vínculo agora
-			// (2ª auditoria, B1). TODO(auditoria-2): rotina diária que
-			// aplica início e devolve a 'ativo' ao fim do período.
+			// A situação só muda imediatamente se o período já está em curso
+			// (fuso da instalação). Afastamento futuro é aplicado na data de
+			// início e devolvido a 'ativo' no fim pelo worker rh_afastamentos_sync.
 			if domain.PeriodoEmCurso(out.Inicio, out.Fim, fuso.Hoje(time.Now())) {
 				novaSit := domain.SituacaoAfastado
 				if out.Tipo == "ferias" {
@@ -229,4 +228,40 @@ func (s *Service) EncerrarDependente(ctx context.Context, id uuid.UUID, fim stri
 		return s.registrar(ctx, tx, "rh.dependente.encerrado", "rh_dependente", out.ID, antes, out)
 	})
 	return out, err
+}
+
+// SincronizarSituacaoAfastamentos aplica a situação 'ferias'/'afastado' para
+// afastamentos aprovados em curso na data de referência e devolve a 'ativo'
+// vínculos cujo afastamento já terminou (sem tocar vínculos desligados).
+func (s *Service) SincronizarSituacaoAfastamentos(ctx context.Context, hoje time.Time) (int, error) {
+	var total int
+	dataRef := hoje.Format(time.DateOnly)
+	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		total, err = s.repo.SincronizarSituacaoAfastamentos(ctx, tx, dataRef)
+		if err != nil {
+			return err
+		}
+		if total > 0 {
+			return audit.NewWriter(tx).Record(ctx, audit.Meta(ctx, "rh.afastamentos.sincronizados", "rh_vinculo", dataRef, nil, map[string]any{"data": dataRef, "atualizados": total}))
+		}
+		return nil
+	})
+	return total, err
+}
+
+// RunSincronizacaoDiaria executa a sincronização de afastamentos na partida
+// e periodicamente no intervalo configurado até o contexto ser cancelado.
+func (s *Service) RunSincronizacaoDiaria(ctx context.Context, intervalo time.Duration) error {
+	_, _ = s.SincronizarSituacaoAfastamentos(ctx, fuso.Hoje(time.Now()))
+	tk := time.NewTicker(intervalo)
+	defer tk.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-tk.C:
+			_, _ = s.SincronizarSituacaoAfastamentos(ctx, fuso.Hoje(time.Now()))
+		}
+	}
 }

@@ -139,6 +139,15 @@ func (fr *faultRepo) UpdateVinculoSituacao(ctx context.Context, db database.DBTX
 	return fr.inner.UpdateVinculoSituacao(ctx, db, vinculoID, situacao)
 }
 
+func (fr *faultRepo) SincronizarSituacaoAfastamentos(ctx context.Context, db database.DBTX, hoje string) (int, error) {
+	if err := fr.hook("SincronizarSituacaoAfastamentos"); err != nil {
+		var z0 int
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.SincronizarSituacaoAfastamentos(ctx, db, hoje)
+}
+
 func (fr *faultRepo) GetPessoaNome(ctx context.Context, db database.DBTX, pessoaID uuid.UUID) (string, error) {
 	if err := fr.hook("GetPessoaNome"); err != nil {
 		var z0 string

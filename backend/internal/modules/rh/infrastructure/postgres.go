@@ -193,6 +193,39 @@ func (r *Repository) UpdateVinculoSituacao(ctx context.Context, db database.DBTX
 	return wrap("update vinculo situacao", err)
 }
 
+// SincronizarSituacaoAfastamentos atualiza os vínculos não desligados para
+// refletir afastamentos aprovados em curso na data informada (AAAA-MM-DD) e
+// retorna a 'ativo' os vínculos cujo afastamento já se encerrou.
+func (r *Repository) SincronizarSituacaoAfastamentos(ctx context.Context, db database.DBTX, hoje string) (int, error) {
+	t1, err := db.Exec(ctx, `
+		UPDATE public.rh_vinculos v
+		SET situacao = CASE WHEN a.tipo = 'ferias' THEN 'ferias' ELSE 'afastado' END,
+		    updated_at = now()
+		FROM public.rh_afastamentos a
+		WHERE a.vinculo_id = v.id
+		  AND a.status = 'aprovado'
+		  AND $1::date BETWEEN a.inicio AND a.fim
+		  AND v.situacao <> 'desligado'
+		  AND v.situacao <> CASE WHEN a.tipo = 'ferias' THEN 'ferias' ELSE 'afastado' END`, hoje)
+	if err != nil {
+		return 0, wrap("sincronizar inicio afastamentos", err)
+	}
+	t2, err := db.Exec(ctx, `
+		UPDATE public.rh_vinculos v
+		SET situacao = 'ativo', updated_at = now()
+		WHERE v.situacao IN ('ferias', 'afastado')
+		  AND NOT EXISTS (
+		      SELECT 1 FROM public.rh_afastamentos a
+		      WHERE a.vinculo_id = v.id
+		        AND a.status = 'aprovado'
+		        AND $1::date BETWEEN a.inicio AND a.fim
+		  )`, hoje)
+	if err != nil {
+		return 0, wrap("sincronizar fim afastamentos", err)
+	}
+	return int(t1.RowsAffected() + t2.RowsAffected()), nil
+}
+
 func (r *Repository) GetPessoaNome(ctx context.Context, db database.DBTX, pessoaID uuid.UUID) (string, error) {
 	var nome string
 	err := db.QueryRow(ctx, `SELECT nome FROM public.pessoas WHERE id = $1`, pessoaID).Scan(&nome)

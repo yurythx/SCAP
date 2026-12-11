@@ -37,12 +37,16 @@ func TestFalhasDoBanco(t *testing.T) {
 		_, chamadas["EncerrarDependente"] = r.EncerrarDependente(ctx, db, id, "2026-01-01")
 		if nome == "fail" {
 			chamadas["UpdateVinculoSituacao"] = r.UpdateVinculoSituacao(ctx, db, id, "ativo")
+			_, chamadas["SincronizarSituacaoAfastamentos"] = r.SincronizarSituacaoAfastamentos(ctx, db, "2026-06-01")
 		}
 		for op, err := range chamadas {
 			if err == nil {
 				t.Errorf("%s/%s: erro engolido", nome, op)
 			}
 		}
+	}
+	if _, err := r.SincronizarSituacaoAfastamentos(ctx, &dbtest.Seq{Execs: []dbtest.ExecResult{dbtest.OK, {Err: dbtest.ErrInjected}}}, "2026-06-01"); err == nil {
+		t.Error("falha no segundo UPDATE de sincronização foi engolida")
 	}
 }
 
