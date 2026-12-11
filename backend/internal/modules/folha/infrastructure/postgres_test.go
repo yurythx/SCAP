@@ -31,6 +31,7 @@ func TestFalhasDoBanco(t *testing.T) {
 		_, erros["ListLancamentosManuais"] = r.ListLancamentosManuais(ctx, db, id)
 		_, erros["ListDependentesIRRF"] = r.ListDependentesIRRF(ctx, db, id, agora, agora)
 		_, erros["ListFeriasAprovadas"] = r.ListFeriasAprovadas(ctx, db, id, agora, agora)
+		_, erros["ListHorasFaltaHomologadas"] = r.ListHorasFaltaHomologadas(ctx, db, id, "2026-06")
 		_, erros["ListOutras13DoAno"] = r.ListOutras13DoAno(ctx, db, id, 2026, id)
 		_, erros["Adiantamentos13Pagos"] = r.Adiantamentos13Pagos(ctx, db, id, 2026)
 		_, erros["UpsertContracheque"] = r.UpsertContracheque(ctx, db, domain.Contracheque{})

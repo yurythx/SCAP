@@ -57,6 +57,10 @@ func (s *Service) calcularMensal(ctx context.Context, tx pgx.Tx, comp domain.Com
 	if err != nil {
 		return tot, err
 	}
+	faltas, err := s.repo.ListHorasFaltaHomologadas(ctx, tx, comp.EntidadeID, fmt.Sprintf("%04d-%02d", comp.Ano, comp.Mes))
+	if err != nil {
+		return tot, err
+	}
 	rubFerias, err := s.repo.EnsureRubricaSistema(ctx, tx, "0002", "Férias", "provento", "1016", true, true, true)
 	if err != nil {
 		return tot, err
@@ -66,6 +70,10 @@ func (s *Service) calcularMensal(ctx context.Context, tx pgx.Tx, comp domain.Com
 		return tot, err
 	}
 	rubIRRFFerias, err := s.repo.EnsureRubricaSistema(ctx, tx, "0903", "IRRF sobre Férias", "desconto", "9203", false, false, false)
+	if err != nil {
+		return tot, err
+	}
+	rubFaltas, err := s.repo.EnsureRubricaSistema(ctx, tx, "0904", "Faltas / Atrasos (Frequência)", "desconto", "9207", false, false, false)
 	if err != nil {
 		return tot, err
 	}
@@ -83,11 +91,13 @@ func (s *Service) calcularMensal(ctx context.Context, tx pgx.Tx, comp domain.Com
 		salarioMes := domain.Round2(v.SalarioMensal / 30 * float64(dias-diasFerias))
 		valFerias := domain.ValorFerias(v.SalarioMensal, diasFerias)
 		valTerco := domain.TercoFerias(valFerias)
+		horasFalta := faltas[v.VinculoID]
+		valFalta := domain.CalcularDescontoFaltas(v.SalarioMensal, salarioMes, horasFalta, v.CargaHorariaSemanal)
 		proventos := salarioMes
-		descontos := 0.0
-		baseINSS := proventos
-		baseIRRFProv := proventos
-		baseFGTS := domain.Round2(proventos + valFerias + valTerco)
+		descontos := valFalta
+		baseINSS := max(0, domain.Round2(proventos-valFalta))
+		baseIRRFProv := max(0, domain.Round2(proventos-valFalta))
+		baseFGTS := max(0, domain.Round2(proventos-valFalta+valFerias+valTerco))
 		// Base previdenciária das férias: o 1/3 fica fora no RPPS (Tema 163).
 		basePrevFerias := valFerias
 		if domain.TercoIncidePrevidencia(v.RegimePrevidencia) {
@@ -205,6 +215,13 @@ func (s *Service) calcularMensal(ctx context.Context, tx pgx.Tx, comp domain.Com
 		if valFGTS > 0 {
 			if _, err := s.repo.InserirItem(ctx, tx, domain.ItemFolha{
 				ContrachequeID: cc.ID, RubricaID: rubs.fgts, Referencia: 8, Valor: valFGTS, Origem: "automatica",
+			}); err != nil {
+				return tot, err
+			}
+		}
+		if valFalta > 0 {
+			if _, err := s.repo.InserirItem(ctx, tx, domain.ItemFolha{
+				ContrachequeID: cc.ID, RubricaID: rubFaltas, Referencia: horasFalta, Valor: valFalta, Origem: "automatica",
 			}); err != nil {
 				return tot, err
 			}

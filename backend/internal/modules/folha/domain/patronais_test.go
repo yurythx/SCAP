@@ -45,4 +45,14 @@ func TestParametrosEEncargosPatronais(t *testing.T) {
 	if v := domain.CalcularPrevidenciaServidor(0, "rpps", comp, 0.11); v != 0 {
 		t.Fatalf("base zero: got %v", v)
 	}
+	// Desconto de faltas da frequência (CLT art. 64: divisor = carga_semanal * 5).
+	if v := domain.CalcularDescontoFaltas(0, 4000, 10, 40); v != 0 {
+		t.Fatalf("salário zero: %v", v)
+	}
+	if v := domain.CalcularDescontoFaltas(4000, 4000, 20, 0); v != 400 {
+		t.Fatalf("4000/200 * 20h = 400: got %v", v)
+	}
+	if v := domain.CalcularDescontoFaltas(4000, 300, 50, 40); v != 300 {
+		t.Fatalf("teto no salário do mês (300): got %v", v)
+	}
 }

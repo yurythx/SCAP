@@ -100,6 +100,13 @@ func TestFalhaDoRepositorioPropaga(t *testing.T) {
 			e.ferias(v.ID, "2025-06-11", "2025-07-10", "aprovado")
 			return func(s *application.Service) error { _, err := s.CalcularCompetencia(e.ctx, c.ID); return err }
 		},
+		"Calcular com faltas": func() op {
+			c, v := e.cenario()
+			if _, err := e.pool.Exec(e.ctx, `INSERT INTO frequencia_espelhos (vinculo_id, competencia, horas_previstas, horas_trabalhadas, horas_extras, horas_falta, status) VALUES ($1, '2025-06', 200, 180, 0, 20, 'homologado')`, v.ID); err != nil {
+				t.Fatal(err)
+			}
+			return func(s *application.Service) error { _, err := s.CalcularCompetencia(e.ctx, c.ID); return err }
+		},
 		"Fechar": func() op {
 			c, _ := e.cenario()
 			if _, err := e.real().CalcularCompetencia(e.ctx, c.ID); err != nil {
@@ -348,6 +355,29 @@ func TestParametrosEEncargosPatronais(t *testing.T) {
 		if cc.RegimePrevidencia == "rgps" && cc.ValorINSSPatronal != 920 {
 			t.Errorf("RGPS patronal 23%% (920): %+v", cc)
 		}
+	}
+}
+
+func TestFaltasHomologadasNaFolha(t *testing.T) {
+	e := novoEnv(t)
+	s := e.real()
+	ent := dbtest.Entidade(t, e.pool)
+	v := dbtest.VinculoEm(t, e.pool, ent, "clt", "rgps", 4000)
+	// Espelho homologado com 20h de falta (4000 / 200 * 20 = R$ 400,00 de desconto).
+	if _, err := e.pool.Exec(e.ctx, `INSERT INTO frequencia_espelhos (vinculo_id, competencia, horas_previstas, horas_trabalhadas, horas_extras, horas_falta, status) VALUES ($1, '2025-06', 200, 180, 0, 20, 'homologado')`, v.ID); err != nil {
+		t.Fatal(err)
+	}
+	comp := e.comp(ent, "mensal")
+	if _, err := s.CalcularCompetencia(e.ctx, comp.ID); err != nil {
+		t.Fatal(err)
+	}
+	ccs, err := s.ListContracheques(e.ctx, comp.ID)
+	if err != nil || len(ccs) != 1 {
+		t.Fatalf("contracheques: %d %v", len(ccs), err)
+	}
+	// Base previdenciária e FGTS caem de 4000 para 3600 (4000 - 400 de faltas).
+	if ccs[0].BaseINSS != 3600 || ccs[0].BaseFGTS != 3600 {
+		t.Fatalf("faltas deveriam reduzir bases para 3600: %+v", ccs[0])
 	}
 }
 

@@ -100,15 +100,16 @@ type EventoESocial struct {
 
 // VinculoAtivo representa a projeção mínima de rh_vinculos necessária ao cálculo da folha.
 type VinculoAtivo struct {
-	VinculoID         uuid.UUID
-	PessoaID          uuid.UUID
-	Matricula         string
-	PessoaNome        string
-	RegimeTrabalho    string
-	RegimePrevidencia string
-	SalarioMensal     float64
-	DataAdmissao      time.Time
-	DataDesligamento  *time.Time
+	VinculoID           uuid.UUID
+	PessoaID            uuid.UUID
+	Matricula           string
+	PessoaNome          string
+	RegimeTrabalho      string
+	RegimePrevidencia   string
+	CargaHorariaSemanal int
+	SalarioMensal       float64
+	DataAdmissao        time.Time
+	DataDesligamento    *time.Time
 }
 
 // LancamentoManual representa uma rubrica lançada manualmente antes/durante o cálculo.
@@ -134,6 +135,23 @@ func CalcularFGTS(base float64, regimeTrabalho string) float64 {
 		return 0
 	}
 	return Round2(base * 0.08)
+}
+
+// CalcularDescontoFaltas calcula o desconto proporcional às horas de falta
+// homologadas na frequência (CLT art. 64: divisor = carga_horaria_semanal × 5,
+// padrão 200h para 40h/semana), limitado ao salário do mês.
+func CalcularDescontoFaltas(salarioMensal, salarioMes, horasFalta float64, cargaSemanal int) float64 {
+	if salarioMensal <= 0 || salarioMes <= 0 || horasFalta <= 0 {
+		return 0
+	}
+	if cargaSemanal <= 0 {
+		cargaSemanal = 40
+	}
+	val := Round2((salarioMensal / float64(cargaSemanal*5)) * horasFalta)
+	if val > salarioMes {
+		return salarioMes
+	}
+	return val
 }
 
 // ParametrosEntidade guarda as alíquotas previdenciárias e patronais da entidade.

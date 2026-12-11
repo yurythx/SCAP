@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"math"
 	"regexp"
 	"strings"
 	"time"
@@ -60,4 +61,41 @@ func ValidarCompetencia(comp string) error {
 		return ErrInvalid
 	}
 	return nil
+}
+
+// ApurarJornadaDiaria apura horas trabalhadas, extras e faltas dia a dia
+// (sem compensação automática entre dias na ausência de banco de horas).
+// Horas além do limite diário viram extra e não abatem faltas de outros dias.
+func ApurarJornadaDiaria(horasPorDia map[string]float64, horasPrevistas, jornadaDia float64) (trabalhadas, extras, faltas float64) {
+	if jornadaDia <= 0 {
+		jornadaDia = 8
+	}
+	limiteDia := jornadaDia
+	if horasPrevistas > 0 && horasPrevistas < limiteDia {
+		limiteDia = horasPrevistas
+	}
+	var normais, extrasDiarias float64
+	for _, h := range horasPorDia {
+		trabalhadas += h
+		if horasPrevistas <= 0 {
+			continue
+		}
+		if h > limiteDia {
+			extrasDiarias += h - limiteDia
+			normais += limiteDia
+		} else {
+			normais += h
+		}
+	}
+	trabalhadas = math.Round(trabalhadas*100) / 100
+	if horasPrevistas <= 0 {
+		return trabalhadas, 0, 0
+	}
+	extras = extrasDiarias
+	if normais > horasPrevistas {
+		extras += normais - horasPrevistas
+	} else {
+		faltas = horasPrevistas - normais
+	}
+	return trabalhadas, math.Round(extras*100) / 100, math.Round(faltas*100) / 100
 }

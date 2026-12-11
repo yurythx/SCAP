@@ -170,6 +170,30 @@ func TestApuracaoEHomologacao(t *testing.T) {
 	if m, err := s.RegistrarMarcacao(ctx, domain.Marcacao{VinculoID: v2, DataHora: d, Tipo: "entrada"}); err != nil || m.Origem != "web" || m.DataHora.Equal(d) {
 		t.Fatalf("web usa o relógio do servidor: %+v %v", m, err)
 	}
+
+	// Apuração diária sem compensação automática entre dias: 10h no dia 10 + 6h no dia 11 (previstas 16h, jornada 8h)
+	// resulta em 2h extras e 2h faltas (não se anulam sem banco de horas).
+	v3 := dbtest.Vinculo(t, pool).ID
+	m3 := func(diaOffset, h int, tipo string) {
+		t.Helper()
+		ts := d.AddDate(0, 0, diaOffset).Add(time.Duration(h) * time.Hour)
+		if _, err := s.RegistrarMarcacao(ctx, domain.Marcacao{VinculoID: v3, DataHora: ts, Tipo: tipo, Origem: "manual"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m3(0, 0, "entrada")
+	m3(0, 10, "saida")
+	m3(1, 0, "entrada")
+	m3(1, 6, "saida")
+	if esp3, err := s.AbrirEspelho(ctx, domain.Espelho{VinculoID: v3, Competencia: comp, HorasPrevistas: 16}); err != nil || esp3.HorasTrabalhadas != 16 || esp3.HorasExtras != 2 || esp3.HorasFalta != 2 {
+		t.Fatalf("apuração diária sem compensação: %+v %v", esp3, err)
+	}
+	if ms, err := s.ListMarcacoes(ctx, &v); err != nil || len(ms) == 0 {
+		t.Fatalf("listar marcações: %d %v", len(ms), err)
+	}
+	if abs, err := s.ListAbonos(ctx, &v); err != nil || len(abs) == 0 {
+		t.Fatalf("listar abonos: %d %v", len(abs), err)
+	}
 }
 
 func mustEspelho(t *testing.T, s *application.Service, v uuid.UUID, comp string) domain.Espelho {

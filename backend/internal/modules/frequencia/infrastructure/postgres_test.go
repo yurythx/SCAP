@@ -28,7 +28,8 @@ func TestFalhasDoBanco(t *testing.T) {
 		_, erros["DecidirAbono"] = r.DecidirAbono(ctx, db, id, "aprovado", "")
 		_, erros["CompetenciaHomologada"] = r.CompetenciaHomologada(ctx, db, id, "2026-01")
 		_, erros["ListMarcacoesCompetencia"] = r.ListMarcacoesCompetencia(ctx, db, id, "2026-01")
-		_, erros["SumAbonosAprovadosMinutos"] = r.SumAbonosAprovadosMinutos(ctx, db, id, "2026-01")
+		_, erros["ListAbonosAprovadosPorDia"] = r.ListAbonosAprovadosPorDia(ctx, db, id, "2026-01")
+		_, erros["GetJornadaDiariaVinculo"] = r.GetJornadaDiariaVinculo(ctx, db, id)
 		_, erros["CreateEspelho"] = r.CreateEspelho(ctx, db, domain.Espelho{})
 		_, erros["ListEspelhos"] = r.ListEspelhos(ctx, db, nil)
 		_, erros["HomologarEspelho"] = r.HomologarEspelho(ctx, db, id, "x")
@@ -52,6 +53,9 @@ func TestSemLinhaViraNaoEncontrado(t *testing.T) {
 	r := infrastructure.NewRepository()
 	if _, err := r.CompetenciaHomologada(context.Background(), &dbtest.Seq{Row: semLinha{}}, uuid.New(), "2026-01"); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("%v", err)
+	}
+	if j, err := r.GetJornadaDiariaVinculo(context.Background(), &dbtest.Seq{Row: semLinha{}}, uuid.New()); err != nil || j != 8 {
+		t.Fatalf("jornada padrão sem linha: %v %v", j, err)
 	}
 }
 

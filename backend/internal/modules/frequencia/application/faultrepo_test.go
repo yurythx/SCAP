@@ -112,13 +112,22 @@ func (fr *faultRepo) ListMarcacoesCompetencia(ctx context.Context, db database.D
 	return fr.inner.ListMarcacoesCompetencia(ctx, db, vinculoID, competencia)
 }
 
-func (fr *faultRepo) SumAbonosAprovadosMinutos(ctx context.Context, db database.DBTX, vinculoID uuid.UUID, competencia string) (int, error) {
-	if err := fr.hook("SumAbonosAprovadosMinutos"); err != nil {
-		var z0 int
+func (fr *faultRepo) ListAbonosAprovadosPorDia(ctx context.Context, db database.DBTX, vinculoID uuid.UUID, competencia string) (map[string]int, error) {
+	if err := fr.hook("ListAbonosAprovadosPorDia"); err != nil {
+		var z0 map[string]int
 		return z0, err
 	}
 	defer fr.post(ctx, db)
-	return fr.inner.SumAbonosAprovadosMinutos(ctx, db, vinculoID, competencia)
+	return fr.inner.ListAbonosAprovadosPorDia(ctx, db, vinculoID, competencia)
+}
+
+func (fr *faultRepo) GetJornadaDiariaVinculo(ctx context.Context, db database.DBTX, vinculoID uuid.UUID) (float64, error) {
+	if err := fr.hook("GetJornadaDiariaVinculo"); err != nil {
+		var z0 float64
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.GetJornadaDiariaVinculo(ctx, db, vinculoID)
 }
 
 func (fr *faultRepo) CreateEspelho(ctx context.Context, db database.DBTX, e domain.Espelho) (domain.Espelho, error) {

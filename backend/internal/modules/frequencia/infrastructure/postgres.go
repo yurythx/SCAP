@@ -152,14 +152,39 @@ func (r *Repository) ListMarcacoesCompetencia(ctx context.Context, db database.D
 	return out, mapErr(rows.Err())
 }
 
-func (r *Repository) SumAbonosAprovadosMinutos(ctx context.Context, db database.DBTX, vinculoID uuid.UUID, competencia string) (int, error) {
-	var mins int
-	err := db.QueryRow(ctx, `
-		SELECT COALESCE(SUM(minutos_abonados), 0)
+func (r *Repository) ListAbonosAprovadosPorDia(ctx context.Context, db database.DBTX, vinculoID uuid.UUID, competencia string) (map[string]int, error) {
+	rows, err := db.Query(ctx, `
+		SELECT to_char(data_referencia, 'YYYY-MM-DD'), COALESCE(SUM(minutos_abonados), 0)::int
 		FROM frequencia_abonos
-		WHERE vinculo_id = $1 AND to_char(data_referencia, 'YYYY-MM') = $2 AND status = 'aprovado'`,
-		vinculoID, competencia).Scan(&mins)
-	return mins, mapErr(err)
+		WHERE vinculo_id = $1 AND to_char(data_referencia, 'YYYY-MM') = $2 AND status = 'aprovado'
+		GROUP BY data_referencia`, vinculoID, competencia)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	defer rows.Close()
+	out := map[string]int{}
+	for rows.Next() {
+		var dia string
+		var mins int
+		if err := rows.Scan(&dia, &mins); err != nil {
+			return nil, mapErr(err)
+		}
+		out[dia] = mins
+	}
+	return out, mapErr(rows.Err())
+}
+
+// GetJornadaDiariaVinculo calcula a jornada diária (carga semanal / 5 dias úteis).
+func (r *Repository) GetJornadaDiariaVinculo(ctx context.Context, db database.DBTX, vinculoID uuid.UUID) (float64, error) {
+	var carga int
+	err := db.QueryRow(ctx, `SELECT carga_horaria_semanal FROM rh_vinculos WHERE id = $1`, vinculoID).Scan(&carga)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 8, nil
+	}
+	if err != nil {
+		return 0, mapErr(err)
+	}
+	return float64(carga) / 5.0, nil
 }
 
 func (r *Repository) CreateEspelho(ctx context.Context, db database.DBTX, e domain.Espelho) (domain.Espelho, error) {

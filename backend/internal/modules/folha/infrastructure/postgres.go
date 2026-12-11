@@ -148,7 +148,8 @@ func (r *Repository) GetCompetenciaForUpdate(ctx context.Context, tx database.DB
 // continuam na folha; 2ª auditoria, B1).
 func (r *Repository) ListVinculosAtivos(ctx context.Context, tx database.DBTX, entidadeID uuid.UUID, inicio, fim time.Time) ([]domain.VinculoAtivo, error) {
 	rows, err := tx.Query(ctx, `
-		SELECT v.id, v.pessoa_id, v.matricula, p.nome, v.regime_trabalho, v.regime_previdencia, v.salario_mensal::float8,
+		SELECT v.id, v.pessoa_id, v.matricula, p.nome, v.regime_trabalho, v.regime_previdencia,
+		       v.carga_horaria_semanal, v.salario_mensal::float8,
 		       v.data_admissao, v.data_desligamento
 		FROM rh_vinculos v
 		JOIN pessoas p ON p.id = v.pessoa_id
@@ -165,7 +166,7 @@ func (r *Repository) ListVinculosAtivos(ctx context.Context, tx database.DBTX, e
 	for rows.Next() {
 		var x domain.VinculoAtivo
 		if err := rows.Scan(&x.VinculoID, &x.PessoaID, &x.Matricula, &x.PessoaNome,
-			&x.RegimeTrabalho, &x.RegimePrevidencia, &x.SalarioMensal, &x.DataAdmissao, &x.DataDesligamento); err != nil {
+			&x.RegimeTrabalho, &x.RegimePrevidencia, &x.CargaHorariaSemanal, &x.SalarioMensal, &x.DataAdmissao, &x.DataDesligamento); err != nil {
 			return nil, err
 		}
 		out = append(out, x)
@@ -464,6 +465,33 @@ func (r *Repository) ListFeriasAprovadas(ctx context.Context, tx database.DBTX, 
 			return nil, err
 		}
 		out[vinculo] = append(out[vinculo], p)
+	}
+	return out, rows.Err()
+}
+
+// ListHorasFaltaHomologadas devolve, por vínculo da entidade, as horas de falta
+// de espelhos de frequência homologados na competência (AAAA-MM).
+func (r *Repository) ListHorasFaltaHomologadas(ctx context.Context, db database.DBTX, entidadeID uuid.UUID, competencia string) (map[uuid.UUID]float64, error) {
+	rows, err := db.Query(ctx, `
+		SELECT e.vinculo_id, e.horas_falta::float8
+		FROM frequencia_espelhos e
+		JOIN rh_vinculos v ON v.id = e.vinculo_id
+		WHERE v.entidade_id = $1
+		  AND e.competencia = $2
+		  AND e.status = 'homologado'
+		  AND e.horas_falta > 0`, entidadeID, competencia)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[uuid.UUID]float64{}
+	for rows.Next() {
+		var vid uuid.UUID
+		var h float64
+		if err := rows.Scan(&vid, &h); err != nil {
+			return nil, err
+		}
+		out[vid] = h
 	}
 	return out, rows.Err()
 }

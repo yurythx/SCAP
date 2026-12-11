@@ -3,7 +3,6 @@ package application
 import (
 	"context"
 	"errors"
-	"math"
 	"time"
 
 	"github.com/google/uuid"
@@ -139,8 +138,9 @@ func (s *Service) ListEspelhos(ctx context.Context, vinculoID *uuid.UUID) ([]dom
 	return s.repo.ListEspelhos(ctx, s.pool, vinculoID)
 }
 
-func calcularHorasMarcacoes(marcs []domain.Marcacao) float64 {
-	var total time.Duration
+func calcularHorasPorDia(marcs []domain.Marcacao, abonos map[string]int) map[string]float64 {
+	loc := fuso.Local()
+	porDia := map[string]float64{}
 	var inicio *time.Time
 	for _, m := range marcs {
 		switch m.Tipo {
@@ -149,36 +149,35 @@ func calcularHorasMarcacoes(marcs []domain.Marcacao) float64 {
 			inicio = &t
 		case "saida_intervalo", "saida":
 			if inicio != nil && m.DataHora.After(*inicio) {
-				total += m.DataHora.Sub(*inicio)
+				dia := inicio.In(loc).Format("2006-01-02")
+				porDia[dia] += m.DataHora.Sub(*inicio).Hours()
 				inicio = nil
 			}
 		}
 	}
-	return math.Round((total.Hours())*100) / 100
+	for dia, mins := range abonos {
+		porDia[dia] += float64(mins) / 60.0
+	}
+	return porDia
 }
 
-// apurar calcula horas trabalhadas (marcações + abonos aprovados) e o
-// saldo extra/falta contra as horas previstas da competência.
+// apurar calcula horas trabalhadas (marcações + abonos aprovados) e apura
+// horas extras e faltas dia a dia contra a jornada diária do vínculo.
 func (s *Service) apurar(ctx context.Context, tx pgx.Tx, e domain.Espelho) (domain.Espelho, error) {
 	marcs, err := s.repo.ListMarcacoesCompetencia(ctx, tx, e.VinculoID, e.Competencia)
 	if err != nil {
 		return e, err
 	}
-	abonoMin, err := s.repo.SumAbonosAprovadosMinutos(ctx, tx, e.VinculoID, e.Competencia)
+	abonos, err := s.repo.ListAbonosAprovadosPorDia(ctx, tx, e.VinculoID, e.Competencia)
 	if err != nil {
 		return e, err
 	}
-	trabalhadas := math.Round((calcularHorasMarcacoes(marcs)+float64(abonoMin)/60.0)*100) / 100
-	e.HorasTrabalhadas = trabalhadas
-	e.HorasExtras, e.HorasFalta = 0, 0
-	if e.HorasPrevistas > 0 {
-		diff := math.Round((trabalhadas-e.HorasPrevistas)*100) / 100
-		if diff > 0 {
-			e.HorasExtras = diff
-		} else {
-			e.HorasFalta = math.Abs(diff)
-		}
+	jornadaDia, err := s.repo.GetJornadaDiariaVinculo(ctx, tx, e.VinculoID)
+	if err != nil {
+		return e, err
 	}
+	porDia := calcularHorasPorDia(marcs, abonos)
+	e.HorasTrabalhadas, e.HorasExtras, e.HorasFalta = domain.ApurarJornadaDiaria(porDia, e.HorasPrevistas, jornadaDia)
 	return e, nil
 }
 
