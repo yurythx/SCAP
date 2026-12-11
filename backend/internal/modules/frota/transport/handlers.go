@@ -43,6 +43,8 @@ func RegisterRoutes(r chi.Router, h *Handlers, logger *slog.Logger) {
 		r.With(gerir).Post("/multas", h.RegistrarMulta)
 		r.With(ler).Get("/taxas", h.ListTaxas)
 		r.With(gerir).Post("/taxas", h.RegistrarTaxa)
+		r.With(ler).Get("/diarios", h.ListDiarios)
+		r.With(gerir).Post("/diarios", h.RegistrarDiario)
 	})
 }
 
@@ -100,6 +102,18 @@ type TaxaRequest struct {
 	Valor      float64   `json:"valor" validate:"gte=0"`
 	Status     string    `json:"status" validate:"omitempty,oneof=aberta paga isenta"`
 	Observacao string    `json:"observacao" validate:"max=300"`
+}
+
+type DiarioBordoRequest struct {
+	VeiculoID      uuid.UUID  `json:"veiculo_id" validate:"required"`
+	MotoristaID    *uuid.UUID `json:"motorista_id"`
+	SaidaEm        time.Time  `json:"saida_em" validate:"required"`
+	ChegadaEm      *time.Time `json:"chegada_em"`
+	MedidorInicial float64    `json:"medidor_inicial" validate:"gte=0"`
+	MedidorFinal   *float64   `json:"medidor_final"`
+	Origem         string     `json:"origem" validate:"max=200"`
+	Destino        string     `json:"destino" validate:"max=200"`
+	Observacao     string     `json:"observacao" validate:"max=500"`
 }
 
 func (h *Handlers) ListVeiculos(w http.ResponseWriter, r *http.Request) {
@@ -262,6 +276,38 @@ func (h *Handlers) RegistrarTaxa(w http.ResponseWriter, r *http.Request) {
 	out, err := h.svc.RegistrarTaxa(r.Context(), domain.Taxa{
 		VeiculoID: req.VeiculoID, Tipo: req.Tipo, Exercicio: req.Exercicio,
 		Vencimento: req.Vencimento, Valor: req.Valor, Status: req.Status, Observacao: req.Observacao,
+	})
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteCreated(w, out)
+}
+
+func (h *Handlers) ListDiarios(w http.ResponseWriter, r *http.Request) {
+	vid, err := parseOptionalVeiculoID(r)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	out, err := h.svc.ListDiarios(r.Context(), vid)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httputil.WriteOK(w, out)
+}
+
+func (h *Handlers) RegistrarDiario(w http.ResponseWriter, r *http.Request) {
+	var req DiarioBordoRequest
+	if err := httputil.Bind(w, r, &req); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	out, err := h.svc.RegistrarDiario(r.Context(), domain.DiarioBordo{
+		VeiculoID: req.VeiculoID, MotoristaID: req.MotoristaID, SaidaEm: req.SaidaEm, ChegadaEm: req.ChegadaEm,
+		MedidorInicial: req.MedidorInicial, MedidorFinal: req.MedidorFinal,
+		Origem: req.Origem, Destino: req.Destino, Observacao: req.Observacao,
 	})
 	if err != nil {
 		h.fail(w, r, err)

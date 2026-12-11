@@ -106,6 +106,17 @@ func TestFalhaDoRepositorioPropaga(t *testing.T) {
 				return err
 			}
 		},
+		"ListDiarios": func() func(*application.Service) error {
+			return func(s *application.Service) error { _, err := s.ListDiarios(ctx, nil); return err }
+		},
+		"RegistrarDiario": func() func(*application.Service) error {
+			v := e.veiculo("leve")
+			mf := 250.0
+			return func(s *application.Service) error {
+				_, err := s.RegistrarDiario(ctx, domain.DiarioBordo{VeiculoID: v.ID, SaidaEm: time.Now(), MedidorInicial: 200, MedidorFinal: &mf, Origem: "Garagem", Destino: "Obra"})
+				return err
+			}
+		},
 	}
 	for nome, o := range ops {
 		probe := &faultRepo{inner: infrastructure.NewRepository()}
@@ -187,6 +198,23 @@ func TestRegrasDaFrota(t *testing.T) {
 	}
 	if lista, err := s.ListTaxas(ctx, &cam.ID); err != nil || len(lista) != 1 {
 		t.Fatalf("list taxas: %+v %v", lista, err)
+	}
+	mfRuim := 50.0
+	if _, err := s.RegistrarDiario(ctx, domain.DiarioBordo{VeiculoID: cam.ID, SaidaEm: time.Now(), MedidorInicial: 100, MedidorFinal: &mfRuim}); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatal("diário com medidor final menor que inicial")
+	}
+	agora := time.Now()
+	antes := agora.Add(-time.Hour)
+	if _, err := s.RegistrarDiario(ctx, domain.DiarioBordo{VeiculoID: cam.ID, SaidaEm: agora, ChegadaEm: &antes, MedidorInicial: 100}); !errors.Is(err, domain.ErrInvalid) {
+		t.Fatal("diário com chegada anterior à saída")
+	}
+	mfOk := 280.0
+	depois := agora.Add(time.Hour)
+	if dr, err := s.RegistrarDiario(ctx, domain.DiarioBordo{VeiculoID: cam.ID, SaidaEm: agora, ChegadaEm: &depois, MedidorInicial: 200, MedidorFinal: &mfOk, Origem: "Garagem", Destino: "Centro"}); err != nil || dr.MedidorInicial != 200 {
+		t.Fatalf("diário ok: %+v %v", dr, err)
+	}
+	if lista, err := s.ListDiarios(ctx, &cam.ID); err != nil || len(lista) != 1 {
+		t.Fatalf("list diarios: %+v %v", lista, err)
 	}
 }
 

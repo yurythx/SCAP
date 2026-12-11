@@ -47,6 +47,9 @@ func (quebrado) ListMultas(context.Context, database.DBTX, *uuid.UUID) ([]domain
 func (quebrado) ListTaxas(context.Context, database.DBTX, *uuid.UUID) ([]domain.Taxa, error) {
 	return nil, errFora
 }
+func (quebrado) ListDiarios(context.Context, database.DBTX, *uuid.UUID) ([]domain.DiarioBordo, error) {
+	return nil, errFora
+}
 
 func roteador(svc *application.Service) http.Handler {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -88,7 +91,7 @@ func TestRotas(t *testing.T) {
 			t.Errorf("%s: %d (esperado %d) %s", caso, w.Code, want, w.Body.String())
 		}
 	}
-	for _, p := range []string{"/frota/veiculos", "/frota/motoristas", "/frota/abastecimentos", "/frota/multas", "/frota/taxas"} {
+	for _, p := range []string{"/frota/veiculos", "/frota/motoristas", "/frota/abastecimentos", "/frota/multas", "/frota/taxas", "/frota/diarios"} {
 		espera(200, pedir(r, "GET", p, ""), p)
 		espera(500, pedir(fora, "GET", p, ""), p+" fora")
 		espera(400, pedir(r, "POST", p, "{"), p+" json")
@@ -119,6 +122,10 @@ func TestRotas(t *testing.T) {
 	espera(200, pedir(r, "GET", "/frota/taxas?veiculo_id="+env.Data.ID, ""), "taxas query ok")
 	espera(201, pedir(r, "POST", "/frota/taxas", `{"veiculo_id":"`+env.Data.ID+`","tipo":"licenciamento","exercicio":2026,"vencimento":"2026-05-30","valor":180}`), "taxa")
 	espera(422, pedir(r, "POST", "/frota/taxas", `{"veiculo_id":"`+uuid.NewString()+`","tipo":"ipva","exercicio":2026,"vencimento":"2026-05-30","valor":100}`), "taxa sem veículo")
+	espera(422, pedir(r, "GET", "/frota/diarios?veiculo_id=x", ""), "diarios query")
+	espera(200, pedir(r, "GET", "/frota/diarios?veiculo_id="+env.Data.ID, ""), "diarios query ok")
+	espera(201, pedir(r, "POST", "/frota/diarios", `{"veiculo_id":"`+env.Data.ID+`","saida_em":"2026-01-10T08:00:00Z","medidor_inicial":100,"medidor_final":150,"origem":"Garagem","destino":"Obra"}`), "diario")
+	espera(422, pedir(r, "POST", "/frota/diarios", `{"veiculo_id":"`+uuid.NewString()+`","saida_em":"2026-01-10T08:00:00Z","medidor_inicial":100}`), "diario sem veículo")
 }
 
 func TestModulo(t *testing.T) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, FileText, Fuel, Plus, Truck, Users } from "lucide-react";
+import { AlertTriangle, ClipboardList, FileText, Fuel, Plus, Truck, Users } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { DataState } from "@/components/plataforma/DataState";
@@ -72,6 +72,18 @@ interface Taxa {
   observacao?: string;
 }
 
+interface DiarioBordo {
+  id: string;
+  veiculo_id: string;
+  saida_em: string;
+  chegada_em?: string;
+  medidor_inicial: number;
+  medidor_final?: number;
+  origem?: string;
+  destino?: string;
+  observacao?: string;
+}
+
 const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 export default function FrotaPage() {
@@ -79,18 +91,19 @@ export default function FrotaPage() {
   const canManage = can("frota:manage");
   const { run, pending } = useAction();
 
-  const [aba, setAba] = useState<"veiculos" | "motoristas" | "abastecimentos" | "multas" | "taxas">(
-    "veiculos",
-  );
-  const [dialog, setDialog] = useState<"veiculo" | "motorista" | "abast" | "multa" | "taxa" | null>(
-    null,
-  );
+  const [aba, setAba] = useState<
+    "veiculos" | "motoristas" | "abastecimentos" | "multas" | "taxas" | "diarios"
+  >("veiculos");
+  const [dialog, setDialog] = useState<
+    "veiculo" | "motorista" | "abast" | "multa" | "taxa" | "diario" | null
+  >(null);
 
   const veicQ = useApiQuery<Veiculo[]>("v1/frota/veiculos");
   const motQ = useApiQuery<Motorista[]>("v1/frota/motoristas");
   const abastQ = useApiQuery<Abastecimento[]>("v1/frota/abastecimentos");
   const multasQ = useApiQuery<Multa[]>("v1/frota/multas");
   const taxasQ = useApiQuery<Taxa[]>("v1/frota/taxas");
+  const diariosQ = useApiQuery<DiarioBordo[]>("v1/frota/diarios");
   const orgQ = useApiQuery<OrgTree[]>("v1/iam/org-tree");
   const pessoasQ = useApiQuery<Pessoa[]>("v1/pessoas");
 
@@ -99,6 +112,7 @@ export default function FrotaPage() {
   const abastecimentos = abastQ.data ?? [];
   const multas = multasQ.data ?? [];
   const taxas = taxasQ.data ?? [];
+  const diarios = diariosQ.data ?? [];
   const entidades = orgQ.data ?? [];
   const pessoas = pessoasQ.data ?? [];
 
@@ -217,11 +231,38 @@ export default function FrotaPage() {
     }
   }
 
+  async function submitDiario(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const s = (k: string) => String(fd.get(k) ?? "").trim();
+    const ch = s("chegada_em");
+    const mf = s("medidor_final");
+    const ok = await run(
+      () =>
+        apiClient.post("v1/frota/diarios", {
+          veiculo_id: s("veiculo_id"),
+          saida_em: new Date(s("saida_em")).toISOString(),
+          chegada_em: ch ? new Date(ch).toISOString() : null,
+          medidor_inicial: Number(s("medidor_inicial") || "0"),
+          medidor_final: mf ? Number(mf) : null,
+          origem: s("origem"),
+          destino: s("destino"),
+          observacao: s("observacao"),
+        }),
+      "Diário de bordo registrado",
+    );
+    if (ok) {
+      setDialog(null);
+      void veicQ.mutate();
+      void diariosQ.mutate();
+    }
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Frota e Maquinário"
-        description="Veículos leves, caminhões e máquinas pesadas, motoristas, abastecimentos, multas e licenciamento."
+        description="Veículos leves, caminhões e máquinas pesadas, motoristas, abastecimentos, multas, licenciamento e diário de bordo."
         actions={
           canManage ? (
             <div className="flex flex-wrap gap-2">
@@ -232,6 +273,10 @@ export default function FrotaPage() {
               <Button size="sm" variant="secondary" onClick={() => setDialog("abast")}>
                 <Plus className="h-4 w-4" />
                 Abastecer
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => setDialog("diario")}>
+                <Plus className="h-4 w-4" />
+                Diário
               </Button>
               <Button size="sm" variant="secondary" onClick={() => setDialog("multa")}>
                 <Plus className="h-4 w-4" />
@@ -290,6 +335,14 @@ export default function FrotaPage() {
         >
           <FileText className="h-4 w-4" />
           Taxas / IPVA ({taxas.length})
+        </Button>
+        <Button
+          size="sm"
+          variant={aba === "diarios" ? "primary" : "secondary"}
+          onClick={() => setAba("diarios")}
+        >
+          <ClipboardList className="h-4 w-4" />
+          Diário de bordo ({diarios.length})
         </Button>
       </div>
 
@@ -428,6 +481,42 @@ export default function FrotaPage() {
                   </div>
                   <Badge tone={t.status === "paga" || t.status === "isenta" ? "success" : "warning"}>
                     {t.status}
+                  </Badge>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        </DataState>
+      )}
+
+      {aba === "diarios" && (
+        <DataState
+          loading={diariosQ.isLoading}
+          error={diariosQ.error}
+          empty={diarios.length === 0}
+          emptyTitle="Nenhum diário de bordo registrado"
+        >
+          <ul className="grid gap-3">
+            {diarios.map((d) => (
+              <li key={d.id}>
+                <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
+                  <div>
+                    <div className="font-medium">
+                      {d.origem || "Origem"} → {d.destino || "Destino"}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      Saída: {new Date(d.saida_em).toLocaleString("pt-BR")}
+                      {d.chegada_em
+                        ? ` · Chegada: ${new Date(d.chegada_em).toLocaleString("pt-BR")}`
+                        : ""}
+                      {" · "}Medidor: {d.medidor_inicial}
+                      {d.medidor_final != null ? ` → ${d.medidor_final}` : ""}
+                    </div>
+                  </div>
+                  <Badge tone="neutral">
+                    {d.medidor_final != null
+                      ? `+${(d.medidor_final - d.medidor_inicial).toFixed(1)}`
+                      : "em curso"}
                   </Badge>
                 </Card>
               </li>
@@ -668,6 +757,56 @@ export default function FrotaPage() {
             <Input id="tx-val" name="valor" label="Valor (R$) *" type="number" step="0.01" required />
           </div>
           <Input id="tx-obs" name="observacao" label="Observação" />
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Salvar
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      <Dialog
+        open={dialog === "diario"}
+        onClose={() => setDialog(null)}
+        title="Registrar diário de bordo"
+      >
+        <form onSubmit={submitDiario} className="flex flex-col gap-3">
+          <Select
+            id="db-veic"
+            name="veiculo_id"
+            label="Veículo *"
+            options={veiculos.map((v) => ({
+              value: v.id,
+              label: `${v.codigo_frota} — ${v.marca_modelo}`,
+            }))}
+            required
+          />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input id="db-sai" name="saida_em" label="Saída *" type="datetime-local" required />
+            <Input id="db-che" name="chegada_em" label="Chegada" type="datetime-local" />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input
+              id="db-mi"
+              name="medidor_inicial"
+              label="Medidor inicial *"
+              type="number"
+              step="0.1"
+              required
+            />
+            <Input
+              id="db-mf"
+              name="medidor_final"
+              label="Medidor final"
+              type="number"
+              step="0.1"
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input id="db-ori" name="origem" label="Origem" />
+            <Input id="db-dst" name="destino" label="Destino" />
+          </div>
+          <Input id="db-obs" name="observacao" label="Observação / ocorrências" />
           <div className="flex justify-end">
             <Button type="submit" disabled={pending}>
               Salvar

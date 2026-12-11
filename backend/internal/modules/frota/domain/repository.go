@@ -24,4 +24,6 @@ type Repository interface {
 	ListMultas(ctx context.Context, db database.DBTX, veiculoID *uuid.UUID) ([]Multa, error)
 	CreateTaxa(ctx context.Context, db database.DBTX, t Taxa) (Taxa, error)
 	ListTaxas(ctx context.Context, db database.DBTX, veiculoID *uuid.UUID) ([]Taxa, error)
+	CreateDiario(ctx context.Context, db database.DBTX, d DiarioBordo) (DiarioBordo, error)
+	ListDiarios(ctx context.Context, db database.DBTX, veiculoID *uuid.UUID) ([]DiarioBordo, error)
 }

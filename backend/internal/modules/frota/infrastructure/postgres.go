@@ -211,3 +211,42 @@ func (r *Repository) ListTaxas(ctx context.Context, db database.DBTX, veiculoID 
 	}
 	return out, mapErr(rows.Err())
 }
+
+func (r *Repository) CreateDiario(ctx context.Context, db database.DBTX, d domain.DiarioBordo) (domain.DiarioBordo, error) {
+	err := db.QueryRow(ctx, `
+		INSERT INTO frota_diarios (veiculo_id, motorista_id, saida_em, chegada_em, medidor_inicial, medidor_final, origem, destino, observacao)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		RETURNING id, veiculo_id, motorista_id, saida_em, chegada_em, medidor_inicial, medidor_final, origem, destino, observacao, created_at`,
+		d.VeiculoID, d.MotoristaID, d.SaidaEm, d.ChegadaEm, d.MedidorInicial, d.MedidorFinal, d.Origem, d.Destino, d.Observacao,
+	).Scan(&d.ID, &d.VeiculoID, &d.MotoristaID, &d.SaidaEm, &d.ChegadaEm, &d.MedidorInicial, &d.MedidorFinal, &d.Origem, &d.Destino, &d.Observacao, &d.CreatedAt)
+	if err != nil {
+		return d, mapErr(err)
+	}
+	leitura := d.MedidorInicial
+	if d.MedidorFinal != nil && *d.MedidorFinal > leitura {
+		leitura = *d.MedidorFinal
+	}
+	_, err = db.Exec(ctx, `UPDATE frota_veiculos SET medidor_atual = GREATEST(medidor_atual, $2), updated_at = now() WHERE id = $1`, d.VeiculoID, leitura)
+	return d, mapErr(err)
+}
+
+func (r *Repository) ListDiarios(ctx context.Context, db database.DBTX, veiculoID *uuid.UUID) ([]domain.DiarioBordo, error) {
+	rows, err := db.Query(ctx, `
+		SELECT id, veiculo_id, motorista_id, saida_em, chegada_em, medidor_inicial, medidor_final, origem, destino, observacao, created_at
+		FROM frota_diarios
+		WHERE ($1::uuid IS NULL OR veiculo_id = $1)
+		ORDER BY saida_em DESC LIMIT 200`, veiculoID)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	defer rows.Close()
+	out := []domain.DiarioBordo{}
+	for rows.Next() {
+		var d domain.DiarioBordo
+		if err := rows.Scan(&d.ID, &d.VeiculoID, &d.MotoristaID, &d.SaidaEm, &d.ChegadaEm, &d.MedidorInicial, &d.MedidorFinal, &d.Origem, &d.Destino, &d.Observacao, &d.CreatedAt); err != nil {
+			return nil, mapErr(err)
+		}
+		out = append(out, d)
+	}
+	return out, mapErr(rows.Err())
+}

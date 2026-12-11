@@ -156,3 +156,21 @@ func (fr *faultRepo) ListTaxas(ctx context.Context, db database.DBTX, veiculoID 
 	defer fr.post(ctx, db)
 	return fr.inner.ListTaxas(ctx, db, veiculoID)
 }
+
+func (fr *faultRepo) CreateDiario(ctx context.Context, db database.DBTX, d domain.DiarioBordo) (domain.DiarioBordo, error) {
+	if err := fr.hook("CreateDiario"); err != nil {
+		var z0 domain.DiarioBordo
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.CreateDiario(ctx, db, d)
+}
+
+func (fr *faultRepo) ListDiarios(ctx context.Context, db database.DBTX, veiculoID *uuid.UUID) ([]domain.DiarioBordo, error) {
+	if err := fr.hook("ListDiarios"); err != nil {
+		var z0 []domain.DiarioBordo
+		return z0, err
+	}
+	defer fr.post(ctx, db)
+	return fr.inner.ListDiarios(ctx, db, veiculoID)
+}

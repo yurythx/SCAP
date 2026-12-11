@@ -76,3 +76,17 @@ type Taxa struct {
 	Observacao string    `json:"observacao,omitempty"`
 	CreatedAt  time.Time `json:"created_at"`
 }
+
+type DiarioBordo struct {
+	ID             uuid.UUID  `json:"id"`
+	VeiculoID      uuid.UUID  `json:"veiculo_id"`
+	MotoristaID    *uuid.UUID `json:"motorista_id,omitempty"`
+	SaidaEm        time.Time  `json:"saida_em"`
+	ChegadaEm      *time.Time `json:"chegada_em,omitempty"`
+	MedidorInicial float64    `json:"medidor_inicial"`
+	MedidorFinal   *float64   `json:"medidor_final,omitempty"`
+	Origem         string     `json:"origem,omitempty"`
+	Destino        string     `json:"destino,omitempty"`
+	Observacao     string     `json:"observacao,omitempty"`
+	CreatedAt      time.Time  `json:"created_at"`
+}

@@ -37,6 +37,8 @@ func TestFalhasDoBanco(t *testing.T) {
 		_, erros["ListMultas"] = r.ListMultas(ctx, db, &id)
 		_, erros["CreateTaxa"] = r.CreateTaxa(ctx, db, domain.Taxa{})
 		_, erros["ListTaxas"] = r.ListTaxas(ctx, db, &id)
+		_, erros["CreateDiario"] = r.CreateDiario(ctx, db, domain.DiarioBordo{})
+		_, erros["ListDiarios"] = r.ListDiarios(ctx, db, &id)
 		for op, err := range erros {
 			if err == nil {
 				t.Errorf("%s/%s: erro engolido", nome, op)
@@ -45,6 +47,9 @@ func TestFalhasDoBanco(t *testing.T) {
 	}
 	if _, err := r.CreateAbastecimento(ctx, &dbtest.Seq{Row: linhaOK{}}, domain.Abastecimento{DataHora: time.Now()}); err == nil {
 		t.Error("falha ao atualizar o medidor foi engolida")
+	}
+	if _, err := r.CreateDiario(ctx, &dbtest.Seq{Row: linhaOK{}}, domain.DiarioBordo{SaidaEm: time.Now()}); err == nil {
+		t.Error("falha ao atualizar o medidor no diário foi engolida")
 	}
 }
 

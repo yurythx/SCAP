@@ -214,3 +214,26 @@ func (s *Service) RegistrarTaxa(ctx context.Context, t domain.Taxa) (domain.Taxa
 	})
 	return out, err
 }
+
+func (s *Service) ListDiarios(ctx context.Context, veiculoID *uuid.UUID) ([]domain.DiarioBordo, error) {
+	return s.repo.ListDiarios(ctx, s.pool, veiculoID)
+}
+
+func (s *Service) RegistrarDiario(ctx context.Context, d domain.DiarioBordo) (domain.DiarioBordo, error) {
+	if d.MedidorInicial < 0 || (d.MedidorFinal != nil && *d.MedidorFinal < d.MedidorInicial) {
+		return domain.DiarioBordo{}, domain.ErrInvalid
+	}
+	if d.ChegadaEm != nil && d.ChegadaEm.Before(d.SaidaEm) {
+		return domain.DiarioBordo{}, domain.ErrInvalid
+	}
+	var out domain.DiarioBordo
+	err := database.WithTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		out, err = s.repo.CreateDiario(ctx, tx, d)
+		if err != nil {
+			return err
+		}
+		return audit.NewWriter(tx).Record(ctx, audit.Meta(ctx, "frota.diario.registrado", "frota_diario", out.ID.String(), nil, map[string]any{"veiculo_id": out.VeiculoID.String(), "medidor_inicial": out.MedidorInicial}))
+	})
+	return out, err
+}
