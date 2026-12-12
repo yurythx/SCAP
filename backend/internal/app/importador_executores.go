@@ -323,6 +323,10 @@ func executoresImportador() map[string]importador.Executor {
 		"frota_abastecimentos": importarAbastecimento,
 		"frota_multas":         importarMultaFrota,
 		"frota_taxas":          importarTaxaFrota,
+		"frota_diarios":        importarDiarioBordo,
+		"sesmt_asos":           importarASOSesmt,
+		"sesmt_treinamentos":   importarTreinamentoSesmt,
+		"sesmt_riscos":         importarRiscoAmbienteSesmt,
 		"oficina_pneus":        importarPneu,
 	}
 }
@@ -1386,6 +1390,222 @@ func importarTaxaFrota(ctx context.Context, tx pgx.Tx, _ string, m map[string]an
 	err = tx.QueryRow(ctx, `INSERT INTO public.frota_taxas (veiculo_id, tipo, exercicio, vencimento, valor, status, observacao)
 		VALUES ($1, $2, $3, $4::date, $5, $6, $7) RETURNING id`,
 		veiculoID, tipo, ex, venc, valor, status, strField(m, "observacao")).Scan(&id)
+	return id.String(), err
+}
+
+// importarDiarioBordo carrega um diário de bordo histórico (saída/chegada,
+// medidor inicial/final e trajeto) do módulo Frota. O veículo é resolvido por
+// placa ou código de frota e o motorista, quando informado, pelo CPF da pessoa
+// vinculada. Dados inconsistentes no sistema de origem (chegada antes da saída
+// ou medidor final menor que o inicial) entram sem o campo conflitante, em vez
+// de barrar a linha, preservando o histórico dentro dos CHECK da tabela.
+// Idempotente por (veiculo_id, saida_em, medidor_inicial).
+func importarDiarioBordo(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (string, error) {
+	veiculoID, err := resolverVeiculoImportacao(ctx, tx, m)
+	if err != nil {
+		return "", err
+	}
+	saida, err := parseDataHoraImportacao(strField(m, "saida_em"))
+	if err != nil {
+		return "", fmt.Errorf("%w: diário exige saida_em válida", importador.ErrInvalido)
+	}
+	medIni := numField(m, -1, "medidor_inicial")
+	if medIni < 0 {
+		return "", fmt.Errorf("%w: diário exige medidor_inicial >= 0", importador.ErrInvalido)
+	}
+	var chegada any
+	if s := strField(m, "chegada_em"); s != "" {
+		if c, errc := parseDataHoraImportacao(s); errc == nil && !c.Before(saida) {
+			chegada = c
+		}
+	}
+	var medFim any
+	if f := numField(m, 0, "medidor_final"); f > 0 && f >= medIni {
+		medFim = f
+	}
+	var motoristaID any
+	if cpf := strField(m, "cpf_motorista"); cpf != "" {
+		var mid uuid.UUID
+		if err := tx.QueryRow(ctx, `SELECT fm.id FROM public.frota_motoristas fm
+			JOIN public.pessoas p ON p.id = fm.pessoa_id WHERE p.documento = $1 LIMIT 1`, cpf).Scan(&mid); err == nil {
+			motoristaID = mid
+		}
+	}
+	var existingID uuid.UUID
+	if err := tx.QueryRow(ctx, `SELECT id FROM public.frota_diarios
+		WHERE veiculo_id = $1 AND saida_em = $2 AND medidor_inicial = $3 LIMIT 1`,
+		veiculoID, saida, medIni).Scan(&existingID); err == nil {
+		return existingID.String(), nil
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return "", err
+	}
+	var id uuid.UUID
+	if err := tx.QueryRow(ctx, `
+		INSERT INTO public.frota_diarios (veiculo_id, motorista_id, saida_em, chegada_em, medidor_inicial, medidor_final, origem, destino, observacao)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+		veiculoID, motoristaID, saida, chegada, medIni, medFim,
+		strField(m, "origem"), strField(m, "destino"), strField(m, "observacao")).Scan(&id); err != nil {
+		return "", err
+	}
+	if medFim != nil {
+		if _, err := tx.Exec(ctx, `UPDATE public.frota_veiculos SET medidor_atual = GREATEST(medidor_atual, $2), updated_at = now() WHERE id = $1`, veiculoID, medFim); err != nil {
+			return "", err
+		}
+	}
+	return id.String(), nil
+}
+
+// vinculoPorCPFImportacao resolve o vínculo de RH pelo CPF da pessoa,
+// preferindo o vínculo ativo mais recente. As cargas do SESMT referenciam o
+// colaborador apenas pelo CPF (o sistema de origem não guarda a matrícula).
+func vinculoPorCPFImportacao(ctx context.Context, tx pgx.Tx, cpf string) (uuid.UUID, error) {
+	cpf = importador.ApenasDigitos(cpf)
+	if len(cpf) != 11 {
+		return uuid.Nil, fmt.Errorf("%w: CPF inválido para resolução de vínculo", importador.ErrInvalido)
+	}
+	var id uuid.UUID
+	if err := tx.QueryRow(ctx, `SELECT v.id FROM public.rh_vinculos v
+		JOIN public.pessoas p ON p.id = v.pessoa_id
+		WHERE p.documento = $1
+		ORDER BY (v.situacao = 'ativo') DESC, v.data_admissao DESC, v.id
+		LIMIT 1`, cpf).Scan(&id); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return uuid.Nil, fmt.Errorf("%w: vínculo não encontrado para o CPF informado", importador.ErrInvalido)
+		}
+		return uuid.Nil, err
+	}
+	return id, nil
+}
+
+// importarASOSesmt carrega um ASO/exame ocupacional histórico. O colaborador é
+// resolvido pelo CPF; tipo e resultado já chegam no vocabulário do SCAP (o
+// de-para dos códigos do sistema de origem é feito na geração do lote).
+// Idempotente por (vinculo_id, tipo, data_exame).
+func importarASOSesmt(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (string, error) {
+	vincID, err := vinculoPorCPFImportacao(ctx, tx, strField(m, "cpf"))
+	if err != nil {
+		return "", err
+	}
+	tipo := strField(m, "tipo")
+	switch tipo {
+	case "admissional", "periodico", "retorno_trabalho", "mudanca_risco", "demissional":
+	default:
+		return "", fmt.Errorf("%w: tipo de ASO inválido %q", importador.ErrInvalido, tipo)
+	}
+	resultado := strField(m, "resultado")
+	switch resultado {
+	case "apto", "inapto", "apto_com_restricao":
+	default:
+		return "", fmt.Errorf("%w: resultado de ASO inválido %q", importador.ErrInvalido, resultado)
+	}
+	data := strField(m, "data_exame")
+	if len(data) < 10 {
+		return "", fmt.Errorf("%w: ASO exige data_exame", importador.ErrInvalido)
+	}
+	data = data[:10]
+	if _, err := time.Parse(time.DateOnly, data); err != nil {
+		return "", fmt.Errorf("%w: data_exame inválida", importador.ErrInvalido)
+	}
+	var validade any
+	if v := strField(m, "validade"); len(v) >= 10 {
+		if _, err := time.Parse(time.DateOnly, v[:10]); err != nil {
+			return "", fmt.Errorf("%w: validade inválida", importador.ErrInvalido)
+		}
+		validade = v[:10]
+	}
+	var id uuid.UUID
+	err = tx.QueryRow(ctx, `
+		INSERT INTO public.sesmt_asos (vinculo_id, tipo, data_exame, validade, resultado, medico_crm, observacao)
+		SELECT $1, $2, $3::date, $4::date, $5, $6, $7
+		WHERE NOT EXISTS (SELECT 1 FROM public.sesmt_asos WHERE vinculo_id = $1 AND tipo = $2 AND data_exame = $3::date)
+		RETURNING id`, vincID, tipo, data, validade, resultado, strField(m, "medico_crm"), strField(m, "observacao")).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		if e := tx.QueryRow(ctx, `SELECT id FROM public.sesmt_asos WHERE vinculo_id = $1 AND tipo = $2 AND data_exame = $3::date`,
+			vincID, tipo, data).Scan(&id); e != nil {
+			return "", e
+		}
+		return id.String(), nil
+	}
+	return id.String(), err
+}
+
+// importarTreinamentoSesmt carrega um treinamento/capacitação de NR histórico.
+// A validade não é migrada quando o sistema de origem só guarda o período de
+// realização. Idempotente por (vinculo_id, titulo, data_realizacao).
+func importarTreinamentoSesmt(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (string, error) {
+	vincID, err := vinculoPorCPFImportacao(ctx, tx, strField(m, "cpf"))
+	if err != nil {
+		return "", err
+	}
+	titulo := strField(m, "titulo")
+	carga := int(numField(m, 0, "carga_horaria"))
+	data := strField(m, "data_realizacao")
+	if titulo == "" || carga <= 0 || len(data) < 10 {
+		return "", fmt.Errorf("%w: treinamento exige titulo, carga_horaria > 0 e data_realizacao", importador.ErrInvalido)
+	}
+	data = data[:10]
+	if _, err := time.Parse(time.DateOnly, data); err != nil {
+		return "", fmt.Errorf("%w: data_realizacao inválida", importador.ErrInvalido)
+	}
+	var validade any
+	if v := strField(m, "validade"); len(v) >= 10 {
+		if _, err := time.Parse(time.DateOnly, v[:10]); err != nil {
+			return "", fmt.Errorf("%w: validade inválida", importador.ErrInvalido)
+		}
+		if v[:10] < data {
+			return "", fmt.Errorf("%w: validade anterior à realização", importador.ErrInvalido)
+		}
+		validade = v[:10]
+	}
+	var id uuid.UUID
+	err = tx.QueryRow(ctx, `
+		INSERT INTO public.sesmt_treinamentos (vinculo_id, nr_codigo, titulo, carga_horaria, data_realizacao, validade, ministrante, certificado_numero)
+		SELECT $1, $2, $3, $4, $5::date, $6::date, $7, $8
+		WHERE NOT EXISTS (SELECT 1 FROM public.sesmt_treinamentos WHERE vinculo_id = $1 AND titulo = $3 AND data_realizacao = $5::date)
+		RETURNING id`, vincID, strField(m, "nr_codigo"), titulo, carga, data, validade, strField(m, "ministrante"), strField(m, "certificado_numero")).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		if e := tx.QueryRow(ctx, `SELECT id FROM public.sesmt_treinamentos WHERE vinculo_id = $1 AND titulo = $2 AND data_realizacao = $3::date`,
+			vincID, titulo, data).Scan(&id); e != nil {
+			return "", e
+		}
+		return id.String(), nil
+	}
+	return id.String(), err
+}
+
+// importarRiscoAmbienteSesmt carrega um agente de risco ambiental (catálogo de
+// condições ambientais do PGR/eSocial). Idempotente por (agente_codigo, vigencia_inicio).
+func importarRiscoAmbienteSesmt(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (string, error) {
+	codigo := strField(m, "agente_codigo")
+	desc := strField(m, "agente_descricao")
+	inicio := strField(m, "vigencia_inicio")
+	if codigo == "" || desc == "" || len(inicio) < 10 {
+		return "", fmt.Errorf("%w: risco ambiental exige agente_codigo, agente_descricao e vigencia_inicio", importador.ErrInvalido)
+	}
+	inicio = inicio[:10]
+	if _, err := time.Parse(time.DateOnly, inicio); err != nil {
+		return "", fmt.Errorf("%w: vigencia_inicio inválida", importador.ErrInvalido)
+	}
+	var fim any
+	if v := strField(m, "vigencia_fim"); len(v) >= 10 {
+		if _, err := time.Parse(time.DateOnly, v[:10]); err != nil {
+			return "", fmt.Errorf("%w: vigencia_fim inválida", importador.ErrInvalido)
+		}
+		fim = v[:10]
+	}
+	var id uuid.UUID
+	err := tx.QueryRow(ctx, `
+		INSERT INTO public.sesmt_ambientes_riscos (agente_codigo, agente_descricao, intensidade, epi_eficaz, epc_eficaz, vigencia_inicio, vigencia_fim)
+		SELECT $1, $2, $3, $4, $5, $6::date, $7::date
+		WHERE NOT EXISTS (SELECT 1 FROM public.sesmt_ambientes_riscos WHERE agente_codigo = $1 AND vigencia_inicio = $6::date)
+		RETURNING id`, codigo, desc, strField(m, "intensidade"), boolField(m, "epi_eficaz"), boolField(m, "epc_eficaz"), inicio, fim).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		if e := tx.QueryRow(ctx, `SELECT id FROM public.sesmt_ambientes_riscos WHERE agente_codigo = $1 AND vigencia_inicio = $2::date`,
+			codigo, inicio).Scan(&id); e != nil {
+			return "", e
+		}
+		return id.String(), nil
+	}
 	return id.String(), err
 }
 
