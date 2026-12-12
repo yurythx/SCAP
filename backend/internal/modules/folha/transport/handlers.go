@@ -67,7 +67,7 @@ type CompetenciaRequest struct {
 	EntidadeID uuid.UUID `json:"entidade_id" validate:"required"`
 	Ano        int       `json:"ano" validate:"required,min=2000,max=2100"`
 	Mes        int       `json:"mes" validate:"required,min=1,max=13"`
-	Tipo       string    `json:"tipo" validate:"omitempty,oneof=mensal complementar decimo_terceiro rescisao"`
+	Tipo       string    `json:"tipo" validate:"omitempty,oneof=mensal complementar decimo_terceiro rescisao ferias"`
 }
 
 type LancamentoManualRequest struct {

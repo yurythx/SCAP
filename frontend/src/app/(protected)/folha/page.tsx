@@ -21,6 +21,7 @@ import type { OrgTree } from "@/lib/plataforma/types";
 // 13º: mês 1 a 11 é a 1ª parcela (adiantamento); 12 ou 13, a parcela final.
 function rotuloTipo(c: { tipo: string; mes: number }): string {
   if (c.tipo === "decimo_terceiro") return c.mes <= 11 ? "13º — 1ª parcela" : "13º — parcela final";
+  if (c.tipo === "ferias") return "Férias";
   return c.tipo;
 }
 

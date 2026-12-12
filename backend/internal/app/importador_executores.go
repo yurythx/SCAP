@@ -312,6 +312,10 @@ func executoresImportador() map[string]importador.Executor {
 		},
 		"rh_dependentes":       importarDependente,
 		"rh_afastamentos":      importarAfastamento,
+		"folha_rubricas":       importarRubricaFolha,
+		"folha_competencias":   importarCompetenciaFolha,
+		"folha_contracheques":  importarContrachequeFolha,
+		"folha_itens":          importarItemFolha,
 		"oficina_os":           importarOS,
 		"almox_movimentacoes":  importarMovimentacao,
 		"fin_contas_bancarias": importarContaBancaria,
@@ -436,6 +440,177 @@ func importarAfastamento(ctx context.Context, tx pgx.Tx, _ string, m map[string]
 	if errors.Is(err, pgx.ErrNoRows) {
 		if e := tx.QueryRow(ctx, `SELECT id FROM public.rh_afastamentos WHERE vinculo_id = $1 AND tipo = $2 AND inicio = $3::date`,
 			vincID, a.Tipo, a.Inicio).Scan(&id); e != nil {
+			return "", e
+		}
+		return id.String(), nil
+	}
+	return id.String(), err
+}
+
+// importarRubricaFolha carrega uma rubrica (evento) de folha vinda do sistema
+// legado. Idempotente por (cliente_id, codigo): recarregar atualiza os campos.
+func importarRubricaFolha(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (string, error) {
+	codigo := strField(m, "codigo")
+	nome := strField(m, "nome")
+	natureza := strField(m, "natureza")
+	if codigo == "" || nome == "" {
+		return "", fmt.Errorf("%w: rubrica de folha exige codigo e nome", importador.ErrInvalido)
+	}
+	switch natureza {
+	case "provento", "desconto", "informativo":
+	default:
+		return "", fmt.Errorf("%w: natureza de rubrica inválida %q", importador.ErrInvalido, natureza)
+	}
+	var id uuid.UUID
+	err := tx.QueryRow(ctx, `
+		INSERT INTO public.folha_rubricas (codigo, nome, natureza, codigo_esocial, incide_inss, incide_irrf, incide_fgts, automatica)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		ON CONFLICT (cliente_id, codigo) DO UPDATE SET
+			nome = EXCLUDED.nome, natureza = EXCLUDED.natureza, codigo_esocial = EXCLUDED.codigo_esocial,
+			incide_inss = EXCLUDED.incide_inss, incide_irrf = EXCLUDED.incide_irrf, incide_fgts = EXCLUDED.incide_fgts,
+			automatica = EXCLUDED.automatica, updated_at = now()
+		RETURNING id`,
+		codigo, nome, natureza, strField(m, "codigo_esocial"),
+		boolField(m, "incide_inss"), boolField(m, "incide_irrf"), boolField(m, "incide_fgts"), boolField(m, "automatica")).Scan(&id)
+	if err != nil {
+		return "", err
+	}
+	return id.String(), nil
+}
+
+// tipoCompetenciaValido informa se o tipo é aceito pelo SCAP (inclui 'ferias',
+// que o Domínio mantém como processo próprio — ver migração 000118).
+func tipoCompetenciaValido(t string) bool {
+	switch t {
+	case "mensal", "complementar", "decimo_terceiro", "rescisao", "ferias":
+		return true
+	}
+	return false
+}
+
+// importarCompetenciaFolha carrega uma competência de folha histórica como
+// 'fechada'. Idempotente por (cliente_id, entidade_id, ano, mes, tipo).
+func importarCompetenciaFolha(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (string, error) {
+	entID, err := uuid.Parse(strField(m, "entidade_id"))
+	ano := int(numField(m, 0, "ano"))
+	mes := int(numField(m, 0, "mes"))
+	tipo := strField(m, "tipo")
+	if err != nil || ano < 2000 || mes < 1 || mes > 13 {
+		return "", fmt.Errorf("%w: competência exige entidade_id, ano e mes válidos", importador.ErrInvalido)
+	}
+	if !tipoCompetenciaValido(tipo) {
+		return "", fmt.Errorf("%w: tipo de competência inválido %q", importador.ErrInvalido, tipo)
+	}
+	var id uuid.UUID
+	err = tx.QueryRow(ctx, `
+		INSERT INTO public.folha_competencias
+			(entidade_id, ano, mes, tipo, status, total_bruto, total_descontos, total_liquido, total_fgts, total_inss_patronal, total_rpps_patronal, fechada_em, fechada_por)
+		VALUES ($1, $2, $3, $4, 'fechada', $5, $6, $7, $8, $9, $10, now(), 'migracao')
+		ON CONFLICT (cliente_id, entidade_id, ano, mes, tipo) DO UPDATE SET
+			total_bruto = EXCLUDED.total_bruto, total_descontos = EXCLUDED.total_descontos,
+			total_liquido = EXCLUDED.total_liquido, total_fgts = EXCLUDED.total_fgts,
+			total_inss_patronal = EXCLUDED.total_inss_patronal, total_rpps_patronal = EXCLUDED.total_rpps_patronal,
+			status = 'fechada', updated_at = now()
+		RETURNING id`,
+		entID, ano, mes, tipo,
+		numField(m, 0, "total_bruto"), numField(m, 0, "total_descontos"), numField(m, 0, "total_liquido"),
+		numField(m, 0, "total_fgts"), numField(m, 0, "total_inss_patronal"), numField(m, 0, "total_rpps_patronal")).Scan(&id)
+	if err != nil {
+		return "", err
+	}
+	return id.String(), nil
+}
+
+// resolverVinculoCompetencia resolve a competência (por entidade/ano/mes/tipo)
+// e o vínculo (por entidade/matrícula), erros compartilhados por contracheque e item.
+func resolverCompetenciaFolha(ctx context.Context, tx pgx.Tx, entID uuid.UUID, ano, mes int, tipo string) (uuid.UUID, error) {
+	var compID uuid.UUID
+	if err := tx.QueryRow(ctx, `SELECT id FROM public.folha_competencias WHERE entidade_id = $1 AND ano = $2 AND mes = $3 AND tipo = $4`,
+		entID, ano, mes, tipo).Scan(&compID); err != nil {
+		return uuid.Nil, fmt.Errorf("%w: competência não encontrada (%02d/%d %s)", importador.ErrInvalido, mes, ano, tipo)
+	}
+	return compID, nil
+}
+
+// importarContrachequeFolha carrega o contracheque de um vínculo numa
+// competência. Idempotente por (competencia_id, vinculo_id).
+func importarContrachequeFolha(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (string, error) {
+	entID, err := uuid.Parse(strField(m, "entidade_id"))
+	ano := int(numField(m, 0, "ano"))
+	mes := int(numField(m, 0, "mes"))
+	tipo := strField(m, "tipo")
+	mat := strField(m, "matricula")
+	if err != nil || ano < 2000 || mes < 1 || mat == "" || !tipoCompetenciaValido(tipo) {
+		return "", fmt.Errorf("%w: contracheque exige entidade_id, ano, mes, tipo e matricula", importador.ErrInvalido)
+	}
+	compID, err := resolverCompetenciaFolha(ctx, tx, entID, ano, mes, tipo)
+	if err != nil {
+		return "", err
+	}
+	var vincID, pessoaID uuid.UUID
+	var regTrab, regPrev string
+	if err := tx.QueryRow(ctx, `SELECT id, pessoa_id, regime_trabalho, regime_previdencia FROM public.rh_vinculos WHERE entidade_id = $1 AND matricula = $2`,
+		entID, mat).Scan(&vincID, &pessoaID, &regTrab, &regPrev); err != nil {
+		return "", fmt.Errorf("%w: vínculo não encontrado para matrícula %s", importador.ErrInvalido, mat)
+	}
+	var id uuid.UUID
+	err = tx.QueryRow(ctx, `
+		INSERT INTO public.folha_contracheques
+			(competencia_id, vinculo_id, pessoa_id, regime_trabalho, regime_previdencia, salario_base, total_proventos, total_descontos, valor_liquido, base_inss, valor_inss, base_irrf, valor_irrf, base_fgts, valor_fgts, valor_inss_patronal, valor_rpps_patronal)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+		ON CONFLICT (competencia_id, vinculo_id) DO UPDATE SET
+			salario_base = EXCLUDED.salario_base, total_proventos = EXCLUDED.total_proventos, total_descontos = EXCLUDED.total_descontos,
+			valor_liquido = EXCLUDED.valor_liquido, base_inss = EXCLUDED.base_inss, valor_inss = EXCLUDED.valor_inss,
+			base_irrf = EXCLUDED.base_irrf, valor_irrf = EXCLUDED.valor_irrf, base_fgts = EXCLUDED.base_fgts, valor_fgts = EXCLUDED.valor_fgts,
+			valor_inss_patronal = EXCLUDED.valor_inss_patronal, valor_rpps_patronal = EXCLUDED.valor_rpps_patronal, updated_at = now()
+		RETURNING id`,
+		compID, vincID, pessoaID, regTrab, regPrev,
+		numField(m, 0, "salario_base"), numField(m, 0, "total_proventos"), numField(m, 0, "total_descontos"), numField(m, 0, "valor_liquido"),
+		numField(m, 0, "base_inss"), numField(m, 0, "valor_inss"), numField(m, 0, "base_irrf"), numField(m, 0, "valor_irrf"),
+		numField(m, 0, "base_fgts"), numField(m, 0, "valor_fgts"), numField(m, 0, "valor_inss_patronal"), numField(m, 0, "valor_rpps_patronal")).Scan(&id)
+	if err != nil {
+		return "", err
+	}
+	return id.String(), nil
+}
+
+// importarItemFolha carrega um item (rubrica lançada) de um contracheque.
+// Idempotente por (contracheque_id, rubrica_id); origem fixa 'importacao'.
+func importarItemFolha(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (string, error) {
+	entID, err := uuid.Parse(strField(m, "entidade_id"))
+	ano := int(numField(m, 0, "ano"))
+	mes := int(numField(m, 0, "mes"))
+	tipo := strField(m, "tipo")
+	mat := strField(m, "matricula")
+	rubCod := strField(m, "rubrica_codigo")
+	if err != nil || ano < 2000 || mes < 1 || mat == "" || rubCod == "" || !tipoCompetenciaValido(tipo) {
+		return "", fmt.Errorf("%w: item de folha exige entidade_id, ano, mes, tipo, matricula e rubrica_codigo", importador.ErrInvalido)
+	}
+	var ccID uuid.UUID
+	if err := tx.QueryRow(ctx, `
+		SELECT cc.id FROM public.folha_contracheques cc
+		JOIN public.folha_competencias co ON co.id = cc.competencia_id
+		JOIN public.rh_vinculos v ON v.id = cc.vinculo_id
+		WHERE co.entidade_id = $1 AND co.ano = $2 AND co.mes = $3 AND co.tipo = $4 AND v.matricula = $5`,
+		entID, ano, mes, tipo, mat).Scan(&ccID); err != nil {
+		return "", fmt.Errorf("%w: contracheque não encontrado (%s %02d/%d %s)", importador.ErrInvalido, mat, mes, ano, tipo)
+	}
+	var rubID uuid.UUID
+	if err := tx.QueryRow(ctx, `SELECT id FROM public.folha_rubricas WHERE codigo = $1`, rubCod).Scan(&rubID); err != nil {
+		return "", fmt.Errorf("%w: rubrica não encontrada (%s)", importador.ErrInvalido, rubCod)
+	}
+	valor := numField(m, 0, "valor")
+	if valor < 0 {
+		valor = -valor
+	}
+	var id uuid.UUID
+	err = tx.QueryRow(ctx, `
+		INSERT INTO public.folha_itens (contracheque_id, rubrica_id, referencia, valor, origem)
+		SELECT $1, $2, $3, $4, 'importacao'
+		WHERE NOT EXISTS (SELECT 1 FROM public.folha_itens WHERE contracheque_id = $1 AND rubrica_id = $2)
+		RETURNING id`, ccID, rubID, numField(m, 0, "referencia"), valor).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		if e := tx.QueryRow(ctx, `SELECT id FROM public.folha_itens WHERE contracheque_id = $1 AND rubrica_id = $2`, ccID, rubID).Scan(&id); e != nil {
 			return "", e
 		}
 		return id.String(), nil

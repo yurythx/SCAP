@@ -28,8 +28,8 @@ import (
 )
 
 type arquivoLote struct {
-	Origem          string                `json:"origem"`
-	EntidadeDestino string                `json:"entidade_destino"`
+	Origem          string                 `json:"origem"`
+	EntidadeDestino string                 `json:"entidade_destino"`
 	Itens           []importador.ItemBruto `json:"itens"`
 }
 

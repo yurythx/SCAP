@@ -6871,6 +6871,7 @@ components:
                         - complementar
                         - decimo_terceiro
                         - rescisao
+                        - ferias
                     type: string
             required:
                 - ano

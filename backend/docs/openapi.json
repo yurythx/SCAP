@@ -9428,7 +9428,8 @@
               "mensal",
               "complementar",
               "decimo_terceiro",
-              "rescisao"
+              "rescisao",
+              "ferias"
             ],
             "type": "string"
           }
