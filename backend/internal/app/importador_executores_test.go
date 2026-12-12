@@ -19,6 +19,9 @@ func TestExecutoresImportador(t *testing.T) {
 	ctx := context.Background()
 	registrarExecutoresImportador(nil) // guarda de store nulo
 	ex := executoresImportador()
+	if exportado := ExecutoresImportador(); len(exportado) != len(ex) {
+		t.Fatalf("ExecutoresImportador() devolveu %d executores, esperava %d", len(exportado), len(ex))
+	}
 
 	ent := dbtest.Entidade(t, pool).String()
 	vinc := dbtest.Vinculo(t, pool)

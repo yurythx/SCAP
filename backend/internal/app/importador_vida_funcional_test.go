@@ -234,3 +234,97 @@ func TestComplementoVinculoDesligamentoFuturo(t *testing.T) {
 		t.Fatalf("situação explícita deve valer: %+v %v", c, err)
 	}
 }
+
+func TestImportadorAfastamento(t *testing.T) {
+	pool := dbtest.Pool(t)
+	ctx := context.Background()
+	ex := executoresImportador()
+
+	vinc := dbtest.Vinculo(t, pool)
+	var mat string
+	if err := pool.QueryRow(ctx, `SELECT matricula FROM rh_vinculos WHERE id = $1`, vinc.ID).Scan(&mat); err != nil {
+		t.Fatal(err)
+	}
+	ent := vinc.EntidadeID.String()
+
+	emTx := func(t *testing.T, f func(tx pgx.Tx)) {
+		t.Helper()
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = tx.Rollback(ctx) }()
+		f(tx)
+	}
+
+	t.Run("carrega e é idempotente", func(t *testing.T) {
+		emTx(t, func(tx pgx.Tx) {
+			dados := map[string]any{"entidade_id": ent, "matricula": mat, "tipo": "licenca_medica",
+				"inicio": "2023-05-10", "fim": "2023-06-20", "observacao": "CID X"}
+			id1, err := ex["rh_afastamentos"](ctx, tx, "rh_afastamentos", dados)
+			if err != nil {
+				t.Fatalf("efetivar: %v", err)
+			}
+			var status, obs string
+			if err := tx.QueryRow(ctx, `SELECT status, observacao FROM rh_afastamentos WHERE id = $1`, id1).Scan(&status, &obs); err != nil {
+				t.Fatal(err)
+			}
+			if status != "aprovado" || obs != "CID X" {
+				t.Fatalf("esperado aprovado/CID X, veio %s/%s", status, obs)
+			}
+			id2, err := ex["rh_afastamentos"](ctx, tx, "rh_afastamentos", dados)
+			if err != nil || id2 != id1 {
+				t.Fatalf("idempotência falhou: %s vs %s (%v)", id1, id2, err)
+			}
+			var n int
+			if err := tx.QueryRow(ctx, `SELECT count(*) FROM rh_afastamentos WHERE vinculo_id = $1`, vinc.ID).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			if n != 1 {
+				t.Fatalf("esperado 1 afastamento, veio %d", n)
+			}
+			// férias sem fim: usa o início como fim
+			if _, err := ex["rh_afastamentos"](ctx, tx, "rh_afastamentos", map[string]any{
+				"entidade_id": ent, "matricula": mat, "tipo": "ferias", "inicio": "2024-01-02"}); err != nil {
+				t.Fatalf("férias sem fim: %v", err)
+			}
+		})
+	})
+
+	t.Run("erros de validação", func(t *testing.T) {
+		emTx(t, func(tx pgx.Tx) {
+			casos := []map[string]any{
+				{"matricula": mat, "tipo": "ferias", "inicio": "2023-01-01"},                                          // sem entidade_id
+				{"entidade_id": ent, "tipo": "ferias", "inicio": "2023-01-01"},                                        // sem matrícula
+				{"entidade_id": ent, "matricula": mat, "tipo": "ferias"},                                              // sem início
+				{"entidade_id": ent, "matricula": "NAO-EXISTE-999", "tipo": "ferias", "inicio": "2023-01-01"},         // vínculo inexistente
+				{"entidade_id": ent, "matricula": mat, "tipo": "coisa_errada", "inicio": "2023-01-01"},                // tipo inválido
+				{"entidade_id": ent, "matricula": mat, "tipo": "ferias", "inicio": "2023-05-01", "fim": "2023-04-01"}, // fim antes do início
+			}
+			for i, c := range casos {
+				if _, err := ex["rh_afastamentos"](ctx, tx, "rh_afastamentos", c); !errors.Is(err, importador.ErrInvalido) {
+					t.Fatalf("caso %d: esperado ErrInvalido, veio %v", i, err)
+				}
+			}
+		})
+	})
+
+	t.Run("falhas de banco propagadas", func(t *testing.T) {
+		dados := map[string]any{"entidade_id": ent, "matricula": mat, "tipo": "outro", "inicio": "2022-02-02", "fim": "2022-03-03"}
+		emTx(t, func(tx pgx.Tx) {
+			// falha na inserção (após o vínculo ser encontrado)
+			if _, err := ex["rh_afastamentos"](ctx, txFalha{Tx: tx, alvo: "INSERT INTO public.rh_afastamentos"}, "rh_afastamentos", dados); !errors.Is(err, errInjetado) {
+				t.Fatalf("inserção: falha não propagada: %v", err)
+			}
+		})
+		emTx(t, func(tx pgx.Tx) {
+			// cria de verdade e, na 2ª vez, falha a releitura idempotente
+			if _, err := ex["rh_afastamentos"](ctx, tx, "rh_afastamentos", dados); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := ex["rh_afastamentos"](ctx, txFalha{Tx: tx, alvo: "SELECT id FROM public.rh_afastamentos"}, "rh_afastamentos", dados); !errors.Is(err, errInjetado) {
+				t.Fatalf("releitura idempotente: falha não propagada: %v", err)
+			}
+		})
+	})
+}

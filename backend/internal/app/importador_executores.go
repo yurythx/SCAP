@@ -311,6 +311,7 @@ func executoresImportador() map[string]importador.Executor {
 			return id.String(), err
 		},
 		"rh_dependentes":       importarDependente,
+		"rh_afastamentos":      importarAfastamento,
 		"oficina_os":           importarOS,
 		"almox_movimentacoes":  importarMovimentacao,
 		"fin_contas_bancarias": importarContaBancaria,
@@ -392,6 +393,53 @@ func importarDependente(ctx context.Context, tx pgx.Tx, _ string, m map[string]a
 			fim = EXCLUDED.fim,
 			updated_at = now()
 		RETURNING id`, d.ServidorPessoaID, d.DependentePessoaID, d.Parentesco, d.DeduzIRRF, d.Universitario, d.Incapaz, d.Inicio, d.Fim).Scan(&id)
+	return id.String(), err
+}
+
+// importarAfastamento carrega um afastamento/férias histórico, ligando-o ao
+// vínculo pela matrícula dentro da entidade. O tipo chega já no vocabulário
+// do SCAP (o de-para dos códigos de origem é do ETL) e passa pelas mesmas
+// regras do cadastro manual (rhdomain.ValidarAfastamento). Históricos entram
+// como 'aprovado'. Idempotente por (vínculo, tipo, início).
+func importarAfastamento(ctx context.Context, tx pgx.Tx, _ string, m map[string]any) (string, error) {
+	entID, err := uuid.Parse(strField(m, "entidade_id"))
+	mat := strField(m, "matricula")
+	inicio := strField(m, "inicio")
+	if err != nil || mat == "" || len(inicio) < 10 {
+		return "", fmt.Errorf("%w: afastamento exige entidade_id, matricula e inicio", importador.ErrInvalido)
+	}
+	var vincID uuid.UUID
+	if err := tx.QueryRow(ctx, `SELECT id FROM public.rh_vinculos WHERE entidade_id = $1 AND matricula = $2`, entID, mat).Scan(&vincID); err != nil {
+		return "", fmt.Errorf("%w: vínculo não encontrado para matrícula %s", importador.ErrInvalido, mat)
+	}
+	fim := strField(m, "fim")
+	if len(fim) < 10 {
+		fim = inicio
+	}
+	a := rhdomain.Afastamento{
+		VinculoID:  vincID,
+		Tipo:       strField(m, "tipo"),
+		Inicio:     inicio[:10],
+		Fim:        fim[:10],
+		Status:     rhdomain.AfastamentoAprovado,
+		Observacao: strField(m, "observacao"),
+	}
+	if err := rhdomain.ValidarAfastamento(&a); err != nil {
+		return "", fmt.Errorf("%w: %v", importador.ErrInvalido, err)
+	}
+	var id uuid.UUID
+	err = tx.QueryRow(ctx, `
+		INSERT INTO public.rh_afastamentos (vinculo_id, tipo, inicio, fim, status, observacao)
+		SELECT $1, $2, $3::date, $4::date, $5, $6
+		WHERE NOT EXISTS (SELECT 1 FROM public.rh_afastamentos WHERE vinculo_id = $1 AND tipo = $2 AND inicio = $3::date)
+		RETURNING id`, vincID, a.Tipo, a.Inicio, a.Fim, a.Status, a.Observacao).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		if e := tx.QueryRow(ctx, `SELECT id FROM public.rh_afastamentos WHERE vinculo_id = $1 AND tipo = $2 AND inicio = $3::date`,
+			vincID, a.Tipo, a.Inicio).Scan(&id); e != nil {
+			return "", e
+		}
+		return id.String(), nil
+	}
 	return id.String(), err
 }
 
@@ -1164,4 +1212,10 @@ func importarTaxaFrota(ctx context.Context, tx pgx.Tx, _ string, m map[string]an
 		VALUES ($1, $2, $3, $4::date, $5, $6, $7) RETURNING id`,
 		veiculoID, tipo, ex, venc, valor, status, strField(m, "observacao")).Scan(&id)
 	return id.String(), err
+}
+
+// ExecutoresImportador expõe o mapa de executores por entidade de destino
+// para ferramentas de migração fora do processo HTTP (ver cmd/migrar).
+func ExecutoresImportador() map[string]importador.Executor {
+	return executoresImportador()
 }
